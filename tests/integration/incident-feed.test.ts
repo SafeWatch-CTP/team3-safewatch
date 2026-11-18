@@ -94,9 +94,22 @@ describe("recent incidents for the Feed tab", () => {
   it("returns only what a card shows", async () => {
     const [first] = await listRecentIncidents();
 
-    expect(Object.keys(first).sort()).toEqual(
-      ["address", "category", "createdAt", "id", "latitude", "longitude", "severity", "title"]
-    );
+    // Grows only when a card actually shows the field: description is the card
+    // body, updateCount the "N reports" line, updatedAt the "Updated" line.
+    // Prisma's _count is flattened away, so its shape never reaches the browser.
+    expect(Object.keys(first).sort()).toEqual([
+      "address",
+      "category",
+      "createdAt",
+      "description",
+      "id",
+      "latitude",
+      "longitude",
+      "severity",
+      "title",
+      "updateCount",
+      "updatedAt",
+    ]);
     expect(first.latitude).toBe(base.latitude);
     expect(first.longitude).toBe(base.longitude);
   });
