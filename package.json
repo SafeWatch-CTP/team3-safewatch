@@ -10,7 +10,7 @@
     "start": "pnpm --filter @project/web start",
     "typecheck": "turbo run typecheck && pnpm typecheck:tests",
     "typecheck:tests": "tsc --noEmit -p tsconfig.json",
-    "test": "turbo run test",
+    "test": "turbo run test && vitest run",
     "test:integration": "vitest run",
     "test:watch": "vitest",
     "db:migrate": "pnpm --filter @project/migrate dev",
