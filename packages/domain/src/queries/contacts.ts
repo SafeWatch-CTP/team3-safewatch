@@ -30,6 +30,7 @@ export async function createEmergencyContact(
 
 export async function listEmergencyContacts(userId: string) {
     return prisma.emergencyContact.findMany({
+      where : {userId},
       select : {
         id: true,
         firstName: true,
