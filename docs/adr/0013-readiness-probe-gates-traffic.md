@@ -21,7 +21,8 @@ new revision replaces the old one only after its replicas pass their
 readiness probe. Until then the old revision keeps serving. A revision
 that never becomes ready never takes traffic. `/api/health` already
 returns 503 when the database is unreachable, so it works as a
-readiness probe unchanged.
+readiness probe. The endpoint also checks the configured facility source
+without contacting the external Overpass service.
 
 ## Decision
 
@@ -62,9 +63,10 @@ be worth it if we wanted to test a revision by hand before promoting it.
   started for provisioning regardless of min replicas. The
   broken-revision drill (`docs/specs/deploy.md` → Verify) must pass
   before this ADR is accepted.
-- **Accepted tradeoff**: the probe checks only what `/api/health` checks:
-  the process is up and the DB is reachable. It does not check Upstash
-  Redis or sign-in; the smoke-test runbook covers those by hand.
+- **Probe scope**: it checks the process, DB reachability and local
+  facility-fixture/configuration health. It does not check Upstash Redis,
+  sign-in or live Overpass availability; the smoke-test runbook covers those
+  by hand.
 
 ## See also
 

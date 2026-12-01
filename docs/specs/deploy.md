@@ -17,7 +17,7 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - On main, `.github/workflows/deploy.yml` builds the image, runs the
   migrate job on it, and only if that succeeds starts a new Azure Container
   Apps revision from the same image. The app runs in single-revision mode with a readiness probe on
-  `GET /api/health` (503 when the database is unreachable): the platform
+  `GET /api/health` (503 when the database or facility configuration is unhealthy): the platform
   moves traffic to the new revision only once that probe passes, and the
   old revision serves until then. A revision that never becomes ready never
   takes traffic.
@@ -37,8 +37,11 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   Apps secrets, referenced by env vars (`secretref:`); the migrate job
   holds its own copy of `database-url`. Before deployment, verify that
   the job’s `DATABASE_URL` and the app’s database URL target the same
-  database; update both when rotating it. The connectivity-only readiness
-  probe cannot prove migrations ran against the app’s database;
+  database; update both when rotating it. The readiness probe verifies the
+  local fixture in sample mode and validates the configured Overpass URL
+  without contacting the provider. `SAFETY_FACILITIES_OVERPASS_URL`
+  selects the deployed facility provider and is a non-secret environment
+  variable. The probe cannot prove migrations ran against the app’s database;
   `.env.example` documents every variable; readiness and liveness probes
   point at /api/health.
 - `PG_POOL_MAX=1` in production — a B1ms or shared Postgres has few connections to spare.
@@ -101,7 +104,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   scale-to-zero: deploy a revision with a bad `DATABASE_URL`, watch the old
   revision keep serving, and watch the workflow go red.
 - A one-line PR reaches the live URL in < 10 minutes, untouched by hands.
-- `curl https://<app>/api/health` says `db: "ok"`.
+- `curl https://<app>/api/health` says `db: "ok"` and
+  `safetyFacilities.status: "configured"`.
 
 ## Key ADRs
 

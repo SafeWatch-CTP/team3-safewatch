@@ -57,7 +57,8 @@ didn't.
 
 ## Verify it worked
 
-- `curl -s https://<app-fqdn>/api/health` says `{"status":"ok","db":"ok"}`.
+- `curl -s https://<app-fqdn>/api/health` reports `db: "ok"` and
+  `safetyFacilities.status: "configured"`.
 - `az containerapp show -n "$APP" -g "$RG" --query "properties.template.containers[0].image" -o tsv`
   prints the good image.
 - The thing that broke works again, checked by hand on the live URL.

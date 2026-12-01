@@ -5,6 +5,7 @@ End-to-end tests against a real Postgres engine running in-process via PGlite
 
 | File | What it tests |
 |---|---|
+| `health.test.ts` | `/api/health` — database reachability and facility-source readiness |
 | `auth-callback.test.ts` | GitHub's callback — issuer check, `iss` strip, `access_denied` rewritten to a cancellation notice, cookies preserved |
 | `auth-error-notice.test.ts` | The wording the landing page shows after a failed or canceled sign-in |
 | `auth-session.test.ts` | Session validation — a live ticket resolves to its owner; forged, expired, voided and missing ones are refused; sign-out deletes the row and clears the cookie with its attributes intact |
@@ -14,6 +15,7 @@ End-to-end tests against a real Postgres engine running in-process via PGlite
 | `github-signin.test.ts` | The authorization request (scope, client id, PKCE verifier) and `profile()` building the account |
 | `incident-list.test.ts` | The home feed — active incidents by severity then recency, each with coordinates |
 | `incident-routes.test.ts` | `/api/v1/incidents/nearby` and `/[id]` — session required, radius handling, 400/404/500 shapes |
+| `nearby-emergency-services.test.ts` | Nearby facility route — saved-location scoping, session requirement, provider errors |
 | `profile-access.test.ts` | Where a user lands depending on whether a phone number is on file |
 | `route-auth.test.ts` | Protected routes with no session — 401 in the standard error shape, and no rows written |
 | `session-schema.test.ts` | The `Session` table's shape and its foreign key to `User` |

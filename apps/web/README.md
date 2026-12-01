@@ -13,12 +13,12 @@ Public routes include the landing page, Auth.js callbacks, and health check:
 |---|---|---|
 | `/` | GET | Landing page and GitHub sign-in |
 | `/api/auth/*` | GET/POST | Auth.js OAuth and session endpoints |
-| `/api/health` | GET | Health check — is the process alive? Can it reach the DB? |
+| `/api/health` | GET | Health check — process, database, and facility data source |
 
 ## Dependencies
 
 - `@project/db` — the Prisma client and generated types
-- `@project/services` — queue, storage, and notify adapters
+- `@project/services` — queue, storage, notify, and facility data adapters
 - `@project/domain` — Zod schemas and database queries (empty on main, populated on example branches)
 - `@project/auth` — Auth.js GitHub OAuth and session-derived identity
 - `@project/log` — pino logger

@@ -102,6 +102,7 @@ what it does, for when it fails partway.
        GITHUB_ID=secretref:github-id GITHUB_SECRET=secretref:github-secret \
        UPSTASH_REDIS_REST_URL=secretref:upstash-url \
        UPSTASH_REDIS_REST_TOKEN=secretref:upstash-token \
+       SAFETY_FACILITIES_OVERPASS_URL=https://overpass-api.de/api/interpreter \
        AUTH_TRUST_HOST=true PG_POOL_MAX=1 LOG_LEVEL=info
    ```
 8. Add the readiness and liveness probes. From now on a new revision gets
@@ -145,7 +146,8 @@ what it does, for when it fails partway.
     database.
 13. Get the public address and check it:
     `FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)`
-    `curl -s "https://$FQDN/api/health"` → `{"status":"ok","db":"ok"}`
+    `curl -s "https://$FQDN/api/health"` → `db: "ok"` and
+    `safetyFacilities.status: "configured"`
 14. On GitHub, create a **production** OAuth app (Settings → Developer
     settings → OAuth Apps): homepage `https://$FQDN`, callback
     `https://$FQDN/api/auth/callback/github`. Generate a client secret.
@@ -157,7 +159,8 @@ what it does, for when it fails partway.
 
 ## Verify it worked
 
-- `curl -s "https://$FQDN/api/health"` says `{"status":"ok","db":"ok"}`.
+- `curl -s "https://$FQDN/api/health"` reports `db: "ok"` and
+  `safetyFacilities.status: "configured"`.
 - Signing in with GitHub on `https://$FQDN` works, and the session cookie is
   `__Secure-authjs.session-token`.
 - A one-line PR, merged, reaches the live URL in under 10 minutes.
