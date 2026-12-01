@@ -10,7 +10,7 @@ try {
 
 const nextConfig: NextConfig = {
   // PGlite ships WASM; let Node load it directly instead of bundling.
-  serverExternalPackages: ["@electric-sql/pglite", "pglite-prisma-adapter", "@microsoft/opentelemetry"],
+  serverExternalPackages: ["@electric-sql/pglite", "pglite-prisma-adapter", "@microsoft/opentelemetry", "@prisma/instrumentation"],
 
   // The Prisma client lives in packages/db/src/generated/prisma and finds its
   // query engine by looking next to its own file. `next build` bundles it
