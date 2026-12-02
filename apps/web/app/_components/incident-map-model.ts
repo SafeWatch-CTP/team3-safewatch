@@ -2,6 +2,7 @@
 // and the initial view. No Leaflet import, so the server-rendered key and the
 // unit tests can use it. Behavior: docs/specs/incidents/incident-map.md.
 import type { IncidentListItem } from "@project/domain";
+import type { SafetyFacility, SafetyFacilityKind } from "@project/services";
 
 export type MapIncident = Pick<
   IncidentListItem,
@@ -21,6 +22,44 @@ export const SEVERITY_PIN: Record<Severity, { label: string; letter: string; col
 };
 
 export const SEVERITY_ORDER = Object.keys(SEVERITY_PIN) as Severity[];
+
+export const FACILITY_PIN: Record<
+  SafetyFacilityKind,
+  { label: string; letter: string; color: string }
+> = {
+  POLICE: { label: "Police station", letter: "P", color: "#1e3a8a" },
+  FIRE_STATION: { label: "Fire station", letter: "F", color: "#7f1d1d" },
+  EMERGENCY_DEPARTMENT: { label: "Emergency department", letter: "E", color: "#14532d" },
+};
+
+export const FACILITY_ORDER = Object.keys(FACILITY_PIN) as SafetyFacilityKind[];
+
+export function facilityPinName(facility: Pick<SafetyFacility, "kind" | "name">): string {
+  const label = FACILITY_PIN[facility.kind].label;
+  return facility.name ? `${label}: ${facility.name}` : label;
+}
+
+export function googleMapsDirectionsUrl(
+  origin: Pick<SafetyFacility, "latitude" | "longitude"> | null,
+  destination: Pick<SafetyFacility, "latitude" | "longitude">
+): string {
+  const url = new URL("https://www.google.com/maps/dir/");
+  url.searchParams.set("api", "1");
+  if (origin) url.searchParams.set("origin", `${origin.latitude},${origin.longitude}`);
+  url.searchParams.set("destination", `${destination.latitude},${destination.longitude}`);
+  return url.toString();
+}
+
+export function facilityBounds(
+  facilities: Pick<SafetyFacility, "latitude" | "longitude">[]
+): [[number, number], [number, number]] {
+  const latitudes = facilities.map((point) => point.latitude);
+  const longitudes = facilities.map((point) => point.longitude);
+  return [
+    [Math.min(...latitudes), Math.min(...longitudes)],
+    [Math.max(...latitudes), Math.max(...longitudes)],
+  ];
+}
 
 // The pin's accessible name. Leads with severity so a screen-reader user
 // tabbing through pins hears the most important thing first.

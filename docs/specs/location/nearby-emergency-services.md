@@ -1,0 +1,154 @@
+---
+type: feature
+---
+# The home map shows nearby emergency services
+
+## Why
+When a user needs help, the map should identify nearby police stations, fire
+stations and emergency departments, and make it easy to open directions to
+one.
+
+## Where it lives
+- `apps/web/app/_components/incident-map-leaflet.tsx`: facility markers and
+  their popup actions alongside incident pins
+- `apps/web/app/_components/incident-map-section.tsx`: facility key
+- `apps/web/app/_components/incident-map-leaflet.tsx`: accessible facility
+  list and loading/error states
+- `apps/web/app/_components/location-picker.tsx`: announces a saved location
+  so the map can use it as the directions origin
+- `apps/web/app/api/v1/safety-facilities/nearby/route.ts`: authenticated
+  endpoint for Manhattan facility data
+- `packages/services/src/openstreetmap.ts`: local fixture, configurable
+  Overpass adapter, Manhattan bounding box and cache
+- `docs/specs/location/user-location.md`: location remains user-provided and
+  is never requested automatically
+
+## Behavior
+**Location and data**
+- Facilities are hidden by default so they do not cover incident pins. A
+  "Show on map" toggle button (with `aria-pressed`) in the facility area
+  turns pins and the text list on; "Hide on map" removes both. The facility
+  lookup runs the first time the toggle is turned on, not on page load, and
+  its result is kept for the rest of the page visit. The incident key stays
+  visible in either state.
+- When shown, the map shows every police station, fire station and emergency department
+  inside a fixed Manhattan bounding box. The area is defined on the server;
+  the endpoint accepts no coordinates, area or user id from the client, and
+  does not read the user's saved location. The facilities appear whether or
+  not the user has saved a location.
+- With no `SAFETY_FACILITIES_OVERPASS_URL`, the server uses the bundled NYC
+  sample fixture and makes no external request. The sample is synthetic,
+  labeled as demo-only, and never offers directions.
+- When `SAFETY_FACILITIES_OVERPASS_URL` is configured, the server queries
+  that Overpass endpoint once for all matching facilities inside the
+  Manhattan bounding box. There is no result limit. The server caches the
+  result in memory for 24 hours so page loads do not repeat the query.
+- The provider request has a 90-second timeout. A busy-provider response
+  (429, 502, 503 or 504) is retried up to twice with a growing delay. Other
+  provider errors and invalid responses return the standard generic server
+  error.
+- Facility results include coordinates, facility type, name when available
+  and address when available. Facilities without a name or address remain
+  usable and are identified by their type. Results are ordered by type, then
+  name.
+- The map shows facility pins with a key distinct from incident severity
+  pins. Selecting a facility shows its available details and a "Get
+  directions" link.
+- When results are available, the map fits the facility pins. If the lookup
+  fails, the existing incident view remains available.
+- In Overpass mode, the directions link opens Google Maps in a new tab with
+  the facility coordinates as the destination. When the user saved a
+  location during the current page visit it is the origin; otherwise Google Maps chooses the origin. Saved
+  coordinates are sent to Google only when the user activates this link. The
+  facility search sends no user data to the Overpass endpoint.
+- A text list of the returned facilities accompanies the map, so facility
+  names, types, addresses and directions are available without using map
+  pins. The facility list and pins contain the same results.
+- The map retains its incident pins and incident feed behavior. Facility
+  lookup failure does not hide or fail the incident feed.
+- The UI identifies the selected data source. Sample mode prominently says
+  that locations are fictional demo data and not for navigation. Overpass
+  mode attributes OpenStreetMap and warns that community-maintained data can
+  be incomplete or out of date. It does not
+  claim to identify the closest or safest destination beyond the returned
+  results. Users facing immediate danger should contact local emergency
+  services.
+
+**Loading, empty and error**
+- These states appear only while facilities are turned on.
+- Facility results load independently of the incident feed. While the lookup
+  is in progress, the facility area reports that it is loading.
+- If the lookup succeeds with no results, the facility area says no matching
+  facilities were found in Manhattan.
+- The first load after a server start can take a minute on the public
+  Overpass server while the facility area reports that it is loading; later
+  loads use the cache.
+- If the configured Overpass endpoint is unavailable or the request times
+  out, the map and incident feed remain usable and the facility area offers
+  a clear retry action. Raw provider errors are not shown to users.
+- `/api/health` reports the selected source. It verifies the local fixture
+  when sample mode is selected but does not contact the Overpass endpoint.
+- Signed-out requests return `401`. Unexpected failures use the web error
+  shape `{ error: { code, message } }`. The endpoint does not depend on
+  Redis.
+
+## Examples
+
+| State / input | Behavior |
+|---|---|
+| User opens the page | No facility pins and no facility request; the toggle reads "Show on map" |
+| User turns facilities on, then off | Pins and list appear, then disappear; the second time without a new request |
+| No Overpass endpoint is configured | NYC demo fixture appears with a prominent warning and no directions |
+| Overpass is configured | All Manhattan police, fire and emergency facilities appear as pins and in the text list, with no result limit |
+| User has not saved a location | Facilities still appear; directions leave the origin to Google Maps |
+| User selects "Get directions" in Overpass mode with a saved location | Google Maps opens with the saved coordinates as origin and the facility as destination |
+| Overpass returns no matching facility | The map and feed still work; the facility area explains that no results were found |
+| The configured Overpass endpoint is unavailable | The incident map/feed remain available and facility lookup can be retried |
+| A signed-out client requests facilities | `401` with `{ error: { code, message } }` |
+
+## Verify
+- `pnpm --filter @project/services test` covers fixture and Overpass data,
+  facility-type mapping, the Manhattan bounding box, caching and provider
+  failures.
+- `pnpm vitest run tests/unit/incident-map-model.test.ts
+  tests/integration/nearby-emergency-services.test.ts` checks map labels and
+  directions URLs, authentication, behavior with and without a saved location
+  and provider failures without calling the live Overpass service.
+- With `pnpm dev` running without
+  `SAFETY_FACILITIES_OVERPASS_URL`, verify the NYC demo warning appears and
+  sample facilities have no directions links.
+- With the endpoint configured, verify each facility type appears across
+  Manhattan on the map and in the text list, with and without a saved
+  location, and that activating directions opens Google Maps with the
+  destination (and the saved origin when present). With the provider unavailable, verify
+  the incident feed remains available and retry recovers when the provider
+  responds.
+- Keyboard-only and screen-reader passes cover facility markers, popups,
+  text-list links and the location guidance.
+
+## Constraints & decisions
+- The facility search is not personalized: it uses a server-defined area and
+  no user data. Device location continues to require a user action; no new
+  background tracking or automatic permission prompt is introduced.
+- The local fixture is synthetic and must never be treated as real emergency
+  destinations. The UI disables directions for this source.
+- OpenStreetMap is community-maintained and its public data is not guaranteed
+  complete or current. The UI provides attribution and communicates this
+  limitation.
+- The saved origin and selected destination are sent to Google Maps only
+  after the user activates directions.
+- Facility records are cached in server memory for 24 hours and are not
+  persisted by SafeWatch.
+- The search covers the whole Manhattan bounding box with no result limit;
+  the area is small enough that one cached query is cheaper than per-user
+  searches, at the cost of a larger map and list.
+
+## Out of scope
+- Calling emergency services or dispatching responders; the existing SOS
+  behavior is described in [trigger-sos](../alerts/trigger-sos.md).
+- Turn-by-turn navigation inside SafeWatch; Google Maps provides the route.
+- Showing the user's location as a map pin; the existing
+  [user-location](./user-location.md) spec describes how the location is
+  saved, not how it is plotted.
+- Guaranteed facility verification, live operating status or opening hours;
+  OpenStreetMap data does not provide a reliable source of truth for these.

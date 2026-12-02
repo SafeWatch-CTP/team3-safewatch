@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
+  FACILITY_ORDER,
+  FACILITY_PIN,
   SEVERITY_ORDER,
   SEVERITY_PIN,
   categoryLabel,
+  facilityBounds,
+  facilityPinName,
+  googleMapsDirectionsUrl,
   initialView,
   mapSummary,
   pinName,
@@ -37,6 +42,49 @@ describe("severity pins", () => {
 
   it.each(SEVERITY_ORDER)("%s keeps at least 4.5:1 contrast with its white letter", (severity) => {
     expect(contrast(SEVERITY_PIN[severity].color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("facility pins", () => {
+  it("have distinct labels and accessible names", () => {
+    expect(FACILITY_ORDER).toEqual(["POLICE", "FIRE_STATION", "EMERGENCY_DEPARTMENT"]);
+    expect(new Set(Object.values(FACILITY_PIN).map((pin) => pin.color)).size).toBe(3);
+    expect(facilityPinName({ kind: "POLICE", name: "Central Precinct" })).toBe(
+      "Police station: Central Precinct"
+    );
+    expect(facilityPinName({ kind: "FIRE_STATION", name: null })).toBe("Fire station");
+  });
+
+  it("keeps each white pin letter at accessible contrast", () => {
+    for (const pin of Object.values(FACILITY_PIN)) {
+      expect(contrast(pin.color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("fits the facility coordinates", () => {
+    expect(
+      facilityBounds([
+        { latitude: 40.71, longitude: -74.01 },
+        { latitude: 40.69, longitude: -73.99 },
+      ])
+    ).toEqual([
+      [40.69, -74.01],
+      [40.71, -73.99],
+    ]);
+  });
+
+  it("builds a Google Maps route URL, omitting the origin when none is saved", () => {
+    const destination = { latitude: 40.71, longitude: -73.99 };
+    const withOrigin = new URL(
+      googleMapsDirectionsUrl({ latitude: 40.7, longitude: -74 }, destination)
+    );
+    const withoutOrigin = new URL(googleMapsDirectionsUrl(null, destination));
+
+    expect(withOrigin.origin).toBe("https://www.google.com");
+    expect(withOrigin.searchParams.get("origin")).toBe("40.7,-74");
+    expect(withOrigin.searchParams.get("destination")).toBe("40.71,-73.99");
+    expect(withoutOrigin.searchParams.has("origin")).toBe(false);
+    expect(withoutOrigin.searchParams.get("destination")).toBe("40.71,-73.99");
   });
 });
 

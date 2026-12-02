@@ -24,6 +24,7 @@ production behavior diverge, controlled by configuration, not code branches.
 | Queue | Azurite | Azure Storage Queue | `AZURE_STORAGE_CONNECTION_STRING` |
 | Identity | Auth.js GitHub OAuth + database sessions | Same session-backed auth | `GITHUB_ID`, `GITHUB_SECRET`, `AUTH_SECRET` |
 | Redis (geo index) | **None** — exception, see ADR-0012; tests use an in-memory fake | Upstash Redis | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` |
+| Nearby emergency facilities | Bundled NYC demo fixture | Configured Overpass endpoint | `SAFETY_FACILITIES_OVERPASS_URL` |
 
 ## Design intent
 
@@ -47,6 +48,8 @@ production behavior diverge, controlled by configuration, not code branches.
 - [auth](auth.md) — the current session-backed identity contract.
 - [ADR-0012](../adr/0012-upstash-redis-cloud-dependency.md) — Upstash Redis,
   the one cloud dependency with no local stand-in.
+- [ADR-0015](../adr/0015-emergency-facility-data-provider.md) — local demo
+  fixture with a configured Overpass provider in deployment.
 
 ## Adding a new seam
 

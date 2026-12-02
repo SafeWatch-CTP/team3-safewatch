@@ -56,6 +56,9 @@ any of those situations can still type in their coordinates and use the app.
 - After a save, the component shows the source in use: "Using your device
   location" or "Using the location you entered". The user can switch to the
   other source at any time.
+- A successful save notifies the emergency-services map of the new
+  coordinates so it can use them as the directions origin; see
+  [nearby-emergency-services](./nearby-emergency-services.md).
 - The component shows the server's `error.message` when a save fails. A
   network failure (no response at all) shows "Couldn't reach the server" and
   lets the user retry. No state leaves the user stuck without a way forward.

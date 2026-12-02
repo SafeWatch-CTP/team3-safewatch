@@ -1,14 +1,14 @@
 ---
 type: feature
 ---
-# The home page plots every incident in the feed on a street map
+# The home page plots incidents and nearby emergency services on a street map
 
 ## Why
 The incident feed tells a user what is happening but not where. A map shows
-at a glance which incidents are close together and which are near them. The
-map adds to the list and does not replace it: everything the map shows is
-also in the list as text, so a user who can't see the map or can't use a
-pointer doesn't lose anything.
+incidents and emergency services across Manhattan.
+The map adds to the lists and does not replace them: map information is also
+available as text, so a user who can't see the map or can't use a pointer
+doesn't lose anything.
 
 ## Where it lives
 - `apps/web/app/page.tsx`: places the map and feed after the location
@@ -30,15 +30,23 @@ pointer doesn't lose anything.
   pins, popups and keyboard handling
 - `apps/web/app/_components/incident-map-model.ts`: pure helpers for the
   severity styles, pin names, labels and initial view
+- `packages/services/src/openstreetmap.ts`: bounded OpenStreetMap facility
+  query and response parsing for Manhattan
+- `apps/web/app/api/v1/safety-facilities/nearby/route.ts`: authenticated
+  facility lookup for Manhattan
 - `apps/web/app/globals.css`: pin, focus-ring and popup styles
-- `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` returns
-  the newest active incidents and their coordinates for the home page
+- `packages/domain/src/queries/incidents.ts`: `listActiveIncidents` returns
+  `latitude` and `longitude` on each item
+- `docs/specs/location/nearby-emergency-services.md`: facility lookup,
+  privacy and directions behavior
 
 ## Behavior
 **Data**
-- The map shows exactly the incidents in the feed: the same
-  `listRecentIncidents()` call, the same newest-first items (up to 50), in the
-  same order. Each item has `latitude` and `longitude`.
+- Incident pins show exactly the incidents in the feed: the same
+  `listActiveIncidents()` call, the same items, in the same order. Each item
+  has `latitude` and `longitude`. Nearby emergency services are a separate
+  map layer described in
+  [nearby-emergency-services](../location/nearby-emergency-services.md).
 - The page sends the client only the fields the map uses: `id`, `title`,
   `severity`, `category`, `address`, `latitude` and `longitude`.
 
@@ -67,10 +75,15 @@ pointer doesn't lose anything.
 - Scrolling with the mouse wheel over the map scrolls the page; it doesn't
   zoom the map, so the page can't trap the scroll. Zoom uses the zoom
   buttons, `+`/`-` or a pinch.
-- With one or more incidents, the first view fits all the pins with padding
-  and zooms in no further than level 15. With none, it centers on New York
-  City (40.7128, −74.006) at zoom 11, and the summary says there are no
-  active incidents.
+- Before facility results arrive, with one or more incidents, the map fits
+  their pins with padding and zooms in no further than level 15. With no
+  incidents, it starts centered on New York City (40.7128, −74.006) at zoom
+  11, and the summary says there are no active incidents.
+- Facility pins are off until the user turns them on (see
+  [nearby-emergency-services](../location/nearby-emergency-services.md)).
+- When the facility lookup succeeds with results, the map refits the
+  returned facility pins, zooming in no further than level 15. A failed
+  lookup or an empty result leaves the incident view available.
 - If a map tile fails to load, a status message under the map says so and
   points the user to the list. The message area is on the page from the
   start, so screen readers announce the message when it appears.
@@ -88,6 +101,9 @@ pointer doesn't lose anything.
   technology so the name isn't read twice.
 - Pins are added in feed order, so pressing Tab moves through the pins in
   the same order as the list.
+- Emergency-service pins follow incident pins in keyboard order and use a
+  distinct letter and color for each facility type. Their accessible names
+  include the facility type and name when available.
 
 **Popup**
 - Activating a pin opens a popup with the title as a heading, the severity,
@@ -98,6 +114,10 @@ pointer doesn't lose anything.
 - When the popup opens, focus moves to its title. When the popup closes and
   focus was inside it (or nowhere), focus goes back to the pin that opened
   it.
+- A facility popup shows its available name, type and address. "Get
+  directions" opens Google Maps in a new tab with the facility coordinates
+  as the destination and, when the user saved a location, that location as
+  the origin.
 
 **Keyboard**
 
@@ -108,9 +128,9 @@ pointer doesn't lose anything.
 | Tab | skip link | Moves to the map, which shows a focus ring |
 | Arrow keys | map | Pan the map |
 | `+` / `-` | map | Zoom in or out |
-| Tab | map | Moves to each pin in feed order, then the zoom buttons and attribution |
+| Tab | map | Moves through incident pins in feed order, then facility pins by distance, then zoom buttons and attribution |
 | Enter or Space | pin | Opens the popup and moves focus to its title (Enter on an open pin closes it) |
-| Tab / Shift+Tab | inside popup | Move between "Show in list" and "Close popup" |
+| Tab / Shift+Tab | inside popup | Move between its action link and "Close popup" |
 | Escape | pin or inside popup | Closes the popup; focus goes back to the pin |
 | Enter | "Show in list" | Moves focus to that incident's home-page card |
 | Enter | Home-page incident card | Opens that incident's detail page in the Feed tab |
@@ -122,7 +142,8 @@ link styles and focus handling are not relied on for this.
 
 | State / input | Behavior |
 |---|---|
-| Three active incidents: CRITICAL, HIGH and LOW | Three pins in feed order: red "C", orange "H", blue "L"; the view fits all three |
+| Three active incidents: CRITICAL, HIGH and LOW | Three incident pins in feed order: red "C", orange "H", blue "L"; the view fits all three |
+| Manhattan facilities are returned | Facility pins appear with separate type letters; the view fits the facilities |
 | One active incident | One pin; the view zooms to level 15, not closer |
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
@@ -137,9 +158,12 @@ link styles and focus handling are not relied on for this.
 | "Try again" after the database is back | The map and feed load |
 
 ## Verify
-- `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity styles
-  (distinct colors and letters, 4.5:1 contrast with white), pin names,
-  category labels and initial view.
+- `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity and
+  facility styles (distinct colors and letters, 4.5:1 contrast with white),
+  pin names, category labels, directions URLs and initial view.
+- `pnpm vitest run packages/services/tests/openstreetmap.test.ts
+  tests/integration/nearby-emergency-services.test.ts`: provider response
+  parsing, result bounds, user scoping and provider failures.
 - `pnpm vitest run tests/integration/incident-list.test.ts`: feed order, and
   each item includes its coordinates.
 - With `pnpm dev` running and incidents seeded, at `http://localhost:3000`:
@@ -182,9 +206,9 @@ link styles and focus handling are not relied on for this.
   Text sizes use rem.
 
 ## Out of scope
-- Showing the user's own location on the map: see
-  [user-location](../location/user-location.md). No spec covers putting it
-  on the map yet.
+- Showing the user's own location as a map pin: see
+  [user-location](../location/user-location.md). The saved location is used
+  for nearby searches and directions but is not shown as a pin.
 - Live pin updates (pg_notify/SSE): no spec yet. Pins reflect the page load.
 - Clustering dense pins, and drawing a search radius: no spec yet.
 - Reduced-motion and forced-colors tuning for map animations and pin

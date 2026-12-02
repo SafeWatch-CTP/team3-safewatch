@@ -58,6 +58,9 @@ export function LocationPicker() {
       if (result.ok) {
         setSaved({ coordinates: result.location, source });
         setStatus("saved");
+        window.dispatchEvent(
+          new CustomEvent("safewatch:location-updated", { detail: result.location })
+        );
       } else {
         setMessage(result.message);
         setStatus("error");
