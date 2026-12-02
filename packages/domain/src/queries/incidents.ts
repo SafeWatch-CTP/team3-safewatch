@@ -145,18 +145,22 @@ export const RECENT_INCIDENTS_LIMIT = 50;
 export type RecentIncident = {
   id: string;
   title: string;
+  description: string | null;
   severity: IncidentSeverity;
   category: IncidentCategory;
   address: string | null;
   latitude: number;
   longitude: number;
   createdAt: Date;
+  updatedAt: Date;
+  /** How many dispatcher updates this incident has — the feed card's "N reports". */
+  updateCount: number;
 };
 
 export async function listRecentIncidents(
   input: ListRecentIncidentsInput = {}
 ): Promise<RecentIncident[]> {
-  return prisma.incident.findMany({
+  const rows = await prisma.incident.findMany({
     where: {
       status: { in: [IncidentStatus.ACTIVE, IncidentStatus.INVESTIGATING] },
       ...(input.category ? { category: input.category } : {}),
@@ -164,16 +168,22 @@ export async function listRecentIncidents(
     select: {
       id: true,
       title: true,
+      description: true,
       severity: true,
       category: true,
       address: true,
       latitude: true,
       longitude: true,
       createdAt: true,
+      updatedAt: true,
+      _count: { select: { updates: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: RECENT_INCIDENTS_LIMIT,
   });
+
+  // _count is flattened here so callers never carry Prisma's shape.
+  return rows.map(({ _count, ...incident }) => ({ ...incident, updateCount: _count.updates }));
 }
 
 export async function getIncidentDetail(id: string) {

@@ -20,14 +20,42 @@ export function FeedRefresh() {
     return () => clearInterval(id);
   }, [router]);
 
+   return (
+    <button
+      type="button"
+      aria-label={pending ? "Refreshing feed" : "Refresh feed"}
+      onClick={() => startTransition(() => router.refresh())}
+      disabled={pending}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#3B5BDB] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F4F6FF] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB] disabled:opacity-60"
+    >
+      <svg
+        width="19" height="19" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
+        className={pending ? "animate-spin" : ""} aria-hidden="true"
+      >
+        <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+        <path d="M20 4v4h-4" />
+      </svg>
+    </button>
+  );
+}
+
+export function FeedFilterButton({ onClick }: { onClick?: () => void }) {
   return (
     <button
       type="button"
-      onClick={() => startTransition(() => router.refresh())}
-      disabled={pending}
-      className="shrink-0 rounded-lg border border-accent/15 bg-accent/10 px-3 py-2 text-sm font-medium text-accent transition-colors hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+      aria-label="Filters"
+      onClick={onClick}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#1A1A1C] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F2F2F7] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A1A1C]"
     >
-      {pending ? "Refreshing…" : "Refresh"}
+      <svg
+        width="19" height="19" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"
+      >
+        <path d="M4 7h16" />
+        <path d="M7 12h10" />
+        <path d="M10 17h4" />
+      </svg>
     </button>
   );
 }

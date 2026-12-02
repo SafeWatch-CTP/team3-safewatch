@@ -13,8 +13,13 @@ for the full story, without reading raw dispatch data.
 - `apps/web/app/incident_feed/page.tsx`: the Feed tab (`/incident_feed`); reads the
   `category` query parameter and lays out the header, filter and list.
 - `apps/web/app/incident_feed/incident-feed-list.tsx`: reads the incidents and
-  renders the cards and the empty states.
-- `apps/web/app/incident_feed/category-filter.tsx`: the category links.
+  renders the count bar, the cards and the empty states.
+- `apps/web/app/incident_feed/category-strip.tsx`: reads the feed once more to
+  count each category, and renders the chip grid.
+- `apps/web/app/incident_feed/categories/`: the chip grid
+  (`CategoryGrid.tsx`), one chip (`CategoryButton.tsx`), the colour and icon
+  tokens (`categories.ts`) and the chip-id <-> `IncidentCategory` mapping
+  (`mapping.ts`).
 - `apps/web/app/incident_feed/feed-refresh.tsx`: the 60-second refresh and the
   "Refresh" button.
 - `apps/web/app/incident_feed/relative-time.ts`, `relative-time-label.tsx`: the
@@ -42,17 +47,49 @@ sent to the landing page.
   accent palette; incident cards remain translucent neutral surfaces with
   severity shown as a word.
 - Each card shows the title, category, severity (as a word, not only a
-  color), address (or "Location unavailable") and the time as a relative
-  label: "Just now", "5 mins ago", "2 hrs ago", "3 days ago" ("1 min ago",
-  "1 hr ago", "1 day ago" for one). The exact time is the `<time>` element's
-  `dateTime` and its tooltip. The whole card is a link to the detail view,
-  and carries the selected category so the detail's back link can restore it.
+  color), description, address (or "Location unavailable") and the time as a
+  relative label: "Just now", "5 mins ago", "2 hrs ago", "3 days ago" ("1 min
+  ago", "1 hr ago", "1 day ago" for one). The exact time is the `<time>`
+  element's `dateTime` and its tooltip. The whole card is a link to the detail
+  view, and carries the selected category so the detail's back link can
+  restore it.
+- A card's footer adds two lines only when they are true: "N reports" when the
+  incident has that many updates, and "Updated <relative time>" when
+  `updatedAt` is at least a minute past `createdAt`. An incident with neither
+  shows only the created time, never a zero or an empty dash.
+- The category is shown as a coloured disc carrying that category's icon, in
+  the same tint and strong colour its filter chip uses, so a chip and the
+  cards it selects read as one colour.
+- Each card carries an "AI summary" chip in its footer. It is a placeholder:
+  `Incident` has no summary field yet, so the chip is shown on every card and
+  marks nothing. When that field exists the chip is gated on it, and the
+  summary replaces the description in the card body.
+- Above the cards, a bar states the count of what is listed and the order
+  ("3 incidents · Newest first"), with "Clear" — a link back to the
+  unfiltered feed. It is always shown in the accent colour; with nothing
+  filtered it simply re-lands on the unfiltered feed, and carries
+  `aria-disabled` so it is not announced as an action with an effect.
 - The labels are recomputed every 30 seconds without a request.
-- **Filter.** A row of links — All, Crime, Fire, Medical, Severe weather,
-  Traffic hazard, Civil unrest, Other, Uncategorized — selects one category
-  at a time. The choice is the `category` query parameter
-  (`/incident_feed?category=FIRE`), so a filtered feed can be linked and survives
-  a reload. The current choice carries `aria-current="true"`.
+- **Filter.** A three-column grid of chips selects one category at a time, in
+  this order: Fire, Crime, All / Severe weather, Other, Medical /
+  Traffic hazard, Civil unrest, Uncategorized. Each chip is a link, so the choice is
+  the `category` query parameter (`/incident_feed?category=FIRE`): a filtered
+  feed can be linked and survives a reload. The current choice carries
+  `aria-current="true"` and is the only chip drawn with a border; colour is
+  never the only marker.
+- An idle chip is a flat tinted fill with a transparent border of the same
+  width the selected one uses, so selecting a chip never shifts the grid.
+- Each chip carries the number of incidents in that category currently in the
+  feed, and "All" carries the total. The counts come from the same unfiltered
+  read the feed uses, so they are capped at 50 like the feed itself, and a
+  category with none reads 0 rather than disappearing. The chips stream in
+  behind their own skeleton, independently of the list.
+- A long label never truncates: the grid steps the font down, and then drops
+  the icons, until the tightest label fits. The step is shared by every chip,
+  so the grid always reads at one size rather than a word at a time.
+- A chip's wording is shortened where the full category name does not fit the
+  column — "Weather", "Traffic", "Unrest", "Unknown". The full name is the
+  chip's accessible name, so a screen reader still hears "Uncategorized".
 - The `category` value is validated with `ListRecentIncidentsSchema` against
   the `IncidentCategory` enum. An unknown value is ignored and the unfiltered
   feed is shown; it is not an error page.
@@ -84,7 +121,10 @@ sent to the landing page.
 |---|---|
 | Three active incidents created 2 min, 40 min and 3 hr ago | `/incident_feed` lists them in that order, labelled "2 mins ago", "40 mins ago", "3 hrs ago" |
 | A CRITICAL incident from yesterday and a LOW incident from a minute ago | The LOW one is listed first (newest wins, not severity) |
-| `?category=FIRE`, one FIRE and two MEDICAL incidents | Only the FIRE card; "Fire" is `aria-current` |
+| `?category=FIRE`, one FIRE and two MEDICAL incidents | Only the FIRE card; "Fire" is `aria-current`; the chips read Fire 1, Medical 2, All 3 |
+| An incident with three updates, last edited 6 minutes after it was reported | Its card footer reads "… · 3 reports · Updated 6 mins ago" |
+| An incident with no updates, never edited | Its card footer shows the created time alone |
+| A category with no incidents in the feed | Its chip still shows, reading 0 |
 | `?category=FIRE`, no FIRE incidents | "No Fire incidents right now" and a "Show all" link |
 | `?category=BANANA` | The unfiltered feed; "All" is current |
 | An incident is `RESOLVED` | It is not in the feed |
@@ -104,13 +144,15 @@ sent to the landing page.
   schema rules.
 - Manual check with `pnpm dev` running and some seeded incidents:
   - Open `/incident_feed` and confirm newest-first order and relative labels.
-  - Click "Fire", reload the page, and confirm the filter persists in the URL.
+  - Click "Fire", reload the page, and confirm the filter persists in the URL,
+    that the Fire chip is the selected one, and that the count bar and the
+    chip counts agree with the cards on screen.
   - Create an incident, wait up to 60 seconds without touching the page, and
     confirm it appears.
   - Stop the database and press "Refresh": only the list region shows the
     retry card.
-  - Keyboard only: Tab reaches each filter link and each card, and Enter
-    opens the detail view; every stop shows a visible outline.
+  - Keyboard only: Tab reaches each category chip, "Clear" and each card, and
+    Enter follows them; every stop shows a visible outline.
 
 ## Constraints & decisions
 - Incidents are public safety data with no owning user, so these queries are
