@@ -13,8 +13,10 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",
     "@hookform/resolvers": "^5.9.1",
+    "@microsoft/opentelemetry": "^1.6.0",
     "@prisma/adapter-pg": "6.19.3",
     "@prisma/client": "6.19.3",
+    "@prisma/instrumentation": "6.19.3",
     "@project/auth": "workspace:*",
     "@project/db": "workspace:*",
     "@project/domain": "workspace:*",

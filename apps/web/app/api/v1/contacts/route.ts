@@ -25,6 +25,7 @@
 
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { createEmergencyContact, CreateEmergencyContactSchema, listEmergencyContacts } from "@project/domain";
+import { log } from "@project/log";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export async function GET() {
   try {
     const userId = await currentUserId();
     const contacts = await listEmergencyContacts(userId);
+    log.info({ userId, count: contacts.length }, "contacts listed");
     return Response.json(contacts);
   } catch (error) {
     console.error("contact-list-error", error);

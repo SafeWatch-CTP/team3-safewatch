@@ -19,6 +19,9 @@ allowBuilds:
   "esbuild": true
   "prisma": true
   "sharp": true
+  protobufjs: false
 
 overrides:
   "pglite-prisma-adapter>@prisma/driver-adapter-utils": 6.19.3
+  "@types/pg": 8.15.6
+  "@opentelemetry/api": 1.10.0
