@@ -9,6 +9,8 @@ overrides:
   '@types/pg': 8.15.6
   '@opentelemetry/api': 1.10.0
 
+packageExtensionsChecksum: sha256-BDMA9L1ur3Uj4VrnRehqV/NrU+6KotP2lw+ZcD3FcQw=
+
 importers:
 
   .:
@@ -3719,6 +3721,7 @@ snapshots:
       '@azure/core-process': 1.0.0
       '@azure/core-rest-pipeline': 1.25.0(supports-color@8.1.1)
       '@azure/core-util': 1.14.0(supports-color@8.1.1)
+      '@azure/logger': 1.4.0(supports-color@8.1.1)
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/api-logs': 0.221.0
       '@opentelemetry/core': 2.10.0(@opentelemetry/api@1.10.0)
