@@ -25,6 +25,7 @@ production behavior diverge, controlled by configuration, not code branches.
 | Identity | Auth.js GitHub OAuth + database sessions | Same session-backed auth | `GITHUB_ID`, `GITHUB_SECRET`, `AUTH_SECRET` |
 | Redis (geo index) | **None** — exception, see ADR-0012; tests use an in-memory fake | Upstash Redis | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` |
 | Nearby emergency facilities | Bundled NYC demo fixture | Configured Overpass endpoint | `SAFETY_FACILITIES_OVERPASS_URL` |
+| Address lookup (geocoding) | Bundled NYC demo fixture | Configured Nominatim endpoint | `GEOCODER_NOMINATIM_URL` |
 
 ## Design intent
 
@@ -50,6 +51,8 @@ production behavior diverge, controlled by configuration, not code branches.
   the one cloud dependency with no local stand-in.
 - [ADR-0015](../adr/0015-emergency-facility-data-provider.md) — local demo
   fixture with a configured Overpass provider in deployment.
+- [ADR-0016](../adr/0016-address-lookup-provider.md) — local address
+  fixture with a configured Nominatim provider in deployment.
 
 ## Adding a new seam
 

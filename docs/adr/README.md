@@ -23,4 +23,5 @@ that supersedes the old one.
 | 0013 | [The platform's readiness probe decides when a revision gets traffic](0013-readiness-probe-gates-traffic.md) | Proposed |
 | 0014 | [Migrations run in a Container Apps Job before each deploy](0014-migrate-in-a-container-apps-job.md) | Proposed |
 | 0015 | [A local fixture and configurable OpenStreetMap facility provider](0015-emergency-facility-data-provider.md) | Accepted |
+| 0016 | [A local fixture and configurable Nominatim address lookup](0016-address-lookup-provider.md) | Proposed |
 EOF
