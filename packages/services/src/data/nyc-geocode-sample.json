@@ -1,0 +1,44 @@
+[
+  {
+    "label": "Empire State Building, 350 5th Avenue, New York, NY 10118",
+    "keys": ["Empire State Building", "350 5th Avenue"],
+    "latitude": 40.7484,
+    "longitude": -73.9857
+  },
+  {
+    "label": "New York City Hall, City Hall Park, New York, NY 10007",
+    "keys": ["City Hall", "New York City Hall", "City Hall Park"],
+    "latitude": 40.7127,
+    "longitude": -74.0059
+  },
+  {
+    "label": "Grand Central Terminal, 89 East 42nd Street, New York, NY 10017",
+    "keys": ["Grand Central", "Grand Central Terminal", "89 East 42nd Street"],
+    "latitude": 40.7527,
+    "longitude": -73.9772
+  },
+  {
+    "label": "Times Square, New York, NY 10036",
+    "keys": ["Times Square", "Times Sq"],
+    "latitude": 40.758,
+    "longitude": -73.9855
+  },
+  {
+    "label": "Washington Square Park, New York, NY 10012",
+    "keys": ["Washington Square Park", "Washington Square"],
+    "latitude": 40.7308,
+    "longitude": -73.9973
+  },
+  {
+    "label": "The City College of New York, 160 Convent Avenue, New York, NY 10031",
+    "keys": ["City College", "City College of New York", "CCNY", "160 Convent Avenue"],
+    "latitude": 40.82,
+    "longitude": -73.9493
+  },
+  {
+    "label": "Brooklyn Borough Hall, 209 Joralemon Street, Brooklyn, NY 11201",
+    "keys": ["Brooklyn Borough Hall", "209 Joralemon Street"],
+    "latitude": 40.6926,
+    "longitude": -73.9903
+  }
+]

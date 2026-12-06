@@ -61,7 +61,10 @@ address or tapping the map, or, as a last resort, by entering coordinates.
 - A match returns `200` with `{ source, label, latitude, longitude }`, where
   `label` is the provider's full matched address and `source` is `"sample"`
   or `"nominatim"`. No match returns `404` `NOT_FOUND` with the message
-  "No match for that address." A provider failure or timeout returns `500`
+  "No match for that address."; with the local fixture, the message goes on
+  to say that only a few demo NYC places are known and names one, so a real
+  address missing from the fixture doesn't look like a broken lookup. A
+  provider failure or timeout returns `500`
   `INTERNAL_ERROR` with a generic message. Raw provider errors never reach
   the client.
 - A lookup that doesn't answer within 10 seconds is abandoned with "Address
@@ -161,7 +164,7 @@ derived from those two, not stored.
 | User denies location | "Choose a location" panel appears with a reason line |
 | Address "350 5th Ave, New York" (Nominatim) | `GET /api/v1/geocode` 200; pin on the Empire State Building with the matched address; nothing saved until "Save this location" |
 | Address "Empire State Building" (local fixture) | 200 `source: "sample"`; the demo-only note is shown |
-| Address "zzzz nowhere" | 404 `NOT_FOUND`; "No match for that address."; the previous location stays saved |
+| Address "zzzz nowhere" | 404 `NOT_FOUND`; "No match for that address." (plus the demo hint with the fixture); the previous location stays saved |
 | Address "ab" | Client blocks it; sent directly, the route returns 400 `VALIDATION_ERROR` |
 | Nominatim down | 500 `INTERNAL_ERROR`; generic message; map and coordinates still work |
 | Tap the map, then tap elsewhere | The pin moves to the second point; only the second point is saved |
@@ -182,8 +185,9 @@ derived from those two, not stored.
   in-memory fake for `@project/redis`; no Upstash account needed).
 - `pnpm vitest run tests/integration/geocode.test.ts`: signed-out 401, short
   query 400, fixture hit and miss, and, with `fetch` mocked, a Nominatim
-  match, an empty result (404), a provider failure (500), and a cached repeat
-  that makes no second provider request.
+  match, an empty result (404), a provider failure (500), a cached repeat
+  (hit or miss) that makes no second provider request, and two lookups in a
+  row spaced at least a second apart.
 - `pnpm vitest run tests/unit/location-request.test.ts`: the save request's
   timeout, network failure, server message and non-JSON error body.
 - `pnpm vitest run tests/unit/geocode-request.test.ts`: the lookup request's

@@ -14,3 +14,14 @@ export const updateLocationSchema = z.object({
 });
 
 export type UpdateLocationInput = z.infer<typeof updateLocationSchema>;
+
+// The address form checks this before sending; GET /api/v1/geocode checks it again.
+export const geocodeQuerySchema = z.object({
+  q: z
+    .string({ required_error: "Enter an address.", invalid_type_error: "Enter an address." })
+    .trim()
+    .min(3, "Enter at least 3 characters of the address.")
+    .max(200, "Keep the address under 200 characters."),
+});
+
+export type GeocodeQueryInput = z.infer<typeof geocodeQuerySchema>;

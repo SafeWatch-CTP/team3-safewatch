@@ -22,3 +22,12 @@ export {
   type SafetyFacilityKind,
   type SafetyFacilitySource,
 } from "./openstreetmap";
+export {
+  geocodeAddress,
+  geocoderHealth,
+  getGeocoderSource,
+  resetGeocoder,
+  type GeocodeMatch,
+  type GeocodeSource,
+  type GeocoderHealth,
+} from "./geocode";
