@@ -13,7 +13,7 @@ export {
 export { stagePayload, onStage } from "./notify";
 export {
   clearSafetyFacilitiesCache,
-  findManhattanSafetyFacilities,
+  findCitySafetyFacilities,
   getSafetyFacilitiesSource,
   safetyFacilitiesHealth,
   type NearbySafetyFacilities,

@@ -17,6 +17,9 @@
      tint for fills, panel for glass. Red belongs to SOS alone. */
   --color-accent-deep: #1d317f;
   --color-accent: #3658e7;
+  /* A fifth depth, for a mark on accent-deep: 6.5:1 together, where the
+     base accent manages only 2.4:1 and reads as a smudge. Map chrome only. */
+  --color-accent-light: #93c5fd;
   --color-accent-strong: #263b98;
   --color-tint: #e2e8ff;
   --color-panel: #e9edff;
@@ -127,24 +130,69 @@
   line-height: 1;
 }
 
-/* The location panel's pin: a 24 px dot centred in a 44 px touch target, so
-   it can be dragged with a finger (docs/specs/location/user-location.md).
-   Three classes to win over Leaflet's pointer cursor on interactive markers. */
-.leaflet-marker-icon.leaflet-interactive.location-pick-pin {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: grab;
+@keyframes coachmark-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.96);
+  }
 }
 
-.leaflet-dragging .leaflet-marker-icon.location-pick-pin,
-.leaflet-marker-icon.location-pick-pin.leaflet-drag-target {
-  cursor: grabbing;
+dialog[open].coachmark {
+  animation: coachmark-in 160ms ease-out;
 }
 
-.location-pick-pin .incident-pin__dot {
-  width: 24px;
-  height: 24px;
+/* The user's own point: a letterless dot, so it reads as "you are here" and
+   not as another lettered pin. 22px dot + 4px border centred in the 34px
+   icon box Leaflet positions. */
+.user-pin__dot {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 2px;
+  border: 4px solid #fff;
+  border-radius: 9999px;
+  animation: user-pin-pulse 2s ease-out infinite;
+}
+
+/* The pulse is a box-shadow spread rather than a pseudo-element: a shadow
+   always paints outside and behind the dot, so the ring can never cover it.
+   The reduced-motion block above collapses this to a still dot. */
+@keyframes user-pin-pulse {
+  0% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 0 0 0 rgb(37 99 235 / 0.5);
+  }
+  70% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 0 0 20px rgb(37 99 235 / 0);
+  }
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 0 0 0 rgb(37 99 235 / 0);
+  }
+}
+
+/* Leaflet gives every <p> in a popup a 1.3em margin and scales the popup's
+   own font up, which is what makes a compact popup tall and airy. The
+   component owns its spacing; the right margin keeps the close button clear
+   of a wrapping title. */
+.incident-map .leaflet-popup-content {
+  margin: 0.75rem 1.75rem 0.75rem 0.875rem;
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.incident-map .leaflet-popup-content p {
+  margin: 0;
+}
+
+/* The app's panel radius, rather than Leaflet's 12px. */
+.incident-map .leaflet-popup-content-wrapper {
+  border-radius: 1rem;
 }
 
 /* The pin's accessible name: read by screen readers, not shown. */

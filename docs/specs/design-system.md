@@ -33,7 +33,8 @@ looks fine in isolation, because the next screen will invent a different one.
 | `--color-muted` | `#4e5b76` | supporting text |
 | `--color-accent` | `#3658e7` | actions |
 | `--color-accent-strong` | `#263b98` | hover/pressed |
-| `--color-accent-deep` | `#1d317f` | emphasis text on tints, gradient end, the nav |
+| `--color-accent-deep` | `#1d317f` | emphasis text on tints, gradient end, the nav, map chrome |
+| `--color-accent-light` | `#93c5fd` | a mark on `accent-deep`: the map's locate control |
 | `--color-tint` | `#e2e8ff` | accent fills |
 | `--color-scrim` | `#0f172a` | ordinary modal backdrops |
 | `--color-scrim-alert` | `#101a3a` | the SOS backdrop |

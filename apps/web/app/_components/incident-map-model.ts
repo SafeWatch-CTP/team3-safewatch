@@ -34,6 +34,14 @@ export const FACILITY_PIN: Record<
 
 export const FACILITY_ORDER = Object.keys(FACILITY_PIN) as SafetyFacilityKind[];
 
+// The user's own point. A letterless dot, so it can't be mistaken for a
+// severity or facility pin even before its colour is read.
+export const USER_PIN = { label: "Your location", color: "#2563eb" };
+
+export function userPinName(): string {
+  return USER_PIN.label;
+}
+
 export function facilityPinName(facility: Pick<SafetyFacility, "kind" | "name">): string {
   const label = FACILITY_PIN[facility.kind].label;
   return facility.name ? `${label}: ${facility.name}` : label;
@@ -74,6 +82,20 @@ export function categoryLabel(category: MapIncident["category"]): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// Ingested titles often end in the very cross street the address repeats:
+// "Assault in progress - Roosevelt Ave & Main St" beside "Roosevelt Ave &
+// Main St, QUEENS". The address line is dropped when the title already
+// carries it, rather than printing the place twice.
+export function popupAddress(title: string, address: string | null): string | null {
+  if (!address) return null;
+  const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // The borough or city is appended after a comma; the street part is what a
+  // title repeats. Short fragments are ignored: they match by accident.
+  const street = words(address.split(",")[0] ?? "");
+  if (street.length >= 5 && words(title).includes(street)) return null;
+  return address;
+}
+
 export function incidentAnchorId(id: string): string {
   return `incident-${id}`;
 }
@@ -88,13 +110,29 @@ export function mapSummary(count: number): string {
 export const DEFAULT_CENTER: [number, number] = [40.7128, -74.006]; // New York City
 export const DEFAULT_ZOOM = 11;
 export const MAX_FIT_ZOOM = 15;
+// Neighbourhood scale: close enough that the saved pin is unmistakable, wide
+// enough to keep nearby incidents in frame. A save goes closer (RECENTER_ZOOM)
+// because it is a deliberate action, not an arrival.
+export const SAVED_LOCATION_ZOOM = 13;
 
 export type InitialView =
   | { kind: "center"; center: [number, number]; zoom: number }
   | { kind: "bounds"; bounds: [[number, number], [number, number]] };
 
-// Fit every pin; with nothing to show, fall back to the city.
-export function initialView(incidents: Pick<MapIncident, "latitude" | "longitude">[]): InitialView {
+// A saved location wins: fitting every pin can span the whole state, and at
+// that zoom the user's own pin is a speck. Otherwise fit every pin, and with
+// nothing to show fall back to the city.
+export function initialView(
+  incidents: Pick<MapIncident, "latitude" | "longitude">[],
+  savedLocation: { latitude: number; longitude: number } | null = null
+): InitialView {
+  if (savedLocation) {
+    return {
+      kind: "center",
+      center: [savedLocation.latitude, savedLocation.longitude],
+      zoom: SAVED_LOCATION_ZOOM,
+    };
+  }
   if (incidents.length === 0) {
     return { kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM };
   }

@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearSafetyFacilitiesCache,
-  findManhattanSafetyFacilities,
+  findCitySafetyFacilities,
   safetyFacilitiesHealth,
 } from "../src/openstreetmap";
 
 const OVERPASS_URL = "SAFETY_FACILITIES_OVERPASS_URL";
 const fetchMock = vi.fn<typeof fetch>();
 
-describe("findManhattanSafetyFacilities", () => {
+describe("findCitySafetyFacilities", () => {
   beforeEach(() => {
     fetchMock.mockReset();
     clearSafetyFacilitiesCache();
@@ -21,7 +21,7 @@ describe("findManhattanSafetyFacilities", () => {
     vi.unstubAllEnvs();
   });
 
-  it("queries the Manhattan bounding box and returns every valid result ordered by type and name", async () => {
+  it("queries the city bounding box and returns every valid result ordered by type and name", async () => {
     fetchMock.mockResolvedValue(
       Response.json({
         elements: [
@@ -59,12 +59,12 @@ describe("findManhattanSafetyFacilities", () => {
             lon: -74.006,
             tags: { amenity: "hospital", emergency: "no", name: "No emergency care" },
           },
-          { type: "node", id: 6, lat: 40.95, lon: -73.95, tags: { amenity: "police" } },
+          { type: "node", id: 6, lat: 41.2, lon: -73.75, tags: { amenity: "police" } },
         ],
       })
     );
 
-    const result = await findManhattanSafetyFacilities();
+    const result = await findCitySafetyFacilities();
 
     expect(result.source).toBe("overpass");
     expect(result.facilities.map(({ id }) => id)).toEqual([
@@ -80,7 +80,7 @@ describe("findManhattanSafetyFacilities", () => {
     expect(request?.signal).toBeInstanceOf(AbortSignal);
     if (request?.body instanceof URLSearchParams) {
       const query = request.body.get("data") ?? "";
-      expect(query).toContain('nwr(40.6996,-74.02,40.8821,-73.907)["amenity"="police"]');
+      expect(query).toContain('nwr(40.47,-74.3,40.95,-73.68)["amenity"="police"]');
       expect(query).toContain('["amenity"="fire_station"]');
       expect(query).toContain('["healthcare"="emergency_ward"]');
     } else {
@@ -101,7 +101,7 @@ describe("findManhattanSafetyFacilities", () => {
       })
     );
 
-    expect((await findManhattanSafetyFacilities()).facilities).toHaveLength(120);
+    expect((await findCitySafetyFacilities()).facilities).toHaveLength(120);
   });
 
   it("retries a busy provider, then succeeds", async () => {
@@ -111,7 +111,7 @@ describe("findManhattanSafetyFacilities", () => {
         .mockResolvedValueOnce(new Response("busy", { status: 502 }))
         .mockResolvedValueOnce(Response.json({ elements: [] }));
 
-      const pending = findManhattanSafetyFacilities();
+      const pending = findCitySafetyFacilities();
       await vi.advanceTimersByTimeAsync(10_000);
 
       expect((await pending).facilities).toEqual([]);
@@ -126,7 +126,7 @@ describe("findManhattanSafetyFacilities", () => {
     try {
       fetchMock.mockResolvedValue(new Response("busy", { status: 502 }));
 
-      const pending = findManhattanSafetyFacilities();
+      const pending = findCitySafetyFacilities();
       const rejection = expect(pending).rejects.toThrow(
         "OpenStreetMap request failed with status 502."
       );
@@ -143,14 +143,14 @@ describe("findManhattanSafetyFacilities", () => {
         elements: [{ type: "node", id: 1, lat: 40.72, lon: -74.0, tags: { amenity: "police" } }],
       })
     );
-    await findManhattanSafetyFacilities();
-    await findManhattanSafetyFacilities();
+    await findCitySafetyFacilities();
+    await findCitySafetyFacilities();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("does not retry a non-transient provider error", async () => {
     fetchMock.mockResolvedValue(new Response("bad query", { status: 400 }));
-    await expect(findManhattanSafetyFacilities()).rejects.toThrow(
+    await expect(findCitySafetyFacilities()).rejects.toThrow(
       "OpenStreetMap request failed with status 400."
     );
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -162,8 +162,8 @@ describe("findManhattanSafetyFacilities", () => {
         elements: [{ type: "node", id: 1, lat: 40.72, lon: -74.0, tags: { amenity: "police" } }],
       })
     );
-    await findManhattanSafetyFacilities();
-    await findManhattanSafetyFacilities();
+    await findCitySafetyFacilities();
+    await findCitySafetyFacilities();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -171,14 +171,26 @@ describe("findManhattanSafetyFacilities", () => {
   it("uses the bundled fictional sample without making a provider request", async () => {
     vi.stubEnv(OVERPASS_URL, "");
 
-    const result = await findManhattanSafetyFacilities();
+    const result = await findCitySafetyFacilities();
 
     expect(result.source).toBe("sample");
-    expect(result.facilities.map(({ id, kind }) => [id, kind])).toEqual([
-      ["sample-police-1", "POLICE"],
-      ["sample-fire-1", "FIRE_STATION"],
-      ["sample-emergency-1", "EMERGENCY_DEPARTMENT"],
-    ]);
+    expect(result.facilities.length).toBeGreaterThan(3);
+    // Each type is represented, and in more than one place.
+    for (const kind of ["POLICE", "FIRE_STATION", "EMERGENCY_DEPARTMENT"]) {
+      expect(result.facilities.filter((facility) => facility.kind === kind).length)
+        .toBeGreaterThan(1);
+    }
+    // Every entry is inside the served area, so none is silently dropped.
+    for (const { latitude, longitude } of result.facilities) {
+      expect(latitude).toBeGreaterThanOrEqual(40.47);
+      expect(latitude).toBeLessThanOrEqual(40.95);
+      expect(longitude).toBeGreaterThanOrEqual(-74.3);
+      expect(longitude).toBeLessThanOrEqual(-73.68);
+    }
+    // The fixture must never read as a real emergency destination.
+    for (const { name } of result.facilities) {
+      expect(name).toMatch(/Demo/);
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -193,7 +205,7 @@ describe("findManhattanSafetyFacilities", () => {
     vi.stubEnv(OVERPASS_URL, "file:///tmp/overpass");
 
     expect(safetyFacilitiesHealth()).toEqual({ source: "overpass", status: "error" });
-    await expect(findManhattanSafetyFacilities()).rejects.toThrow(
+    await expect(findCitySafetyFacilities()).rejects.toThrow(
       `${OVERPASS_URL} must use HTTP or HTTPS.`
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -201,7 +213,7 @@ describe("findManhattanSafetyFacilities", () => {
 
   it("surfaces an invalid provider response", async () => {
     fetchMock.mockResolvedValue(Response.json({ elements: "invalid" }));
-    await expect(findManhattanSafetyFacilities()).rejects.toThrow(
+    await expect(findCitySafetyFacilities()).rejects.toThrow(
       "OpenStreetMap returned an invalid response."
     );
   });

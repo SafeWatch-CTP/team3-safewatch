@@ -1,9 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { GeocodeSource } from "@project/services";
-import { updateLocationSchema } from "@project/domain/src/zod_schemas/location";
 import { AddressCombobox } from "./address-combobox";
 import {
   DeviceLocationError,
@@ -13,13 +11,7 @@ import {
 } from "./device-location";
 import type { AddressResult } from "./geocode-request";
 import { putLocation } from "./location-request";
-import {
-  formatAccuracy,
-  isImpreciseDevice,
-  methodLabel,
-  movePin,
-  type PickedPoint,
-} from "./picked-point";
+import { formatAccuracy, isImpreciseDevice, type PickedPoint } from "./picked-point";
 import {
   browserStorage,
   loadRecentAddresses,
@@ -27,22 +19,9 @@ import {
   type RecentAddress,
 } from "./recent-addresses";
 
-// Leaflet touches window on import, so the map only loads in the browser.
-const LocationMapPicker = dynamic(
-  () => import("./location-map-picker").then((module) => module.LocationMapPicker),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-56 w-full items-center justify-center rounded-lg border border-border bg-panel text-sm text-muted">
-        Loading map…
-      </div>
-    ),
-  }
-);
-
 // One status instead of several booleans, so "saving" and "error" can't both
 // be true. The diagram is in docs/specs/location/user-location.md (UI states).
-type Status = "idle" | "locating" | "choosing" | "finding" | "saving" | "saved" | "error";
+type Status = "idle" | "locating" | "finding" | "saving" | "saved" | "error";
 type Point = PickedPoint;
 
 const NEW_YORK_CITY: Coordinates = { latitude: 40.7128, longitude: -74.006 };
@@ -54,17 +33,47 @@ const FALLBACK_REASONS: Record<DeviceLocationFailure, string> = {
   unsupported: "This browser can't share your location here.",
 };
 
-const CONFIRM_DEVICE_HINT = "Check the pin: drag it to where you are, find an address, or save it as is.";
-
-const SECONDARY_BUTTON =
-  "rounded border border-border bg-surface px-3 py-1.5 text-sm disabled:opacity-50";
+// Floating over the map, so every surface is glass over the tiles and the
+// radii step inward: pill bar, rounded-2xl notes, pill buttons
+// (docs/specs/design-system.md).
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const GLASS =
+  "border border-border bg-surface/95 shadow-[0_6px_24px_rgba(38,59,152,0.18)] backdrop-blur";
+const BAR = `flex items-center gap-1 rounded-full py-1 pl-3 pr-1 ${GLASS}`;
+const NOTE = `rounded-2xl px-3 py-2 text-sm ${GLASS}`;
 const PRIMARY_BUTTON =
-  "rounded bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50";
-const INPUT = "rounded border border-border bg-surface px-2 py-1";
+  `rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 ${FOCUS}`;
+// 44px target, per the design system's note that the app doesn't guarantee
+// this yet; new controls shouldn't add to that debt.
+const ICON_BUTTON =
+  `grid size-11 shrink-0 place-items-center rounded-full text-accent disabled:opacity-50 ${FOCUS}`;
 
-// An empty field must not become 0, so it is sent to the schema as NaN.
-function toNumber(value: string) {
-  return value.trim() === "" ? Number.NaN : Number(value);
+// Decorative: each control's name is its text. /public/icons has no pin or
+// locate PNG yet, so these stay inline until it does.
+function PinGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-current">
+      <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" />
+    </svg>
+  );
+}
+
+function LocateGlyph() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" />
+      <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function formatCoordinates({ latitude, longitude }: Coordinates) {
@@ -75,14 +84,13 @@ function formatCoordinates({ latitude, longitude }: Coordinates) {
 export function LocationPicker({ userId }: { userId: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
-  const [showCoordinates, setShowCoordinates] = useState(false);
-  // The point picked in the panel, or being saved; kept after a failed save
-  // so the user retries without starting over.
+  // An imprecise device fix waits here for the user to accept it; a failed
+  // save keeps its point so the retry doesn't start over.
   const [pending, setPending] = useState<Point | null>(null);
   const [saved, setSaved] = useState<Point | null>(null);
   const [recent, setRecent] = useState<RecentAddress[]>([]);
+  const [fill, setFill] = useState<string | null>(null);
+  const [focusField, setFocusField] = useState(0);
 
   // Read after mount: the server render has no localStorage.
   useEffect(() => {
@@ -91,35 +99,18 @@ export function LocationPicker({ userId }: { userId: string }) {
 
   // A device lookup the user walked away from must not overwrite later state.
   const locateRequest = useRef(0);
-  // Bumped when a map tap, the device, or a save overtakes a pending "Find".
+  // Bumped when the device or a save overtakes a pending "Find".
   const [cancelFind, setCancelFind] = useState(0);
   // Set synchronously, so a second click or Enter that lands before React
-  // re-renders (and disables the button) still can't send a second save.
+  // re-renders (and disables the control) still can't send a second save.
   const saveInFlight = useRef(false);
-  // A picked address moves focus to "Save this location", so confirming is
-  // one more tap or Enter.
-  const saveButton = useRef<HTMLButtonElement>(null);
-  const focusSaveButton = useRef(false);
-
-  useEffect(() => {
-    if (focusSaveButton.current && pending) {
-      focusSaveButton.current = false;
-      saveButton.current?.focus();
-    }
-  }, [pending]);
 
   function abandonFind() {
     setCancelFind((current) => current + 1);
   }
 
   const onFindingChange = useCallback((finding: boolean) => {
-    setStatus((current) =>
-      finding && current === "choosing"
-        ? "finding"
-        : !finding && current === "finding"
-          ? "choosing"
-          : current
-    );
+    setStatus((current) => (finding ? "finding" : current === "finding" ? "idle" : current));
   }, []);
 
   async function save(point: Point) {
@@ -143,9 +134,12 @@ export function LocationPicker({ userId }: { userId: string }) {
             })
           );
         }
-        setSaved({ ...point, coordinates: result.location });
+        const stored = { ...point, coordinates: result.location };
+        setSaved(stored);
         setPending(null);
         setStatus("saved");
+        // The field names the place that was saved, not the typed query.
+        setFill(stored.label ?? formatCoordinates(stored.coordinates));
         window.dispatchEvent(
           new CustomEvent("safewatch:location-updated", { detail: result.location })
         );
@@ -176,264 +170,140 @@ export function LocationPicker({ userId }: { userId: string }) {
     } catch (error) {
       if (request !== locateRequest.current) return;
       const reason = error instanceof DeviceLocationError ? error.reason : "unavailable";
-      setMessage(`${FALLBACK_REASONS[reason]} Find an address or pick a point on the map instead.`);
+      setMessage(`${FALLBACK_REASONS[reason]} Type an address instead.`);
       setPending(null);
-      setStatus("choosing");
+      setStatus("error");
     }
   }
 
-  // A device fix less precise than 100 m is pinned for the user to check
-  // rather than saved (spec: Imprecise device locations).
+  // A device fix less precise than 100 m waits for the user to accept it
+  // rather than being saved (spec: Imprecise device locations).
   function askToConfirmDevice(point: Point, accuracyMeters: number | null) {
-    focusSaveButton.current = true;
     setPending(point);
     setMessage(
       accuracyMeters === null
-        ? `Your device didn't report how accurate its location is, so it hasn't been saved. ${CONFIRM_DEVICE_HINT}`
-        : `Your device's location is only accurate to about ${formatAccuracy(accuracyMeters)}, so it hasn't been saved. ${CONFIRM_DEVICE_HINT}`
+        ? "Your device didn't report how accurate its location is, so it hasn't been saved."
+        : `Your device's location is only accurate to about ${formatAccuracy(accuracyMeters)}, so it hasn't been saved.`
     );
-    setStatus("choosing");
+    setStatus("error");
   }
 
-  function openChooser() {
-    locateRequest.current++;
-    setMessage(null);
-    // A failed device save has nothing to keep in the panel.
-    if (pending?.method === "device") setPending(null);
-    setStatus("choosing");
-  }
+  // The map's pin has a "Change location" button. There is no panel to open
+  // any more, so it puts the cursor in the field instead.
+  useEffect(() => {
+    const focusTheField = () => setFocusField((current) => current + 1);
+    window.addEventListener("safewatch:open-location-panel", focusTheField);
+    return () => window.removeEventListener("safewatch:open-location-panel", focusTheField);
+  }, []);
 
+  // A picked address or a pasted point saves straight away: the field and
+  // its suggestion list are the choosing, so a confirming step would only
+  // ask the user to agree with what they just tapped.
   function pickAddress(result: AddressResult, source: GeocodeSource) {
-    if (saveInFlight.current) return;
-    focusSaveButton.current = true;
-    setPending({
+    void save({
       coordinates: { latitude: result.latitude, longitude: result.longitude },
       method: "address",
       label: result.label,
       source,
     });
-    setMessage(null);
-    setStatus("choosing");
   }
 
   function pickPasted(coordinates: Coordinates) {
-    if (saveInFlight.current) return;
-    focusSaveButton.current = true;
-    setPending({ coordinates, method: "pasted" });
-    setMessage(null);
-    setStatus("choosing");
-  }
-
-  function pickOnMap(coordinates: Coordinates) {
-    if (saveInFlight.current) return;
-    abandonFind();
-    setPending({ coordinates, method: "map" });
-    setMessage(null);
-    setStatus("choosing");
-  }
-
-  function dragPin(coordinates: Coordinates) {
-    if (saveInFlight.current) return;
-    abandonFind();
-    setPending((current) => movePin(current, coordinates));
-    setMessage(null);
-    setStatus("choosing");
-  }
-
-  function submitCoordinates(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const parsed = updateLocationSchema.safeParse({
-      latitude: toNumber(latitude),
-      longitude: toNumber(longitude),
-    });
-
-    if (!parsed.success) {
-      setMessage(parsed.error.issues[0]?.message ?? "Check your coordinates.");
-      return;
-    }
-
-    void save({ coordinates: parsed.data, method: "coordinates" });
+    void save({ coordinates, method: "pasted" });
   }
 
   const saving = status === "saving";
-  // The point shown in the panel. A precise device location saves straight
-  // away and isn't shown; an imprecise one waits here for confirmation.
-  const pinned = pending && (pending.method !== "device" || isImpreciseDevice(pending)) ? pending : null;
-  const panelOpen =
-    status === "choosing" ||
-    status === "finding" ||
-    ((status === "saving" || status === "error") && pinned !== null);
-  const canSavePin =
-    pinned !== null &&
-    (pinned.method === "address" ||
-      pinned.method === "map" ||
-      pinned.method === "pasted" ||
-      isImpreciseDevice(pinned));
-  const accuracyCircle = pinned && isImpreciseDevice(pinned) ? (pinned.accuracyMeters ?? null) : null;
+  const confirmDevice =
+    status === "error" && pending?.method === "device" && isImpreciseDevice(pending)
+      ? pending
+      : null;
+  const retryDevice =
+    status === "error" && pending?.method === "device" && !isImpreciseDevice(pending)
+      ? pending
+      : null;
+  const progress =
+    status === "locating"
+      ? "Finding your location…"
+      : status === "finding"
+        ? "Looking up that address…"
+        : saving
+          ? "Saving your location…"
+          : null;
 
   return (
-    <section
-      aria-labelledby="location-heading"
-      className="space-y-4 rounded-lg border border-border bg-surface p-6"
-    >
-      <h2 id="location-heading" className="text-lg font-semibold">
+    <section aria-labelledby="location-heading" className="space-y-2">
+      <h2 id="location-heading" className="sr-only">
         Your location
       </h2>
 
-      <div aria-live="polite" className="space-y-1 text-sm">
-        {status === "locating" && <p>Finding your location…</p>}
-        {status === "finding" && <p>Looking up that address…</p>}
-        {saving && <p>Saving your location…</p>}
-        {status === "saved" && saved && (
-          <>
-            <p>
-              <span className="font-medium">{methodLabel(saved)}</span>:{" "}
-              {formatCoordinates(saved.coordinates)}
-            </p>
-            {saved.label && <p className="text-muted">{saved.label}</p>}
-          </>
-        )}
-        {message && <p className="text-muted">{message}</p>}
-      </div>
-
-      {panelOpen && (
-        <div className="space-y-4">
-          <h3 className="font-semibold">Choose a location</h3>
-
+      {/* The bar is the whole control: type an address, or press the button
+          to use the device. There is nothing else to open. */}
+      <div className={BAR}>
+        <span className="text-accent">
+          <PinGlyph />
+        </span>
+        <div className="min-w-0 flex-1">
           <AddressCombobox
+            variant="bar"
             near={saved?.coordinates ?? NEW_YORK_CITY}
             recent={recent}
             disabled={saving}
             cancelFind={cancelFind}
+            fill={fill}
+            focusSignal={focusField}
             onFindingChange={onFindingChange}
             onPick={pickAddress}
             onPickCoordinates={pickPasted}
           />
+        </div>
+        <button
+          type="button"
+          onClick={useDevice}
+          disabled={saving || status === "locating"}
+          aria-label="Use my location"
+          className={ICON_BUTTON}
+        >
+          <LocateGlyph />
+        </button>
+      </div>
 
-          <LocationMapPicker
-            start={saved?.coordinates ?? NEW_YORK_CITY}
-            startIsSaved={saved !== null}
-            point={pinned?.coordinates ?? null}
-            // A dragged pin is already where the user put it.
-            follow={pinned !== null && pinned.method !== "map" && !pinned.adjusted}
-            accuracyMeters={accuracyCircle}
-            draggable={!saving}
-            onPick={pickOnMap}
-            onDrag={dragPin}
-          />
-          <p className="text-xs text-muted">
-            Click or tap the map to drop a pin, then drag the pin to fine-tune it. Keyboard users
-            can find an address or enter coordinates instead.
+      {/* Small print on the map: the saved point itself, for anyone who
+          wants to check or copy it. */}
+      {saved && (
+        <p className="px-3 text-xs text-fg/70 [text-shadow:0_1px_2px_rgb(255_255_255_/_0.9)]">
+          {formatCoordinates(saved.coordinates)}
+        </p>
+      )}
+
+      <div aria-live="polite">
+        {progress && <p className={NOTE}>{progress}</p>}
+        {/* Announced on save; the field already shows the address, so the
+            confirmation isn't repeated on screen. */}
+        {status === "saved" && saved && (
+          <p className="sr-only">
+            Saved: {formatCoordinates(saved.coordinates)}
+            {saved.label ? `. ${saved.label}` : ""}
           </p>
-
-          {canSavePin && pinned && (
-            <div className="space-y-2 text-sm">
-              {pinned.method === "address" ? (
-                <>
-                  <p>
-                    <span className="font-medium">Matched address:</span> {pinned.label}
-                  </p>
-                  {pinned.adjusted && (
-                    <p className="text-muted">Pin moved to {formatCoordinates(pinned.coordinates)}</p>
-                  )}
-                </>
-              ) : pinned.method === "device" ? (
-                <>
-                  <p>
-                    <span className="font-medium">Device location:</span>{" "}
-                    {formatCoordinates(pinned.coordinates)}
-                  </p>
-                  <p className="text-muted">
-                    {typeof pinned.accuracyMeters === "number"
-                      ? `Accurate to about ${formatAccuracy(pinned.accuracyMeters)}`
-                      : "Accuracy not reported"}
-                  </p>
-                </>
-              ) : (
-                <p>
-                  <span className="font-medium">Picked point:</span>{" "}
-                  {formatCoordinates(pinned.coordinates)}
-                </p>
-              )}
-              {pinned.source === "sample" && (
-                <p className="text-muted">
-                  Demo lookup: only a few NYC places are recognized in local development.
-                </p>
-              )}
+        )}
+        {message && (
+          <div className={`${NOTE} space-y-2 text-muted`}>
+            <p>{message}</p>
+            {confirmDevice && (
               <button
-                ref={saveButton}
                 type="button"
-                onClick={() => save(pinned)}
+                onClick={() => save(confirmDevice)}
                 disabled={saving}
                 className={PRIMARY_BUTTON}
               >
-                {saving ? "Saving…" : "Save this location"}
+                Save it as is
               </button>
-            </div>
-          )}
-
-          {showCoordinates ? (
-            <form onSubmit={submitCoordinates} noValidate className="space-y-3">
-              <div className="flex flex-wrap gap-4">
-                <label className="flex flex-col text-sm">
-                  Latitude
-                  <input
-                    type="number"
-                    step="any"
-                    value={latitude}
-                    onChange={(event) => setLatitude(event.target.value)}
-                    placeholder="40.7128"
-                    className={INPUT}
-                  />
-                </label>
-                <label className="flex flex-col text-sm">
-                  Longitude
-                  <input
-                    type="number"
-                    step="any"
-                    value={longitude}
-                    onChange={(event) => setLongitude(event.target.value)}
-                    placeholder="-74.006"
-                    className={INPUT}
-                  />
-                </label>
-              </div>
-              <button type="submit" disabled={saving} className={PRIMARY_BUTTON}>
-                {saving && pending?.method === "coordinates" ? "Saving…" : "Save coordinates"}
+            )}
+            {retryDevice && (
+              <button type="button" onClick={() => save(retryDevice)} className={PRIMARY_BUTTON}>
+                Retry
               </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowCoordinates(true)}
-              disabled={saving}
-              className={SECONDARY_BUTTON}
-            >
-              Enter coordinates
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-3">
-        {status !== "locating" && !(status === "saved" && saved?.method === "device") && (
-          <button type="button" onClick={useDevice} disabled={saving} className={SECONDARY_BUTTON}>
-            Use my location
-          </button>
-        )}
-        {!panelOpen && (
-          <button type="button" onClick={openChooser} disabled={saving} className={SECONDARY_BUTTON}>
-            {status === "locating"
-              ? "Choose on map or by address instead"
-              : "Choose on map or by address"}
-          </button>
-        )}
-        {/* Other methods, and an imprecise device location, retry from the
-            panel, which still holds the point. */}
-        {status === "error" && pending?.method === "device" && !isImpreciseDevice(pending) && (
-          <button type="button" onClick={() => save(pending)} className={PRIMARY_BUTTON}>
-            Retry
-          </button>
+            )}
+          </div>
         )}
       </div>
     </section>

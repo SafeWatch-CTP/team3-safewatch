@@ -1,16 +1,13 @@
 import { auth, signIn } from "@project/auth/auth";
+import { getSavedLocation, listRecentIncidents } from "@project/domain";
 import { Suspense } from "react";
-import { IncidentFeed, IncidentFeedSkeleton } from "./_components/incident-feed";
 import { SectionErrorBoundary } from "./_components/section-error-boundary";
 import { getAuthErrorNotice } from "./_components/auth-error-notice";
-import { LogoutButton } from "./_components/logout-button";
 import { profileCompletionRedirect } from "./_components/profile-access";
-import { LocationPicker } from "./_components/location-picker";
+import { MapScreen, MapScreenSkeleton } from "./_components/map-screen";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
-
-const INCIDENT_LIST_ID = "incident-list";
 
 export default async function Home({
   searchParams,
@@ -64,24 +61,42 @@ export default async function Home({
   const profileRedirect = profileCompletionRedirect(session.user.phoneNumber);
   if (profileRedirect) redirect(profileRedirect);
 
+  // The map streams in behind a skeleton the same size; a failed read
+  // replaces it with the retry card rather than the whole page.
   return (
-    <main className="space-y-8 p-6">
-      <header className="flex items-start justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold">Active incidents</h1>
-        </div>
-        <LogoutButton />
-      </header>
+    <SectionErrorBoundary title="the incident map">
+      <Suspense fallback={<MapScreenSkeleton />}>
+        <MapHome userId={session.user.id} />
+      </Suspense>
+    </SectionErrorBoundary>
+  );
+}
 
-      <LocationPicker userId={session.user.id} />
+async function MapHome({ userId }: { userId: string }) {
+  // Both reads at once; a Redis failure yields no pin, not a failed page.
+  const [incidents, savedLocation] = await Promise.all([
+    listRecentIncidents(),
+    getSavedLocation(userId),
+  ]);
 
-      {/* The feed streams in behind its own skeleton; a failed read replaces
-          only this section with a retry card. */}
-      <SectionErrorBoundary title="the incident feed">
-        <Suspense fallback={<IncidentFeedSkeleton />}>
-          <IncidentFeed listId={INCIDENT_LIST_ID} />
-        </Suspense>
-      </SectionErrorBoundary>
-    </main>
+  // Only what the map draws crosses to the client.
+  const mapIncidents = incidents.map(
+    ({ id, title, severity, category, address, latitude, longitude }) => ({
+      id,
+      title,
+      severity,
+      category,
+      address,
+      latitude,
+      longitude,
+    })
+  );
+
+  return (
+    <MapScreen
+      incidents={mapIncidents}
+      userId={userId}
+      savedLocation={savedLocation}
+    />
   );
 }

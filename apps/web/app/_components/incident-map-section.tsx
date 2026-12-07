@@ -31,7 +31,7 @@ export function IncidentMapSection({
       <p id={HELP_ID} className="text-sm text-muted">
         {mapSummary(incidents.length)}
         {incidents.length > 0 && " Incident pins open their details; the list below has the same incidents."}{" "}
-        Emergency services in Manhattan are shown on the map.{" "}
+        Emergency services in New York City are shown on the map.{" "}
         Arrow keys pan the map, and plus and minus zoom.
       </p>
 

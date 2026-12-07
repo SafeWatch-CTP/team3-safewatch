@@ -24,8 +24,9 @@ export type SafetyFacilitiesHealth =
 type Coordinates = { latitude: number; longitude: number };
 type Tags = Record<string, string>;
 
-// Fixed search area: south, west, north, east of Manhattan.
-const MANHATTAN_BOUNDS = { south: 40.6996, west: -74.02, north: 40.8821, east: -73.907 };
+// Fixed search area: south, west, north, east of New York City, covering all
+// five boroughs. Server-defined, so the client never chooses the area.
+const NYC_BOUNDS = { south: 40.47, west: -74.3, north: 40.95, east: -73.68 };
 // The public Overpass server queues busy requests, so a slow first load is normal.
 const REQUEST_TIMEOUT_MS = 90_000;
 const OVERPASS_TIMEOUT_SECONDS = 60;
@@ -131,12 +132,12 @@ export function safetyFacilitiesHealth(): SafetyFacilitiesHealth {
   }
 }
 
-function inManhattanBounds({ latitude, longitude }: Coordinates): boolean {
+function inCityBounds({ latitude, longitude }: Coordinates): boolean {
   return (
-    latitude >= MANHATTAN_BOUNDS.south &&
-    latitude <= MANHATTAN_BOUNDS.north &&
-    longitude >= MANHATTAN_BOUNDS.west &&
-    longitude <= MANHATTAN_BOUNDS.east
+    latitude >= NYC_BOUNDS.south &&
+    latitude <= NYC_BOUNDS.north &&
+    longitude >= NYC_BOUNDS.west &&
+    longitude <= NYC_BOUNDS.east
   );
 }
 
@@ -183,7 +184,7 @@ function addressFromTags(tags: Tags): string | null {
 }
 
 function overpassQuery(): string {
-  const { south, west, north, east } = MANHATTAN_BOUNDS;
+  const { south, west, north, east } = NYC_BOUNDS;
   const bbox = `(${south},${west},${north},${east})`;
   return [
     `[out:json][timeout:${OVERPASS_TIMEOUT_SECONDS}];`,
@@ -219,7 +220,7 @@ function parseOverpassElements(value: unknown): SafetyFacility[] {
     const coordinates = elementCoordinates(element);
     if (!kind || !coordinates) continue;
 
-    if (!inManhattanBounds(coordinates)) continue;
+    if (!inCityBounds(coordinates)) continue;
 
     const id = `${element.type}/${element.id}`;
     unique.set(id, {
@@ -240,12 +241,12 @@ export function clearSafetyFacilitiesCache(): void {
   cache = null;
 }
 
-export async function findManhattanSafetyFacilities(): Promise<NearbySafetyFacilities> {
+export async function findCitySafetyFacilities(): Promise<NearbySafetyFacilities> {
   const provider = selectedProvider();
   if (provider.source === "sample") {
     return {
       source: "sample",
-      facilities: sortFacilities((SAMPLE_FACILITIES ?? []).filter(inManhattanBounds)),
+      facilities: sortFacilities((SAMPLE_FACILITIES ?? []).filter(inCityBounds)),
     };
   }
 
