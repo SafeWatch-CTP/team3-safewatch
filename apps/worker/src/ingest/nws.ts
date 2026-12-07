@@ -67,7 +67,9 @@ export async function fetchNwsRecords(get: HttpGet = defaultGet): Promise<Ingest
       externalId: `nws:${p.id}`,
       source: "nws",
       title: p.event,
-      description: p.headline ?? undefined,
+      // The alert's own description carries WHAT/WHERE/WHEN/IMPACTS; the
+      // headline only restates the issue and expiry times, so it is the fallback.
+      description: p.description ?? p.headline ?? undefined,
       category: "SEVERE_WEATHER",
       severity: SEVERITY[p.severity as keyof typeof SEVERITY] ?? "LOW",
       status: "ACTIVE",

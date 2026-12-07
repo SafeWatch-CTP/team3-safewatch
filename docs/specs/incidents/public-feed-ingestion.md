@@ -32,8 +32,9 @@ the web app.
 - Requests all active alerts for New York State (`area=NY`) with a descriptive
   `User-Agent`, as the service requires.
 - `externalId` is `nws:<alert id>`; `title` is the alert's event name
-  (for example "Flood Warning"); `description` is its headline; `category` is
-  `SEVERE_WEATHER`.
+  (for example "Flood Warning"); `description` is the alert's own description,
+  the WHAT / WHERE / WHEN / IMPACTS text, falling back to its headline when the
+  alert carries no description; `category` is `SEVERE_WEATHER`.
 - Severity maps from the alert's severity: Extreme → `CRITICAL`,
   Severe → `HIGH`, Moderate → `MEDIUM`, anything else → `LOW`.
 - Coordinates are the centre of the alert's bounding box: its own polygon when
