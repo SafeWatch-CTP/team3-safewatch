@@ -9,7 +9,7 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useState } from "react";
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { Coordinates } from "./device-location";
 
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -49,14 +49,27 @@ function PickOnClick({ onPick }: { onPick: (point: Coordinates) => void }) {
 }
 
 // Moves the view to a point that came from somewhere other than a tap (an
-// address match). A tapped point is already in view, so the map stays put.
-function FollowPoint({ point, follow }: { point: Coordinates | null; follow: boolean }) {
+// address match, a device location). A tapped point is already in view, so
+// the map stays put. With an accuracy circle, the view fits the circle.
+function FollowPoint({
+  point,
+  follow,
+  accuracyMeters,
+}: {
+  point: Coordinates | null;
+  follow: boolean;
+  accuracyMeters: number | null;
+}) {
   const map = useMap();
   useEffect(() => {
-    if (point && follow) {
-      map.setView([point.latitude, point.longitude], Math.max(map.getZoom(), STREET_ZOOM));
+    if (!point || !follow) return;
+    const center = L.latLng(point.latitude, point.longitude);
+    if (accuracyMeters !== null) {
+      map.fitBounds(center.toBounds(accuracyMeters * 2), { padding: [8, 8] });
+    } else {
+      map.setView(center, Math.max(map.getZoom(), STREET_ZOOM));
     }
-  }, [map, point, follow]);
+  }, [map, point, follow, accuracyMeters]);
   return null;
 }
 
@@ -77,6 +90,9 @@ export type LocationMapPickerProps = {
   point: Coordinates | null;
   // True when the point came from an address, so the map should move to it.
   follow: boolean;
+  // An imprecise device location's reported accuracy, drawn as a circle
+  // around the pin; null for no circle.
+  accuracyMeters: number | null;
   // False while a save is in flight.
   draggable: boolean;
   onPick: (point: Coordinates) => void;
@@ -89,6 +105,7 @@ export function LocationMapPicker({
   startIsSaved,
   point,
   follow,
+  accuracyMeters,
   draggable,
   onPick,
   onDrag,
@@ -108,12 +125,21 @@ export function LocationMapPicker({
       >
         <MapName label="Map for picking a point. Click or tap to place the pin, then drag it to fine-tune." />
         <PickOnClick onPick={onPick} />
-        <FollowPoint point={point} follow={follow} />
+        <FollowPoint point={point} follow={follow} accuracyMeters={accuracyMeters} />
         <TileLayer
           url={TILE_URL}
           attribution={ATTRIBUTION}
           eventHandlers={{ tileerror: () => setTilesFailed(true) }}
         />
+        {point && accuracyMeters !== null && (
+          <Circle
+            center={[point.latitude, point.longitude]}
+            radius={accuracyMeters}
+            // Taps inside the circle reach the map, so they still drop a pin.
+            interactive={false}
+            pathOptions={{ color: "#3658e7", weight: 1, fillOpacity: 0.12 }}
+          />
+        )}
         {point && (
           <Marker
             position={[point.latitude, point.longitude]}

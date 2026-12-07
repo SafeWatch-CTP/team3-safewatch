@@ -7,13 +7,19 @@ import { updateLocationSchema } from "@project/domain/src/zod_schemas/location";
 import { AddressCombobox } from "./address-combobox";
 import {
   DeviceLocationError,
-  getDeviceLocation,
+  getDevicePosition,
   type Coordinates,
   type DeviceLocationFailure,
 } from "./device-location";
 import type { AddressResult } from "./geocode-request";
 import { putLocation } from "./location-request";
-import { methodLabel, movePin, type PickedPoint } from "./picked-point";
+import {
+  formatAccuracy,
+  isImpreciseDevice,
+  methodLabel,
+  movePin,
+  type PickedPoint,
+} from "./picked-point";
 import {
   browserStorage,
   loadRecentAddresses,
@@ -47,6 +53,8 @@ const FALLBACK_REASONS: Record<DeviceLocationFailure, string> = {
   unavailable: "Your device couldn't determine its location.",
   unsupported: "This browser can't share your location here.",
 };
+
+const CONFIRM_DEVICE_HINT = "Check the pin: drag it to where you are, find an address, or save it as is.";
 
 const SECONDARY_BUTTON =
   "rounded border border-border bg-surface px-3 py-1.5 text-sm disabled:opacity-50";
@@ -157,9 +165,14 @@ export function LocationPicker({ userId }: { userId: string }) {
     setStatus("locating");
 
     try {
-      const coordinates = await getDeviceLocation();
+      const { coordinates, accuracyMeters } = await getDevicePosition();
       if (request !== locateRequest.current) return;
-      await save({ coordinates, method: "device" });
+      const point: Point = { coordinates, method: "device", accuracyMeters };
+      if (isImpreciseDevice(point)) {
+        askToConfirmDevice(point, accuracyMeters);
+        return;
+      }
+      await save(point);
     } catch (error) {
       if (request !== locateRequest.current) return;
       const reason = error instanceof DeviceLocationError ? error.reason : "unavailable";
@@ -167,6 +180,19 @@ export function LocationPicker({ userId }: { userId: string }) {
       setPending(null);
       setStatus("choosing");
     }
+  }
+
+  // A device fix less precise than 100 m is pinned for the user to check
+  // rather than saved (spec: Imprecise device locations).
+  function askToConfirmDevice(point: Point, accuracyMeters: number | null) {
+    focusSaveButton.current = true;
+    setPending(point);
+    setMessage(
+      accuracyMeters === null
+        ? `Your device didn't report how accurate its location is, so it hasn't been saved. ${CONFIRM_DEVICE_HINT}`
+        : `Your device's location is only accurate to about ${formatAccuracy(accuracyMeters)}, so it hasn't been saved. ${CONFIRM_DEVICE_HINT}`
+    );
+    setStatus("choosing");
   }
 
   function openChooser() {
@@ -230,14 +256,20 @@ export function LocationPicker({ userId }: { userId: string }) {
   }
 
   const saving = status === "saving";
+  // The point shown in the panel. A precise device location saves straight
+  // away and isn't shown; an imprecise one waits here for confirmation.
+  const pinned = pending && (pending.method !== "device" || isImpreciseDevice(pending)) ? pending : null;
   const panelOpen =
     status === "choosing" ||
     status === "finding" ||
-    ((status === "saving" || status === "error") && pending !== null && pending.method !== "device");
-  const pinned = pending && pending.method !== "device" ? pending : null;
+    ((status === "saving" || status === "error") && pinned !== null);
   const canSavePin =
     pinned !== null &&
-    (pinned.method === "address" || pinned.method === "map" || pinned.method === "pasted");
+    (pinned.method === "address" ||
+      pinned.method === "map" ||
+      pinned.method === "pasted" ||
+      isImpreciseDevice(pinned));
+  const accuracyCircle = pinned && isImpreciseDevice(pinned) ? (pinned.accuracyMeters ?? null) : null;
 
   return (
     <section
@@ -284,6 +316,7 @@ export function LocationPicker({ userId }: { userId: string }) {
             point={pinned?.coordinates ?? null}
             // A dragged pin is already where the user put it.
             follow={pinned !== null && pinned.method !== "map" && !pinned.adjusted}
+            accuracyMeters={accuracyCircle}
             draggable={!saving}
             onPick={pickOnMap}
             onDrag={dragPin}
@@ -303,6 +336,18 @@ export function LocationPicker({ userId }: { userId: string }) {
                   {pinned.adjusted && (
                     <p className="text-muted">Pin moved to {formatCoordinates(pinned.coordinates)}</p>
                   )}
+                </>
+              ) : pinned.method === "device" ? (
+                <>
+                  <p>
+                    <span className="font-medium">Device location:</span>{" "}
+                    {formatCoordinates(pinned.coordinates)}
+                  </p>
+                  <p className="text-muted">
+                    {typeof pinned.accuracyMeters === "number"
+                      ? `Accurate to about ${formatAccuracy(pinned.accuracyMeters)}`
+                      : "Accuracy not reported"}
+                  </p>
                 </>
               ) : (
                 <p>
@@ -383,8 +428,9 @@ export function LocationPicker({ userId }: { userId: string }) {
               : "Choose on map or by address"}
           </button>
         )}
-        {/* Other methods retry from the panel, which still holds the point. */}
-        {status === "error" && pending?.method === "device" && (
+        {/* Other methods, and an imprecise device location, retry from the
+            panel, which still holds the point. */}
+        {status === "error" && pending?.method === "device" && !isImpreciseDevice(pending) && (
           <button type="button" onClick={() => save(pending)} className={PRIMARY_BUTTON}>
             Retry
           </button>

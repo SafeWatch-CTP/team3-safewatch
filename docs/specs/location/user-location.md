@@ -31,7 +31,8 @@ suggests matches as the user types.
 - `apps/web/app/_components/coordinate-input.ts` (`readCoordinateInput`,
   reading coordinates and map links typed or pasted into the address field)
 - `apps/web/app/_components/device-location.ts` (`getDeviceLocation`, the
-  browser Geolocation wrapper reused by the SOS button and the map)
+  browser Geolocation wrapper reused by the SOS button and the map, and
+  `getDevicePosition`, the same lookup with its reported accuracy)
 - `packages/domain/src/zod_schemas/location.ts` (`updateLocationSchema`,
   `geocodeQuerySchema`)
 - `packages/domain/src/queries/location.ts` (`saveUserLocation`)
@@ -45,6 +46,26 @@ suggests matches as the user types.
 - The device request uses a 10-second timeout. Permission denied, timeout,
   position unavailable, and an unsupported browser all open the
   "Choose a location" panel, with one line saying why.
+- **Imprecise device locations.** The browser reports how accurate a device
+  location is, as a radius in metres. A location accurate to 100 m or
+  better saves straight away, as before. Anything less precise, or with no
+  reported accuracy, is not saved silently:
+  - The "Choose a location" panel opens with the device's point pinned and
+    a shaded circle of that radius around it. The map zooms to fit the
+    circle.
+  - The panel shows "Device location: <coordinates>" and "Accurate to about
+    850 m", with "Save this location", which receives focus.
+  - The status line says "Your device's location is only accurate to about
+    850 m, so it hasn't been saved. Check the pin: drag it to where you
+    are, find an address, or save it as is." With no reported accuracy it
+    says "Your device didn't report how accurate its location is, so it
+    hasn't been saved." followed by the same instruction.
+  - Saving it as is saves the device's point; the saved line reads "Using
+    your device location, accurate to about 850 m".
+  - Dragging the pin or tapping the map makes a map pick, and the circle
+    goes away. Finding an address replaces it as any pick does.
+  - Accuracy is shown rounded up: to the next 10 m below 1 km ("about 850
+    m"), to the next 0.1 km from 1 km ("about 1.3 km").
 - While the device lookup is running, "Choose on map or by address instead"
   opens the panel. The timeout only starts once the user answers the
   browser's permission prompt, so without this a user who ignores the prompt
@@ -62,7 +83,8 @@ suggests matches as the user types.
     "Save this location" button. The map starts at the saved location if
     there is one, otherwise at New York City.
 - **Dragging the pin.** Whatever placed the pin (an address, a recent
-  address, coordinates in the address field, or a map tap), the user can
+  address, coordinates in the address field, a map tap, or an imprecise
+  device location), the user can
   drag it to fine-tune the point before saving, for example from a
   building's centre to its entrance. Nothing saves until "Save this
   location" is pressed.
@@ -196,8 +218,9 @@ suggests matches as the user types.
   unreachable or unconfigured, the route returns `500` `INTERNAL_ERROR`. Raw
   store errors never reach the client.
 - After a save, the component shows which method set the location:
-  "Using your device location", "Using the address you entered" (with the
-  matched address), "Using the point you picked on the map", or "Using the
+  "Using your device location" (with "accurate to about …" for a confirmed
+  imprecise one), "Using the address you entered" (with the matched
+  address), "Using the point you picked on the map", or "Using the
   coordinates you entered". The user can switch to another method at any
   time.
 - A successful save notifies the emergency-services map of the new
@@ -211,7 +234,9 @@ suggests matches as the user types.
 - A point being saved stays on screen while it saves and after a save fails:
   typed coordinates stay in their form, and an address or map pick keeps its
   pin and "Save this location" button, so the user retries without starting
-  over. A failed device save offers a "Retry" button instead.
+  over. A failed save of a precise device location offers a "Retry" button
+  instead; an imprecise one keeps its pin, circle, and "Save this location"
+  in the panel.
 - One click, one save: a second click or Enter press while a save is in
   flight sends nothing, even if it lands before the button re-renders as
   disabled. "Find" pressed while suggestions for the same text are loading
@@ -224,7 +249,8 @@ stateDiagram-v2
   [*] --> idle
   idle --> locating: click "Use my location"
   idle --> choosing: click "Choose on map or by address"
-  locating --> saving: position received
+  locating --> saving: position accurate to 100 m or better
+  locating --> choosing: position less accurate (pin and circle shown)
   locating --> choosing: denied / timeout / unavailable / unsupported
   locating --> choosing: click "Choose on map or by address instead"
   choosing --> choosing: type (suggestions update)
@@ -267,6 +293,14 @@ derived from those two, not stored.
 | State / input | Behavior |
 |---|---|
 | User allows location | `PUT` sends device coordinates; 200; "Using your device location" |
+| Device reports accuracy 35 m | Saved straight away, as above |
+| Device reports accuracy 100 m | Saved straight away (100 m counts as precise) |
+| Device reports accuracy 850 m | Nothing sent; panel opens with the pin, an 850 m circle, "Accurate to about 850 m", and "Save this location" focused |
+| Then press "Save this location" | `PUT` sends the device point; "Using your device location, accurate to about 850 m" |
+| Or drag the pin first | Circle disappears; "Picked point" with the dragged coordinates; saved as a map pick |
+| Device reports accuracy 1234 m | "about 1.3 km" |
+| Device reports no accuracy | Not saved; the "didn't report how accurate" message; no circle |
+| Save of an imprecise device location fails | Panel keeps the pin, circle, and "Save this location"; no "Retry" button |
 | User denies location | "Choose a location" panel appears with a reason line |
 | Type "350 5th" (Photon) and pause | One request; up to 5 suggestions, the Empire State Building among them |
 | Pick that suggestion | Pin on the Empire State Building with the matched address; "Save this location" focused; nothing saved yet |
@@ -332,7 +366,12 @@ derived from those two, not stored.
   address text (including whole-number pairs) left alone.
 - `pnpm vitest run tests/unit/picked-point.test.ts`: dragging an address pin
   keeps its label and marks it adjusted, dragging any other pin makes a map
-  pick, and the saved line for each.
+  pick, the saved line for each, which device locations count as imprecise
+  (over 100 m or unreported), and the rounded accuracy wording.
+- `pnpm vitest run tests/unit/device-location.test.ts`: `getDevicePosition`
+  returns the coordinates and the reported accuracy, `getDeviceLocation`
+  still returns coordinates only, and both report denied, timeout,
+  unavailable, and unsupported.
 - `pnpm vitest run tests/unit/recent-addresses.test.ts`: newest first,
   capped at 3, a repeat moves to the top, lists kept apart per user, invalid
   stored entries ignored, and storage that throws or is missing.
@@ -353,6 +392,12 @@ derived from those two, not stored.
   - Save two addresses, reload, and focus the empty address field: both
     appear under "Recent", the last saved first. Arrow to one and press
     Enter twice; it saves with no geocode request in the Network tab.
+  - Imprecise device location: in the DevTools console, run
+    `navigator.geolocation.getCurrentPosition = (ok) => ok({ coords: { latitude: 40.7484, longitude: -73.9857, accuracy: 850 } })`,
+    then click "Use my location". No `PUT` appears in the Network tab; the
+    panel shows the pin inside an 850 m circle with "Save this location"
+    focused. Press Enter: one `PUT`, and the saved line says "accurate to
+    about 850 m". Repeat with `accuracy: 40`: it saves straight away.
   - Pick an address, drag the pin onto the building's entrance, and save:
     the request body in the Network tab holds the dragged point, and the
     saved line says "pin adjusted". On a phone (or the browser's device
@@ -403,6 +448,17 @@ derived from those two, not stored.
   request arbitrary addresses. Both coordinate numbers need a decimal point
   so that a Queens house number being typed ("71 09") is never mistaken for
   coordinates; real coordinates almost always have decimals.
+- An imprecise device location is shown, not saved, because the saved
+  point is what responders and the nearby-incident search use. A laptop on
+  Wi-Fi positioning can be off by a kilometre or more, and saving that
+  silently would put the user somewhere they aren't. 100 m is roughly a
+  city block either way; anything wider is worth a look. The user can still
+  save it as is, so a poor fix never blocks them.
+- The circle is the browser's reported radius, drawn as given. It is the
+  browser's estimate, not a guarantee, so the wording says "about".
+- The device lookup's options (timeout, cached-position age, no
+  high-accuracy request) are unchanged; asking the device for GPS-level
+  accuracy would change the SOS button and the map too.
 - A dragged address pin keeps its address because the user moved it to a
   better spot at the same place, usually a few metres; dropping the label
   would hide what they searched for. The "pin adjusted" note keeps it

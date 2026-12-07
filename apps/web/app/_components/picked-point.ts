@@ -16,7 +16,26 @@ export type PickedPoint = {
   source?: GeocodeSource;
   // An address pin the user dragged off the matched point.
   adjusted?: boolean;
+  // Device locations only: the browser's reported accuracy in metres, or
+  // null if it reported none.
+  accuracyMeters?: number | null;
 };
+
+// A device location less precise than this is shown for confirmation
+// instead of being saved (spec: Imprecise device locations).
+export const IMPRECISE_ACCURACY_METERS = 100;
+
+export function isImpreciseDevice(point: PickedPoint | null): boolean {
+  if (point?.method !== "device") return false;
+  const accuracy = point.accuracyMeters;
+  return accuracy === null || accuracy === undefined || accuracy > IMPRECISE_ACCURACY_METERS;
+}
+
+// Rounded up, so "about" never understates it: "850 m", "1.3 km".
+export function formatAccuracy(meters: number): string {
+  const tens = Math.ceil(meters / 10) * 10;
+  return tens < 1000 ? `${tens} m` : `${(Math.ceil(meters / 100) / 10).toFixed(1)} km`;
+}
 
 const METHOD_LABELS: Record<Method, string> = {
   device: "Using your device location",
@@ -29,7 +48,11 @@ const METHOD_LABELS: Record<Method, string> = {
 // The line shown once the point is saved.
 export function methodLabel(point: PickedPoint): string {
   const label = METHOD_LABELS[point.method];
-  return point.method === "address" && point.adjusted ? `${label}, pin adjusted` : label;
+  if (point.method === "address" && point.adjusted) return `${label}, pin adjusted`;
+  if (isImpreciseDevice(point) && typeof point.accuracyMeters === "number") {
+    return `${label}, accurate to about ${formatAccuracy(point.accuracyMeters)}`;
+  }
+  return label;
 }
 
 // A dragged address pin keeps its address, marked adjusted; any other
