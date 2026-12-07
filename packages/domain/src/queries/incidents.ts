@@ -153,6 +153,8 @@ export type RecentIncident = {
   longitude: number;
   createdAt: Date;
   updatedAt: Date;
+  /** The generated one-line summary, null until the worker writes it. */
+  aiSummary: string | null;
   /** How many dispatcher updates this incident has — the feed card's "N reports". */
   updateCount: number;
 };
@@ -176,6 +178,7 @@ export async function listRecentIncidents(
       longitude: true,
       createdAt: true,
       updatedAt: true,
+      aiSummary: true,
       _count: { select: { updates: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -197,6 +200,10 @@ export async function getIncidentDetail(id: string) {
       status: true,
       address: true,
       description: true,
+      aiSummary: true,
+      aiSummaryAt: true,
+      aiBrief: true,
+      aiBriefAt: true,
       createdAt: true,
       updates: {
         select: { id: true, message: true, createdAt: true },

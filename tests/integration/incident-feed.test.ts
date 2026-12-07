@@ -94,11 +94,13 @@ describe("recent incidents for the Feed tab", () => {
   it("returns only what a card shows", async () => {
     const [first] = await listRecentIncidents();
 
-    // Grows only when a card actually shows the field: description is the card
-    // body, updateCount the "N reports" line, updatedAt the "Updated" line.
+    // Grows only when a card actually shows the field: aiSummary is the card
+    // body with description as its fallback, updateCount the "N reports" line,
+    // updatedAt the "Updated" line.
     // Prisma's _count is flattened away, so its shape never reaches the browser.
     expect(Object.keys(first).sort()).toEqual([
       "address",
+      "aiSummary",
       "category",
       "createdAt",
       "description",

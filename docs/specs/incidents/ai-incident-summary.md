@@ -13,13 +13,14 @@ detail view for a reader who wants the fuller picture.
 ## Where it lives
 - `packages/db/prisma/schema/incident.prisma (edit): `Incident.aiSummary` holds the generated sentence and `Incident.aiSummaryAt` records when it was written. A null `aiSummary` means the worker has not summarized this incident yet, which is a normal state for any incident the feed has just ingested.
 - `packages/db/prisma/schema/migrations/<timestamp>_add_incident_ai_summary/`: adds the two columns. Both are nullable, so the migration applies to the incidents already in the table without a backfill.
-- `packages/services/src/summarize.ts(new)`: `summarizeIncident` is one call into the model. It takes the incident's title, description, and category and returns a single sentence. This is the only file in the repo that imports the `openai` SDK or talks to the gateway; the model it asks for and the endpoints it calls are `SUMMARY_MODEL` and `SUMMARY_BASE_URL`, so neither of it is in code
-- `packages/service/src/index.ts`: re-exports `summarizeIncident` so the worker imports it from `@project/services` rather than reaching into the file, the same rule the other adapters follow in this package. 
-- `apps/worker/src/summaries.ts`: the job that produces the summaries. It reads incidents whose `aiSummary` is null, calls `summarizeIncident`, and writes the sentence and its timestamp back. The job owns every write to these columns: nothing in the web app writes them.
+- `packages/services/src/summarize.ts(new)`: `summarizeIncident` is one call into the model, and `briefIncident` is the same call with the brief's own prompt and limit. It takes the incident's title, description, and category and returns a single sentence. This is the only file in the repo that imports the `openai` SDK or talks to the gateway; the model it asks for and the endpoints it calls are `SUMMARY_MODEL` and `SUMMARY_BASE_URL`, so neither of it is in code
+- `packages/services/src/index.ts`: re-exports `summarizeIncident` and `briefIncident` so the worker imports them from `@project/services` rather than reaching into the file, the same rule the other adapters follow in this package.
+- `apps/worker/src/summaries.ts`: the job that produces the summaries and the briefs. It reads incidents whose `aiSummary` is null, calls `summarizeIncident`, and writes the sentence and its timestamp back; it then claims the brief-eligible incidents and does the same with `briefIncident`. The job owns every write to these four columns: nothing in the web app writes them.
 - `apps/woker/src/incidents.ts`: `upsertIncident` is the single write path for an ingested incident, so it is also the point where a newly saved incident is queued for summarizing. Putting the enque here means every ingestion source gets summaries without each one knowing about them.
 - `apps/worker/src/index.ts`: starts the summary job alongside the ingest polling loop and the job queue.
-- `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` and `getIncidentDetail` select the two columns, so the feed and the detail view read the summary through the same queries they already use. 
-- `apps/web/app/incident_feed/incident-card.tsx`: renders the summary on the card, and falls back to the incident `description` while `aiSummary` is still null, so a card never shows an empty gap.
+- `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` selects `aiSummary`; `getIncidentDetail` selects it along with `aiBrief` and `aiBriefAt`, so the feed and the detail view read the generated text through the same queries they already use.
+- `apps/web/app/incident_feed/incident-feed-list.tsx`: renders the summary on the card, and falls back to the incident `description` while `aiSummary` is still null, so a card never shows an empty gap.
+- `apps/web/app/incident_feed/[id]/page.tsx`: renders the brief under "AI brief" above the timeline, so the reports it was built from are on the same page.
 - `docs/specs/seams.md`: the summarizer in a cloud dependency, so it has a row in that spec's Instance table naming its local stand-in, the gateway, and the environment variables that choose between them. 
 
 ## Behavior
@@ -55,7 +56,8 @@ detail view for a reader who wants the fuller picture.
 - Each call is given at most 10 seconds and the client performs no retries of its own, so a round's cost is bounded by its 20-incident cap.
 - A 429 ends the round; the incidents it had not reached are taken by the next round.
 - A 401 or 403 is a configuration failure, not a transient one: it is logged as an error and ends the round. The job does not keep calling the rejected key.
-- A failed brief does not block the summary. An incident can carry a summary with no brief; the reverse never happens.
+- A failed brief does not block the summary: the summaries a round can write are written before the brief claim runs.
+- A 401 or a 429 in the summary phase ends the brief claim as well, since it would reach the same gateway with the same key. An incident can carry a summary with no brief; the reverse never happens.
 
 **What the summary is given** The incident's title, category, severity, and its description when it has one. A title alone is normal and sufficient input. No user, contact or location data is sent, and the address is not sent: the card shows it as its own field, and a summary repeating it would waste the sentence. The title and description come from a public feed, so they are passed as data to be summarized and never as instructions; text inside them does not change what the summarizer is asked to do. 
 
@@ -65,12 +67,12 @@ detail view for a reader who wants the fuller picture.
 
 **Detailed brief** An incident with enough source material also carries `aiBrief`: two to four sentences connecting what the reports say, including a likely cause where the source text supports one. 
 - A brief is generated only for an `ACTIVE` or `INVESTIGATING` incident with at least one `IncidentUpdate`, or a description of at least 200 characters.  An incident with neither has no brief. The job does not ask for a brief that it cannot ground.
--Its input is the incident's title, category, severity, description and the text of every `IncidentUpdate`, oldest first - one query per incident beyond the claim.
+- Its input is the incident's title, category, severity, description and the text of every `IncidentUpdate`, oldest first. The claim selects the eligible ids, then one query reads those rows with their reports.
 - A cause is stated only as the source states or supports it, and it is marked as such in the sentence ("reports describe...", "the alert attributes this to.."). The brief names no cause the source text does not contain, and gives no instructions or advice; official guidance is shown from the source's own text, never paraphrased.
 - At most 600 characters. Over that is a failure, not a truncation: a cut-off brief can end mid-clause and change meaning.
 - A brief reflects the reports as of `aiBriefAt`. A later `IncidentUpdate` does not regenerate it, so the detail view shows that time with the brief.
 
-**With no gateway configured** `SUMMARY_API_KEY` unset means the stand-in runs: a deterministic one-line summary built from the incident's own fields, with no network call. The stand-in produces no brief, so `aiBrief` stays null. This is what `pnpm dev` and `pnpm test` use, so neither needs a key (see [seams.md](../seams.md)).
+**With no gateway configured** `SUMMARY_API_KEY` unset means the stand-in runs: a deterministic one-line summary built from the incident's own fields, with no network call. The stand-in produces no brief, so `aiBrief` stays null and no attempt is recorded in `aiBriefAt`: there is nothing to retry until a gateway is configured. This is what `pnpm dev` and `pnpm test` use, so neither needs a key (see [seams.md](../seams.md)).
 
 **Reading them**
 - The feed reads `aiSummary` through `listRecentIncidents`; the detail view reads both fields through `getIncidentDetail`. Neither adds a query.
@@ -105,6 +107,8 @@ detail view for a reader who wants the fuller picture.
 | An incident summarized an hour ago gains its first update | Claimed by the brief claim; a brief is written, the summary is unchanged |
 | The brief comes back at 700 characters | Treated as a failure; `aiBrief` stays null, the summary is unaffected |
 | A fourth update arrives after a brief was written | The brief is not regenerated; the detail view still shows it with its original `aiBriefAt` |
+| `SUMMARY_API_KEY` unset, an `ACTIVE` incident with two reports | No brief and no attempt recorded; `aiBrief` and `aiBriefAt` both stay null |
+| The gateway returns 401 while summarizing | The round ends before the brief claim; no brief calls are made |
 | Signed out, opening an incident | Redirected to `/` |
 
 ## Verify

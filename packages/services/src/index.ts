@@ -24,7 +24,11 @@ export {
 } from "./openstreetmap";
 export {
   summarizeIncident,
+  briefIncident,
   type SummaryInput,
   type SummaryResult,
   type FailureReason,
+  type BriefInput,
+  type BriefResult,
+  type BriefFailureReason,
 } from "./summarize";
