@@ -76,6 +76,9 @@ doesn't lose anything.
 - Leaflet needs a browser, so the map loads only on the client. While it
   loads, a box filling the frame says "Loading map…". The heading, summary
   and skip link are rendered on the server and don't wait for the map.
+- There is one layout. The map always fills its frame, always uses its own
+  controls, and the page-column variant it once shared code with has been
+  deleted.
 - The map's own zoom and locate controls replace Leaflet's, in the app's
   navy, down the right-hand side. The facility switch and key sit in the
   bottom-left corner. Both clear the nav dock.
@@ -95,9 +98,9 @@ doesn't lose anything.
 - When the facility lookup succeeds with results, the map refits the
   returned facility pins, zooming in no further than level 15. A failed
   lookup or an empty result leaves the incident view available.
-- If a map tile fails to load, a status message under the map says so and
-  points the user to the list. The message area is on the page from the
-  start, so screen readers announce the message when it appears.
+- If a map tile fails to load, a status message in the bottom-left says so
+  and points the user to the Feed tab. The message area is on the page from
+  the start, so screen readers announce the message when it appears.
 
 **Pins**
 - Each pin is a circle colored by severity, with the severity's first letter

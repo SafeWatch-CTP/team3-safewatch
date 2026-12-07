@@ -96,10 +96,6 @@ export function popupAddress(title: string, address: string | null): string | nu
   return address;
 }
 
-export function incidentAnchorId(id: string): string {
-  return `incident-${id}`;
-}
-
 export function mapSummary(count: number): string {
   if (count === 0) return "No active incidents to show right now.";
   return count === 1

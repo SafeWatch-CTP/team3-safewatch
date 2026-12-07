@@ -69,13 +69,19 @@ one.
 - A text list of the returned facilities accompanies the map, so facility
   names, types, addresses and directions are available without using map
   pins. The facility list and pins contain the same results.
-- The full-screen map has no text list. It shows the pins, a key and the
-  sample-mode warning only. **This is a known gap against the bullet above**:
-  on that layout facility names, addresses and directions are reachable only
-  by activating a pin, so a user who cannot use the map loses them. The page
-  layout still renders the list inline, and the panel that draws it is
-  shared, so restoring it on the full-screen map is a matter of giving it a
-  way in.
+- **There is no facility text list.** The map shows the pins, a key, the
+  sample-mode warning and the layer's status only. **This is a known gap
+  against the bullet above**: facility names, addresses and directions are
+  reachable only by activating a pin, so a user who cannot use the map
+  loses them. The page layout that once rendered the list inline has been
+  deleted along with the rest of the pre-map home page, so restoring this
+  means building it, not re-exposing it.
+- The layer still reports itself in a small card above the key: "Loading
+  emergency services…" while it loads; an alert and a "Try again" button
+  when the lookup fails; "No matching facilities were found in New York
+  City." when it returns nothing; and, in live mode, the directions-privacy
+  note and the OpenStreetMap attribution. The card is absent while the
+  layer is off.
 - The map retains its incident pins and incident feed behavior. Facility
   lookup failure does not hide or fail the incident feed.
 - The UI identifies the selected data source. Sample mode prominently says
@@ -113,6 +119,8 @@ one.
 | User opens the page | No facility pins and no facility request; the toggle reads "Show on map" |
 | User turns facilities on, then off | Pins and list appear, then disappear; the second time without a new request |
 | Full-screen map, facilities on, sample mode | The key shows "Demo data only. These are not real facilities." |
+| Lookup fails | The status card shows the alert and "Try again"; the incident pins are unaffected |
+| Live mode returns results | The status card carries the directions-privacy note and the OpenStreetMap attribution |
 | Full-screen map, facilities on | The P/F/E pill is pressed and the key opens above it |
 | Close the key, then switch the layer off and on | The key is back: dismissing it lasts until the layer is next switched on |
 | No Overpass endpoint is configured | NYC demo fixture appears with a prominent warning and no directions |

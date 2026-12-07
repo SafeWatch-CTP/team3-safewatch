@@ -516,126 +516,64 @@ function MapControls() {
 // The facility list, its source warning and its retry. Full-bleed opens it
 // as a sheet from the key; the page layout keeps it inline. The list and the
 // warning are contracts: docs/specs/location/nearby-emergency-services.md.
-function FacilityPanel({
+// What the facility layer still has to say when it has no list to say it in:
+// its loading, empty and error states, and the OpenStreetMap attribution and
+// guidance that live mode owes (nearby-emergency-services.md). The sample
+// warning is on the key itself, beside the pins it describes.
+function FacilityStatus({
   visible,
-  showFacilities,
-  onToggleFacilities,
   onRetry,
-  origin,
-  fullBleed,
 }: {
   visible: FacilityState;
-  showFacilities: boolean;
-  onToggleFacilities: () => void;
   onRetry: () => void;
-  origin: Coordinates | null;
-  fullBleed: boolean;
 }) {
+  if (visible.status === "off") return null;
+
   return (
-    <section
-      aria-labelledby="nearby-facilities-heading"
-      className="space-y-3 rounded-2xl border border-border bg-surface p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="nearby-facilities-heading" className="font-semibold">
-          Emergency services in New York City
-        </h3>
-        {/* Full-bleed has the P/F/E switch in the control column, so a
-            second toggle here would be two controls for one layer. */}
-        {!fullBleed && (
-          <button
-            type="button"
-            aria-pressed={showFacilities}
-            onClick={onToggleFacilities}
-            className="rounded border border-border px-3 py-1.5 text-sm font-medium"
-          >
-            {showFacilities ? "Hide on map" : "Show on map"}
-          </button>
-        )}
-      </div>
-      {!showFacilities && (
-        <p className="text-sm text-muted">
-          Police stations, fire stations and emergency departments are hidden. Turn them on to
-          see them on the map and in a list.
-        </p>
-      )}
-      {visible.status === "ready" && visible.source === "sample" && (
-          <p className="text-sm text-muted">
-            <strong>
-              Demo data only: these fictional NYC locations are not real facilities. Do not use
-              them for navigation or emergencies.
-            </strong>
-          </p>
-        )}
-      {visible.status === "ready" && visible.source === "overpass" && (
-        <p className="text-sm text-muted">
-          Google Maps receives your saved location only if you choose directions. Facility data
-          may be incomplete or out of date; for immediate danger, contact local emergency
-          services.
-        </p>
-      )}
-      {visible.status === "ready" && visible.source === "overpass" && (
-          <p className="text-sm">
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noreferrer"
-              className="text-accent-deep underline"
-            >
-              © OpenStreetMap contributors
-            </a>
-          </p>
-        )}
-      {visible.status === "loading" && (
-        <p role="status" className="text-sm text-muted">
-          Loading emergency services…
-        </p>
-      )}
+    <div className="w-fit max-w-[18rem] rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
+      <h3 className="sr-only">Emergency services in New York City</h3>
+
+      {visible.status === "loading" && <p role="status">Loading emergency services…</p>}
+
       {visible.status === "error" && (
         <div className="space-y-2">
-          <p role="alert" className="text-sm text-muted">
-            Emergency services couldn’t be loaded. The incident map and feed are still available.
+          <p role="alert">
+            Emergency services couldn’t be loaded. The incident map is still available.
           </p>
           <button
             type="button"
             onClick={onRetry}
-            className="rounded border border-border px-3 py-1.5 text-sm font-medium"
+            className="rounded-full border border-border px-3 py-1.5 font-medium text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Try again
           </button>
         </div>
       )}
+
       {visible.status === "ready" && visible.facilities.length === 0 && (
-        <p role="status" className="text-sm text-muted">
-          No matching facilities were found in New York City.
-        </p>
+        <p role="status">No matching facilities were found in New York City.</p>
       )}
-      {visible.status === "ready" && visible.facilities.length > 0 && (
-        <ul className="space-y-2">
-          {visible.facilities.map((facility) => (
-            <li key={facility.id} className="rounded border border-border p-3 text-sm">
-              <p className="font-medium">
-                {facility.name ?? FACILITY_PIN[facility.kind].label}
-              </p>
-              <p className="text-muted">
-                {FACILITY_PIN[facility.kind].label}
-                {facility.address ? ` · ${facility.address}` : ""}
-              </p>
-              {visible.source === "overpass" && (
-                <a
-                  href={googleMapsDirectionsUrl(origin, facility)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 inline-block font-medium text-accent-deep underline"
-                >
-                  Get directions (opens Google Maps)
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+
+      {visible.status === "ready" && visible.source === "overpass" && (
+        <div className="space-y-1">
+          <p>
+            Google Maps receives your saved location only if you choose directions. Facility
+            data may be incomplete or out of date; for immediate danger, contact local
+            emergency services.
+          </p>
+          <p>
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+              className="text-accent underline"
+            >
+              © OpenStreetMap contributors
+            </a>
+          </p>
+        </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -643,7 +581,6 @@ export type IncidentMapProps = {
   incidents: MapIncident[];
   labelledBy: string;
   describedBy: string;
-  fullBleed?: boolean;
   /** The saved location, read on the server so the pin is on the first paint. */
   savedLocation?: Coordinates | null;
 };
@@ -652,7 +589,6 @@ export function IncidentMapLeaflet({
   incidents,
   labelledBy,
   describedBy,
-  fullBleed = false,
   savedLocation = null,
 }: IncidentMapProps) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -745,23 +681,15 @@ export function IncidentMapLeaflet({
   // Full-bleed fills its frame and floats the facility panel over the map; in
   // page mode everything stacks as before. mb-24 keeps Leaflet's attribution
   // clear of the nav dock.
-  const frameClass = fullBleed ? "relative h-full w-full" : "space-y-2";
-  const mapClass = fullBleed
-    ? "incident-map isolate h-full w-full [&_.leaflet-bottom]:mb-24"
-    : "incident-map isolate h-80 w-full rounded-lg border border-border";
-  const panelClass = fullBleed
-    ? "max-h-[38dvh] space-y-2 overflow-y-auto"
-    : "space-y-2";
-
   return (
-    <div className={frameClass}>
+    <div className="relative h-full w-full">
       <MapContainer
         {...viewProps}
         scrollWheelZoom={false}
-        zoomControl={!fullBleed}
-        className={mapClass}
+        zoomControl={false}
+        className="incident-map isolate h-full w-full [&_.leaflet-bottom]:mb-24"
       >
-        {fullBleed && <MapControls />}
+        <MapControls />
         <MapKeyboardAndName labelledBy={labelledBy} describedBy={describedBy} />
         <FacilityViewport facilityState={visible} />
         <UserViewport target={recenterTarget} />
@@ -839,37 +767,30 @@ export function IncidentMapLeaflet({
 
 
 
-      <div
-        className={
-          fullBleed ? "absolute inset-x-3 bottom-28 z-10 space-y-2" : "contents"
-        }
-      >
-        {fullBleed && showFacilities && keyOpen && (
+      {/* The bottom-left stack: what the layer has to say, its key, and the
+          switch that turns it on, clear of the nav dock. */}
+      <div className="absolute inset-x-3 bottom-28 z-10 space-y-2">
+        <FacilityStatus
+          visible={visible}
+          onRetry={() => setFacilityReload((current) => current + 1)}
+        />
+        {showFacilities && keyOpen && (
           <FacilityKey
             source={visible.status === "ready" ? visible.source : null}
             onClose={() => setKeyOpen(false)}
           />
         )}
-        {fullBleed && <FacilityPill showFacilities={showFacilities} onToggle={toggleFacilities} />}
-        <div className={panelClass}>
-      {!fullBleed && (
-        <FacilityPanel
-          visible={visible}
-          showFacilities={showFacilities}
-          onToggleFacilities={() => setShowFacilities((current) => !current)}
-          onRetry={() => setFacilityReload((current) => current + 1)}
-          origin={origin}
-          fullBleed={fullBleed}
-        />
-      )}
+        <FacilityPill showFacilities={showFacilities} onToggle={toggleFacilities} />
 
-      {/* Present from the first render so the message is announced when it appears. */}
-      <p role="status" className="text-sm text-muted">
-        {tilesFailed
-          ? "Map tiles couldn't load. The incident and facility lists remain available."
-          : ""}
-      </p>
-        </div>
+        {/* Present from the first render so the message is announced when it appears. */}
+        <p
+          role="status"
+          className="text-xs text-fg/80 [text-shadow:0_1px_2px_rgb(255_255_255_/_0.9)]"
+        >
+          {tilesFailed
+            ? "Map tiles couldn't load. The incident list in the Feed tab is still available."
+            : ""}
+        </p>
       </div>
     </div>
   );

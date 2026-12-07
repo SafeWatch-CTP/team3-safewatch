@@ -18,6 +18,6 @@ const IncidentMapLeaflet = dynamic(
   }
 );
 
-export function IncidentMapFullscreen(props: Omit<IncidentMapProps, "fullBleed">) {
-  return <IncidentMapLeaflet {...props} fullBleed />;
+export function IncidentMapFullscreen(props: IncidentMapProps) {
+  return <IncidentMapLeaflet {...props} />;
 }
