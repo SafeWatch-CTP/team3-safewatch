@@ -85,6 +85,20 @@ suggests matches as the user types.
   "No matches in the demo list — try “Empire State Building”"). A provider
   failure or timeout returns `500` `INTERNAL_ERROR` with a generic message.
   Raw provider errors never reach the client.
+- Queens house numbers are hyphenated ("71-09 Park Ave"), and people often
+  type them without the hyphen. With Photon, when the text starts with a 4-
+  or 5-digit number followed by more words, the server also searches with a
+  hyphen before the last two digits ("7109 park ave" also searches "71-09
+  park ave"). Results are ordered:
+  1. Results whose house number is the hyphenated form.
+  2. Results whose house number is the number as typed.
+  3. The rest of the results for the text as typed.
+  4. The rest of the results for the hyphenated form.
+
+  Duplicate labels appear once, and there are at most 5 results. If either
+  search fails, the lookup fails.
+- A house number that Photon returns as two digit groups ("71 09") is shown
+  hyphenated: "71-09 Park Avenue, …".
 - A lookup that doesn't answer within 10 seconds is abandoned with "Address
   lookup took too long. Try again, or tap the map instead."
 - When the address lookup is the local fixture (`source: "sample"`), the
@@ -188,6 +202,9 @@ derived from those two, not stored.
 | Type "emp" (local fixture) | Suggestion "Empire State Building, …"; `source: "sample"`; the demo-only note is shown |
 | Type "zzzz nowhere" | 200 with `results: []`; "No matches"; the previous location stays saved |
 | Type "ab" | No request; sent directly, the route returns 400 `VALIDATION_ERROR` |
+| Type "7109 park ave" (Photon) | "71-09 Park Avenue, New York, New York 11365" is the first suggestion; other 7109 addresses follow |
+| Type "71-09 park ave" (Photon) | One provider request; the same address first |
+| Type "12345 Main St" (Photon) | Two provider requests; a 12345 Main St comes before results that only match the street |
 | Type "350 5th ave" quickly | One request, for the full text, not one per keystroke |
 | Photon down | 500 `INTERNAL_ERROR`; generic message under the field; map and coordinates still work |
 | Tap the map, then tap elsewhere | The pin moves to the second point; only the second point is saved |
@@ -211,8 +228,10 @@ derived from those two, not stored.
   query 400 (short, long, half a bias point), fixture prefix suggestions and
   an empty result, and, with `fetch` mocked, Photon results mapped to labels
   and filtered to the US, the rounded bias sent, a provider failure (500), a
-  cached repeat that makes no second provider request, and two lookups in a
-  row spaced at least 200 ms apart.
+  cached repeat that makes no second provider request, two lookups in a
+  row spaced at least 200 ms apart, the hyphenated Queens search and its
+  ordering, no second search for text that is already hyphenated, and a
+  failed second search failing the lookup.
 - `pnpm vitest run tests/unit/location-request.test.ts`: the save request's
   timeout, network failure, server message and non-JSON error body.
 - `pnpm vitest run tests/unit/geocode-request.test.ts`: the lookup request's
@@ -225,7 +244,7 @@ derived from those two, not stored.
   - With `GEOCODER_PHOTON_URL=https://photon.komoot.io/api` set, type part
     of a real address; suggestions appear, and picking one pins it. Typing
     quickly shows one request per pause in the Network tab, not one per
-    keystroke.
+    keystroke. "7109 park ave" suggests "71-09 Park Avenue, … 11365" first.
   - Submitting `{"latitude":91,"longitude":0}` and malformed JSON returns
     `400` `VALIDATION_ERROR`; a signed-out call to either route returns `401`.
 - In the browser: trigger every arrow in **UI states**; stop the dev server
@@ -247,6 +266,15 @@ derived from those two, not stored.
   search-as-you-type and Nominatim does not. The server makes the provider
   request, caches it, and spaces requests; see
   [ADR-0016](../../adr/0016-address-lookup-provider.md).
+- The hyphenated search runs on the server rather than asking users to type
+  the hyphen, because users in an emergency type what they remember. It
+  costs a second provider request only for text starting with 4 or 5
+  digits, and both requests share the cache and the request spacing. Only
+  exact house-number matches move ahead, so a non-Queens "12345 Main St"
+  still finds its own address ahead of near misses from the hyphenated
+  search. The 3-digit Queens form ("1-15 50th Ave",
+  typed "115") is not covered, because too many ordinary addresses start
+  with 3 digits.
 - Picking a suggestion still needs "Save this location". A suggestion can
   be the wrong building, and saving one by mistake would send help to the
   wrong place; the focus move makes the confirmation one more tap or Enter.

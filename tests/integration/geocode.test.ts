@@ -227,6 +227,90 @@ describe("GET /api/v1/geocode", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
+    describe("Queens house numbers typed without the hyphen", () => {
+      const QUEENS_HOUSE = feature(
+        { housenumber: "71 09", street: "Park Avenue", city: "New York", state: "New York", postcode: "11365", countrycode: "US" },
+        -73.79,
+        40.73
+      );
+      const QUEENS_NEIGHBOR = feature(
+        { housenumber: "71 11", street: "Park Avenue", city: "New York", state: "New York", countrycode: "US" },
+        -73.79,
+        40.731
+      );
+      const PHILADELPHIA = feature(
+        { housenumber: "7109", street: "Cedar Park Avenue", city: "Philadelphia", state: "Pennsylvania", countrycode: "US" },
+        -75.16,
+        40.06
+      );
+      const STREET_ONLY = feature(
+        { name: "Park Avenue", city: "New York", state: "New York", countrycode: "US" },
+        -73.97,
+        40.76
+      );
+
+      function respondByQuery(byQuery: Record<string, unknown[]>) {
+        fetchMock.mockImplementation(async (url) => {
+          const q = new URL(String(url)).searchParams.get("q")!;
+          return Response.json({ features: byQuery[q] ?? [] });
+        });
+      }
+
+      function sentQueries() {
+        return fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("q"));
+      }
+
+      it("also searches the hyphenated form and ranks exact house numbers first", async () => {
+        respondByQuery({
+          "7109 park ave": [STREET_ONLY, PHILADELPHIA],
+          "71-09 park ave": [QUEENS_NEIGHBOR, QUEENS_HOUSE],
+        });
+
+        const response = await GET(lookup({ q: "7109 park ave" }));
+
+        expect(response.status).toBe(200);
+        const labels = (await response.json()).results.map((result: { label: string }) => result.label);
+        expect(labels).toEqual([
+          "71-09 Park Avenue, New York, New York 11365",
+          "7109 Cedar Park Avenue, Philadelphia, Pennsylvania",
+          "Park Avenue, New York, New York",
+          "71-11 Park Avenue, New York, New York",
+        ]);
+        expect(sentQueries().sort()).toEqual(["71-09 park ave", "7109 park ave"]);
+      });
+
+      it("splits a 5-digit number before its last two digits", async () => {
+        respondByQuery({});
+
+        await GET(lookup({ q: "19509 69th ave" }));
+
+        expect(sentQueries().sort()).toEqual(["195-09 69th ave", "19509 69th ave"]);
+      });
+
+      it.each(["71-09 park ave", "350 5th ave", "7109", "123456 main st"])(
+        "makes one request for %j",
+        async (q) => {
+          respondByQuery({});
+
+          await GET(lookup({ q }));
+
+          expect(sentQueries()).toEqual([q]);
+        }
+      );
+
+      it("fails the lookup when the hyphenated search fails", async () => {
+        fetchMock.mockImplementation(async (url) =>
+          new URL(String(url)).searchParams.get("q")!.includes("-")
+            ? new Response("provider details", { status: 503 })
+            : Response.json({ features: [PHILADELPHIA] })
+        );
+
+        const response = await GET(lookup({ q: "7109 park ave" }));
+
+        expect(response.status).toBe(500);
+      });
+    });
+
     // Calls the seam directly: the route's session check does a dynamic
     // import, which doesn't settle under fake timers.
     it("spaces provider requests at least 200 ms apart", async () => {

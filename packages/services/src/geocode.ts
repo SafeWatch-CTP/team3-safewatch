@@ -194,10 +194,27 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
+// Photon returns Queens numbers as "71 09"; they are written "71-09".
+function houseNumber(properties: Record<string, unknown>): string | null {
+  const value = text(properties.housenumber);
+  return value ? value.replace(/^(\d+)[\s-]+(\d+)$/, "$1-$2") : null;
+}
+
+// "7109 park ave" -> { typed: "7109", hyphenated: "71-09", query: "71-09 park ave" }.
+// Queens numbers end in a two-digit part; 3-digit numbers are left alone
+// because too many ordinary addresses start that way.
+function queensVariant(query: string): { typed: string; hyphenated: string; query: string } | null {
+  const match = /^(\d{2,3})(\d{2})(\s+\S.*)$/.exec(query);
+  if (!match) return null;
+  const [, head, tail, rest] = match;
+  const hyphenated = `${head}-${tail}`;
+  return { typed: `${head}${tail}`, hyphenated, query: `${hyphenated}${rest}` };
+}
+
 // "Empire State Building, 350 5th Avenue, New York, NY 10118" from Photon's
 // separate name / address properties.
 export function photonLabel(properties: Record<string, unknown>): string | null {
-  const street = [text(properties.housenumber), text(properties.street)].filter(Boolean).join(" ");
+  const street = [houseNumber(properties), text(properties.street)].filter(Boolean).join(" ");
   const name = text(properties.name);
   const locality = text(properties.city) ?? text(properties.district) ?? text(properties.county);
   const region = [text(properties.state), text(properties.postcode)].filter(Boolean).join(" ");
@@ -207,12 +224,15 @@ export function photonLabel(properties: Record<string, unknown>): string | null 
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
-function parsePhotonResults(value: unknown): GeocodeResult[] {
+type PhotonCandidate = GeocodeResult & { houseNumber: string | null };
+
+// Every usable US result, in provider order; the caller caps the list.
+function parsePhotonResults(value: unknown): PhotonCandidate[] {
   if (!isRecord(value) || !Array.isArray(value.features)) {
     throw new Error("Photon returned an invalid response.");
   }
 
-  const results: GeocodeResult[] = [];
+  const results: PhotonCandidate[] = [];
   const seen = new Set<string>();
   for (const feature of value.features) {
     if (!isRecord(feature) || !isRecord(feature.properties) || !isRecord(feature.geometry)) continue;
@@ -226,6 +246,33 @@ function parsePhotonResults(value: unknown): GeocodeResult[] {
     if (!label || !isLatitude(latitude) || !isLongitude(longitude) || seen.has(label)) continue;
 
     seen.add(label);
+    results.push({ label, latitude, longitude, houseNumber: houseNumber(properties) });
+  }
+  return results;
+}
+
+// Exact hyphenated matches, then exact typed matches, then the rest of the
+// typed search, then the rest of the hyphenated search (spec: Behavior).
+function mergeQueensResults(
+  typedResults: PhotonCandidate[],
+  hyphenatedResults: PhotonCandidate[],
+  variant: { typed: string; hyphenated: string }
+): PhotonCandidate[] {
+  const all = [...hyphenatedResults, ...typedResults];
+  return [
+    ...all.filter((result) => result.houseNumber === variant.hyphenated),
+    ...all.filter((result) => result.houseNumber === variant.typed),
+    ...typedResults,
+    ...hyphenatedResults,
+  ];
+}
+
+function toResults(candidates: PhotonCandidate[]): GeocodeResult[] {
+  const results: GeocodeResult[] = [];
+  const seen = new Set<string>();
+  for (const { label, latitude, longitude } of candidates) {
+    if (seen.has(label)) continue;
+    seen.add(label);
     results.push({ label, latitude, longitude });
     if (results.length === MAX_RESULTS) break;
   }
@@ -238,7 +285,7 @@ function roundForBias(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-async function searchPhoton(baseUrl: string, query: string, near: GeocodeNear | null): Promise<GeocodeResult[]> {
+async function searchPhoton(baseUrl: string, query: string, near: GeocodeNear | null): Promise<PhotonCandidate[]> {
   const url = new URL(baseUrl);
   url.searchParams.set("q", query);
   url.searchParams.set("limit", String(PROVIDER_LIMIT));
@@ -278,7 +325,19 @@ export async function searchAddresses(query: string, near?: GeocodeNear): Promis
   const cached = readCache(key);
   if (cached) return { source: "photon", results: cached };
 
-  const results = await searchPhoton(provider.url, trimmed, bias);
+  const variant = queensVariant(trimmed);
+  let candidates: PhotonCandidate[];
+  if (variant) {
+    // Either failing fails the lookup (spec: Behavior).
+    const [typedResults, hyphenatedResults] = await Promise.all([
+      searchPhoton(provider.url, trimmed, bias),
+      searchPhoton(provider.url, variant.query, bias),
+    ]);
+    candidates = mergeQueensResults(typedResults, hyphenatedResults, variant);
+  } else {
+    candidates = await searchPhoton(provider.url, trimmed, bias);
+  }
+  const results = toResults(candidates);
   writeCache(key, results);
   return { source: "photon", results };
 }
