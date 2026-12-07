@@ -172,6 +172,40 @@ describe("GET /api/v1/geocode", () => {
       expect(new Headers(init?.headers).get("User-Agent")).toMatch(/^SafeWatch\//);
     });
 
+    it("names the NYC borough in place of the city, and leaves other cities alone", async () => {
+      fetchMock.mockResolvedValue(
+        Response.json({
+          features: [
+            feature(
+              { housenumber: "350", street: "5th Avenue", city: "New York", district: "Manhattan", state: "New York", countrycode: "US" },
+              -73.98,
+              40.75
+            ),
+            feature(
+              { name: "Yankee Stadium", city: "New York", district: "The Bronx", state: "New York", countrycode: "US" },
+              -73.93,
+              40.83
+            ),
+            // A district that isn't a borough doesn't replace the city.
+            feature(
+              { housenumber: "350", street: "5th Avenue", city: "Pittsburgh", district: "Downtown", state: "Pennsylvania", countrycode: "US" },
+              -80,
+              40.44
+            ),
+          ],
+        })
+      );
+
+      const response = await GET(lookup({ q: "350 5th" }));
+
+      const labels = (await response.json()).results.map((result: { label: string }) => result.label);
+      expect(labels).toEqual([
+        "350 5th Avenue, Manhattan, New York",
+        "Yankee Stadium, The Bronx, New York",
+        "350 5th Avenue, Pittsburgh, Pennsylvania",
+      ]);
+    });
+
     it("returns at most 5 results", async () => {
       const many = Array.from({ length: 8 }, (_, i) =>
         feature({ housenumber: String(i + 1), street: "Broadway", countrycode: "US" }, -74, 40.7)

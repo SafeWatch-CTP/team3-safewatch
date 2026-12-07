@@ -38,7 +38,9 @@ const WORD_FORMS: Record<string, string> = {
   west: "w",
   fifth: "5th",
 };
-const TRAILING_LOCALITY_WORDS = new Set(["new", "york", "ny", "nyc", "manhattan", "brooklyn", "usa", "us"]);
+// As Photon names them in `district`.
+const NYC_BOROUGHS = new Set(["Manhattan", "Brooklyn", "Queens", "The Bronx", "Staten Island"]);
+const TRAILING_LOCALITY_WORDS =new Set(["new", "york", "ny", "nyc", "manhattan", "brooklyn", "usa", "us"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -211,12 +213,16 @@ function queensVariant(query: string): { typed: string; hyphenated: string; quer
   return { typed: `${head}${tail}`, hyphenated, query: `${hyphenated}${rest}` };
 }
 
-// "Empire State Building, 350 5th Avenue, New York, NY 10118" from Photon's
-// separate name / address properties.
+// "Empire State Building, 350 5th Avenue, Manhattan, New York 10118" from
+// Photon's separate name / address properties.
 export function photonLabel(properties: Record<string, unknown>): string | null {
   const street = [houseNumber(properties), text(properties.street)].filter(Boolean).join(" ");
   const name = text(properties.name);
-  const locality = text(properties.city) ?? text(properties.district) ?? text(properties.county);
+  const city = text(properties.city);
+  const district = text(properties.district);
+  // Every NYC address has the city "New York"; the borough tells them apart.
+  const borough = city === "New York" && district && NYC_BOROUGHS.has(district) ? district : null;
+  const locality = borough ?? city ?? district ?? text(properties.county);
   const region = [text(properties.state), text(properties.postcode)].filter(Boolean).join(" ");
   const parts = [name !== street ? name : null, street || null, locality, region || null].filter(
     (part): part is string => part !== null

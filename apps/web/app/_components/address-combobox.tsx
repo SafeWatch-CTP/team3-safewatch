@@ -2,14 +2,16 @@
 
 // The "Street address" field with type-ahead suggestions, an ARIA combobox
 // (list autocomplete). Suggestions load after 3 characters and a 300 ms pause;
-// a newer keystroke cancels the older request. Picking one, or "Find" with
-// nothing highlighted (the top match), hands the place to the parent, which
-// pins it and asks for confirmation. Behavior: docs/specs/location/user-location.md.
+// a newer keystroke cancels the older request. An empty field lists the
+// user's recent addresses instead. Picking one, or "Find" with nothing
+// highlighted (the top match), hands the place to the parent, which pins it
+// and asks for confirmation. Behavior: docs/specs/location/user-location.md.
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { GeocodeSource } from "@project/services";
 import { geocodeQuerySchema } from "@project/domain/src/zod_schemas/location";
 import type { Coordinates } from "./device-location";
 import { findAddresses, type AddressResult } from "./geocode-request";
+import type { RecentAddress } from "./recent-addresses";
 
 const DEBOUNCE_MS = 300;
 const MIN_CHARACTERS = 3;
@@ -23,6 +25,8 @@ type Lookup =
 export type AddressComboboxProps = {
   // The area suggestions are biased toward.
   near: Coordinates;
+  // Shown, newest first, while the field is empty.
+  recent: RecentAddress[];
   // True while a save is in flight.
   disabled: boolean;
   // Bumped by the parent when another action (a map tap, the device, a save)
@@ -32,7 +36,16 @@ export type AddressComboboxProps = {
   onPick: (result: AddressResult, source: GeocodeSource) => void;
 };
 
-export function AddressCombobox({ near, disabled, cancelFind, onFindingChange, onPick }: AddressComboboxProps) {
+type Option = { result: AddressResult; source: GeocodeSource };
+
+export function AddressCombobox({
+  near,
+  recent,
+  disabled,
+  cancelFind,
+  onFindingChange,
+  onPick,
+}: AddressComboboxProps) {
   const id = useId();
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
@@ -70,6 +83,15 @@ export function AddressCombobox({ near, disabled, cancelFind, onFindingChange, o
     },
     []
   );
+
+  // What the list offers: recent addresses while the field is empty,
+  // otherwise the suggestions for the typed text.
+  const showingRecent = text.trim() === "" && recent.length > 0;
+  const options: Option[] = showingRecent
+    ? recent.map(({ source, ...result }) => ({ result, source }))
+    : lookup.status === "ready"
+      ? lookup.results.map((result) => ({ result, source: lookup.source }))
+      : [];
 
   function pick(result: AddressResult, source: GeocodeSource) {
     findWanted.current = false;
@@ -153,8 +175,9 @@ export function AddressCombobox({ near, disabled, cancelFind, onFindingChange, o
     event.preventDefault();
     if (disabled) return;
 
-    if (open && lookup.status === "ready" && lookup.results[active]) {
-      pick(lookup.results[active], lookup.source);
+    const highlighted = open ? options[active] : undefined;
+    if (highlighted) {
+      pick(highlighted.result, highlighted.source);
       return;
     }
 
@@ -182,7 +205,7 @@ export function AddressCombobox({ near, disabled, cancelFind, onFindingChange, o
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    const count = lookup.status === "ready" ? lookup.results.length : 0;
+    const count = options.length;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (count === 0) return;
       event.preventDefault(); // keep the caret where it is
@@ -198,15 +221,18 @@ export function AddressCombobox({ near, disabled, cancelFind, onFindingChange, o
     }
   }
 
-  const results = lookup.status === "ready" ? lookup.results : [];
-  const listVisible = open && results.length > 0;
-  const noMatches = open && lookup.status === "ready" && results.length === 0;
+  const listVisible = open && options.length > 0;
+  const noMatches = open && !showingRecent && lookup.status === "ready" && options.length === 0;
   const searching = open && lookup.status === "searching";
-  const announcement =
-    lookup.status === "ready"
-      ? results.length === 0
+  const shown = options.length;
+  const announcement = showingRecent
+    ? open
+      ? `${shown} recent address${shown === 1 ? "" : "es"}. Use the arrow keys to choose one.`
+      : ""
+    : lookup.status === "ready"
+      ? shown === 0
         ? "No matches."
-        : `${results.length} suggestion${results.length === 1 ? "" : "s"}. Use the arrow keys to choose one.`
+        : `${shown} suggestion${shown === 1 ? "" : "s"}. Use the arrow keys to choose one.`
       : "";
 
   return (
@@ -240,23 +266,28 @@ export function AddressCombobox({ near, disabled, cancelFind, onFindingChange, o
         <ul
           id={listId}
           role="listbox"
-          aria-label="Address suggestions"
+          aria-label={showingRecent ? "Recent addresses" : "Address suggestions"}
           hidden={!listVisible}
           className="absolute z-10 mt-1 max-h-64 w-full overflow-auto rounded border border-border bg-surface py-1 text-sm shadow-lg"
         >
-          {results.map((result, index) => (
+          {showingRecent && (
+            <li role="presentation" className="px-3 pb-1 pt-1 text-xs font-medium text-muted">
+              Recent
+            </li>
+          )}
+          {options.map((option, index) => (
             <li
-              key={`${result.label}-${index}`}
+              key={`${option.result.label}-${index}`}
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === active}
               // Keeps focus in the field, so blur doesn't close the list before the click lands.
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => lookup.status === "ready" && pick(result, lookup.source)}
+              onClick={() => pick(option.result, option.source)}
               onMouseEnter={() => setActive(index)}
               className={`cursor-pointer px-3 py-2 ${index === active ? "bg-tint" : ""}`}
             >
-              {result.label}
+              {option.result.label}
             </li>
           ))}
         </ul>
@@ -272,8 +303,8 @@ export function AddressCombobox({ near, disabled, cancelFind, onFindingChange, o
       </div>
       {lookup.status === "error" && <p className="text-sm text-muted">{lookup.message}</p>}
       <p id={hintId} className="sr-only">
-        Suggestions appear after {MIN_CHARACTERS} characters. Use the arrow keys to choose one and Enter
-        to pick it.
+        Suggestions appear after {MIN_CHARACTERS} characters; recent addresses appear while the field is
+        empty. Use the arrow keys to choose one and Enter to pick it.
       </p>
       <p aria-live="polite" className="sr-only">
         {announcement}

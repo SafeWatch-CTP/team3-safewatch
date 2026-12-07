@@ -13,6 +13,12 @@ import {
 } from "./device-location";
 import type { AddressResult } from "./geocode-request";
 import { putLocation } from "./location-request";
+import {
+  browserStorage,
+  loadRecentAddresses,
+  rememberAddress,
+  type RecentAddress,
+} from "./recent-addresses";
 
 // Leaflet touches window on import, so the map only loads in the browser.
 const LocationMapPicker = dynamic(
@@ -70,7 +76,8 @@ function formatCoordinates({ latitude, longitude }: Coordinates) {
   return `${latitude}, ${longitude}`;
 }
 
-export function LocationPicker() {
+// userId only keys the browser's recent-address list; no request sends it.
+export function LocationPicker({ userId }: { userId: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [latitude, setLatitude] = useState("");
@@ -80,6 +87,12 @@ export function LocationPicker() {
   // so the user retries without starting over.
   const [pending, setPending] = useState<Point | null>(null);
   const [saved, setSaved] = useState<Point | null>(null);
+  const [recent, setRecent] = useState<RecentAddress[]>([]);
+
+  // Read after mount: the server render has no localStorage.
+  useEffect(() => {
+    setRecent(loadRecentAddresses(browserStorage(), userId));
+  }, [userId]);
 
   // A device lookup the user walked away from must not overwrite later state.
   const locateRequest = useRef(0);
@@ -125,6 +138,16 @@ export function LocationPicker() {
     try {
       const result = await putLocation(point.coordinates);
       if (result.ok) {
+        // Only saved addresses are recorded; a picked one may be the wrong building.
+        if (point.method === "address" && point.label && point.source) {
+          setRecent(
+            rememberAddress(browserStorage(), userId, {
+              label: point.label,
+              ...point.coordinates,
+              source: point.source,
+            })
+          );
+        }
         setSaved({ ...point, coordinates: result.location });
         setPending(null);
         setStatus("saved");
@@ -242,6 +265,7 @@ export function LocationPicker() {
 
           <AddressCombobox
             near={saved?.coordinates ?? NEW_YORK_CITY}
+            recent={recent}
             disabled={saving}
             cancelFind={cancelFind}
             onFindingChange={onFindingChange}

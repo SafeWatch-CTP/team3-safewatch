@@ -24,6 +24,8 @@ suggests matches as the user types.
   its suggestion list)
 - `apps/web/app/_components/geocode-request.ts` (`findAddresses`, the lookup
   request with its timeout and cancellation)
+- `apps/web/app/_components/recent-addresses.ts` (the recent-address list
+  kept in the browser's `localStorage`)
 - `apps/web/app/_components/device-location.ts` (`getDeviceLocation`, the
   browser Geolocation wrapper reused by the SOS button and the map)
 - `packages/domain/src/zod_schemas/location.ts` (`updateLocationSchema`,
@@ -67,6 +69,21 @@ suggests matches as the user types.
   suggestions, Enter picks the highlighted one, Escape closes the list, and
   a polite live region announces how many suggestions there are. Clicking
   or tapping a suggestion picks it.
+- **Recent addresses.** When the address field has focus and is empty, the
+  list shows up to 3 addresses this user recently saved, newest first, under
+  a "Recent" heading. They work like suggestions: the same keys, the same
+  click, and picking one pins it and focuses "Save this location". Picking a
+  recent address makes no lookup request. The live region announces how many
+  recent addresses there are. With none stored, nothing is shown.
+- An address enters the recent list only when a location chosen by address
+  is saved successfully; picking without saving doesn't count. Saving an
+  address that is already in the list moves it to the top, and the oldest
+  drops off after 3. Map taps, coordinates and device locations are not
+  recorded.
+- The list is kept in the browser's `localStorage`, separately for each
+  user, and is never sent to the server. If storage is unavailable or holds
+  anything invalid, the bad entries are ignored and the field behaves as if
+  nothing was stored.
 - The address and coordinate forms are fully usable by keyboard. The map
   pin is pointer-only; keyboard users pick a point by address or
   coordinates.
@@ -99,6 +116,11 @@ suggests matches as the user types.
   search fails, the lookup fails.
 - A house number that Photon returns as two digit groups ("71 09") is shown
   hyphenated: "71-09 Park Avenue, …".
+- Photon gives every New York City address the city "New York". When the
+  result's district is one of the five boroughs (Manhattan, Brooklyn,
+  Queens, The Bronx, Staten Island), the label shows the borough in place of
+  the city: "71-09 Park Avenue, Queens, New York 11365". Elsewhere the label
+  uses the city, then the district, then the county.
 - A lookup that doesn't answer within 10 seconds is abandoned with "Address
   lookup took too long. Try again, or tap the map instead."
 - When the address lookup is the local fixture (`source: "sample"`), the
@@ -202,7 +224,14 @@ derived from those two, not stored.
 | Type "emp" (local fixture) | Suggestion "Empire State Building, …"; `source: "sample"`; the demo-only note is shown |
 | Type "zzzz nowhere" | 200 with `results: []`; "No matches"; the previous location stays saved |
 | Type "ab" | No request; sent directly, the route returns 400 `VALIDATION_ERROR` |
-| Type "7109 park ave" (Photon) | "71-09 Park Avenue, New York, New York 11365" is the first suggestion; other 7109 addresses follow |
+| Type "7109 park ave" (Photon) | "71-09 Park Avenue, Queens, New York 11365" is the first suggestion; other 7109 addresses follow |
+| Type "350 5th ave" (Photon) | A Manhattan and a Brooklyn "350 5th Avenue" read "…, Manhattan, New York" and "…, Brooklyn, New York" |
+| Focus the empty address field after saving two addresses | "Recent" list with both, the last saved first; no request |
+| Arrow to a recent address and press Enter | Pinned and "Save this location" focused; no lookup request |
+| Save a fourth address | The oldest of the first three drops off the recent list |
+| Pick a suggestion but don't save it | The recent list is unchanged |
+| A different user signs in on the same browser | Their recent list is empty |
+| `localStorage` holds malformed JSON for the list | No recent list; suggestions work as usual |
 | Type "71-09 park ave" (Photon) | One provider request; the same address first |
 | Type "12345 Main St" (Photon) | Two provider requests; a 12345 Main St comes before results that only match the street |
 | Type "350 5th ave" quickly | One request, for the full text, not one per keystroke |
@@ -230,8 +259,12 @@ derived from those two, not stored.
   and filtered to the US, the rounded bias sent, a provider failure (500), a
   cached repeat that makes no second provider request, two lookups in a
   row spaced at least 200 ms apart, the hyphenated Queens search and its
-  ordering, no second search for text that is already hyphenated, and a
-  failed second search failing the lookup.
+  ordering, no second search for text that is already hyphenated, a
+  failed second search failing the lookup, and the borough in place of
+  "New York" in labels.
+- `pnpm vitest run tests/unit/recent-addresses.test.ts`: newest first,
+  capped at 3, a repeat moves to the top, lists kept apart per user, invalid
+  stored entries ignored, and storage that throws or is missing.
 - `pnpm vitest run tests/unit/location-request.test.ts`: the save request's
   timeout, network failure, server message and non-JSON error body.
 - `pnpm vitest run tests/unit/geocode-request.test.ts`: the lookup request's
@@ -244,7 +277,11 @@ derived from those two, not stored.
   - With `GEOCODER_PHOTON_URL=https://photon.komoot.io/api` set, type part
     of a real address; suggestions appear, and picking one pins it. Typing
     quickly shows one request per pause in the Network tab, not one per
-    keystroke. "7109 park ave" suggests "71-09 Park Avenue, … 11365" first.
+    keystroke. "7109 park ave" suggests "71-09 Park Avenue, Queens, …
+    11365" first.
+  - Save two addresses, reload, and focus the empty address field: both
+    appear under "Recent", the last saved first. Arrow to one and press
+    Enter twice; it saves with no geocode request in the Network tab.
   - Submitting `{"latitude":91,"longitude":0}` and malformed JSON returns
     `400` `VALIDATION_ERROR`; a signed-out call to either route returns `401`.
 - In the browser: trigger every arrow in **UI states**; stop the dev server
@@ -275,6 +312,15 @@ derived from those two, not stored.
   search. The 3-digit Queens form ("1-15 50th Ave",
   typed "115") is not covered, because too many ordinary addresses start
   with 3 digits.
+- Recent addresses stay in the browser rather than on the server, so no new
+  route, table or migration is needed, and a home address never leaves the
+  device for this feature. The cost is that the list doesn't follow the
+  user to another device; that is what saved places would cover. The list is
+  keyed by the signed-in user's id, which the page passes to the component,
+  so two accounts on one browser don't see each other's addresses. The id is
+  only a storage key; no request sends it.
+- Only saved addresses are recorded, because a picked-but-unsaved
+  suggestion may be the wrong building.
 - Picking a suggestion still needs "Save this location". A suggestion can
   be the wrong building, and saving one by mistake would send help to the
   wrong place; the focus move makes the confirmation one more tap or Enter.
@@ -284,11 +330,12 @@ derived from those two, not stored.
   an incident pin can't move the user's location.
 - The location prompt is tied to a user click because browsers penalize
   prompts on page load, and a user who denies it once may not be asked again.
-- One current location per user, overwritten on each save. The store keeps no
-  history, so nothing here supports a location trail.
+- One current location per user, overwritten on each save. The server keeps
+  no history, so nothing here supports a location trail. The browser's
+  recent list holds at most the last 3 saved addresses, and no times.
 - The method ("device", "address", "map" or "coordinates") and the matched
-  address are tracked in the component only and are not stored on the
-  server; nothing server-side needs them yet.
+  address are not stored on the server; nothing server-side needs them
+  yet. Saved address labels are kept only in the browser's recent list.
 - Latitude stops at ±85.05 because the Redis geo index only accepts
   latitudes within ±85.05112878; beyond that, the store rejects the write.
   The poles aren't a place anyone reports from.
@@ -303,6 +350,8 @@ derived from those two, not stored.
 ## Out of scope
 - Continuous background tracking and "walk home" mode — no spec yet.
 - Saved places and turning a map tap back into an address — no spec yet.
+- Removing one address from the recent list, or clearing it, from the UI;
+  recent addresses that follow the user across devices — no spec yet.
 - Picking a location for a new incident report — there is no report form
   yet; it should reuse this panel when one is specified.
 - Showing incidents on the map — see [incident-map](../incidents/incident-map.md).
