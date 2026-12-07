@@ -127,6 +127,26 @@
   line-height: 1;
 }
 
+/* The location panel's pin: a 24 px dot centred in a 44 px touch target, so
+   it can be dragged with a finger (docs/specs/location/user-location.md).
+   Three classes to win over Leaflet's pointer cursor on interactive markers. */
+.leaflet-marker-icon.leaflet-interactive.location-pick-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+
+.leaflet-dragging .leaflet-marker-icon.location-pick-pin,
+.leaflet-marker-icon.location-pick-pin.leaflet-drag-target {
+  cursor: grabbing;
+}
+
+.location-pick-pin .incident-pin__dot {
+  width: 24px;
+  height: 24px;
+}
+
 /* The pin's accessible name: read by screen readers, not shown. */
 .incident-pin__name {
   position: absolute;

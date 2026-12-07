@@ -13,6 +13,7 @@ import {
 } from "./device-location";
 import type { AddressResult } from "./geocode-request";
 import { putLocation } from "./location-request";
+import { methodLabel, movePin, type PickedPoint } from "./picked-point";
 import {
   browserStorage,
   loadRecentAddresses,
@@ -36,16 +37,7 @@ const LocationMapPicker = dynamic(
 // One status instead of several booleans, so "saving" and "error" can't both
 // be true. The diagram is in docs/specs/location/user-location.md (UI states).
 type Status = "idle" | "locating" | "choosing" | "finding" | "saving" | "saved" | "error";
-// "pasted": coordinates typed or pasted (or read from a map link) in the
-// address field; "coordinates": the separate coordinate form.
-type Method = "device" | "address" | "map" | "coordinates" | "pasted";
-type Point = {
-  coordinates: Coordinates;
-  method: Method;
-  // Address matches only.
-  label?: string;
-  source?: GeocodeSource;
-};
+type Point = PickedPoint;
 
 const NEW_YORK_CITY: Coordinates = { latitude: 40.7128, longitude: -74.006 };
 
@@ -54,14 +46,6 @@ const FALLBACK_REASONS: Record<DeviceLocationFailure, string> = {
   timeout: "Your device took too long to find your location.",
   unavailable: "Your device couldn't determine its location.",
   unsupported: "This browser can't share your location here.",
-};
-
-const METHOD_LABELS: Record<Method, string> = {
-  device: "Using your device location",
-  address: "Using the address you entered",
-  map: "Using the point you picked on the map",
-  coordinates: "Using the coordinates you entered",
-  pasted: "Using the coordinates you entered",
 };
 
 const SECONDARY_BUTTON =
@@ -222,6 +206,14 @@ export function LocationPicker({ userId }: { userId: string }) {
     setStatus("choosing");
   }
 
+  function dragPin(coordinates: Coordinates) {
+    if (saveInFlight.current) return;
+    abandonFind();
+    setPending((current) => movePin(current, coordinates));
+    setMessage(null);
+    setStatus("choosing");
+  }
+
   function submitCoordinates(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = updateLocationSchema.safeParse({
@@ -263,7 +255,7 @@ export function LocationPicker({ userId }: { userId: string }) {
         {status === "saved" && saved && (
           <>
             <p>
-              <span className="font-medium">{METHOD_LABELS[saved.method]}</span>:{" "}
+              <span className="font-medium">{methodLabel(saved)}</span>:{" "}
               {formatCoordinates(saved.coordinates)}
             </p>
             {saved.label && <p className="text-muted">{saved.label}</p>}
@@ -290,20 +282,28 @@ export function LocationPicker({ userId }: { userId: string }) {
             start={saved?.coordinates ?? NEW_YORK_CITY}
             startIsSaved={saved !== null}
             point={pinned?.coordinates ?? null}
-            follow={pinned !== null && pinned.method !== "map"}
+            // A dragged pin is already where the user put it.
+            follow={pinned !== null && pinned.method !== "map" && !pinned.adjusted}
+            draggable={!saving}
             onPick={pickOnMap}
+            onDrag={dragPin}
           />
           <p className="text-xs text-muted">
-            Click or tap the map to drop a pin. Keyboard users can find an address or enter
-            coordinates instead.
+            Click or tap the map to drop a pin, then drag the pin to fine-tune it. Keyboard users
+            can find an address or enter coordinates instead.
           </p>
 
           {canSavePin && pinned && (
             <div className="space-y-2 text-sm">
               {pinned.method === "address" ? (
-                <p>
-                  <span className="font-medium">Matched address:</span> {pinned.label}
-                </p>
+                <>
+                  <p>
+                    <span className="font-medium">Matched address:</span> {pinned.label}
+                  </p>
+                  {pinned.adjusted && (
+                    <p className="text-muted">Pin moved to {formatCoordinates(pinned.coordinates)}</p>
+                  )}
+                </>
               ) : (
                 <p>
                   <span className="font-medium">Picked point:</span>{" "}

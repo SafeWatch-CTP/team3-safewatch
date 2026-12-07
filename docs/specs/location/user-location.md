@@ -16,8 +16,10 @@ suggests matches as the user types.
 - `apps/web/app/api/v1/location/route.ts` (`PUT`)
 - `apps/web/app/api/v1/geocode/route.ts` (`GET`, address lookup)
 - `apps/web/app/_components/location-picker.tsx` (client component)
-- `apps/web/app/_components/location-map-picker.tsx` (the tap-to-pick map;
-  browser-only, loaded with `ssr: false`)
+- `apps/web/app/_components/location-map-picker.tsx` (the tap-to-pick map
+  with its draggable pin; browser-only, loaded with `ssr: false`)
+- `apps/web/app/_components/picked-point.ts` (the picked point, how a drag
+  changes it, and the saved line for each method)
 - `apps/web/app/_components/location-request.ts` (`putLocation`, the save
   request with its timeout)
 - `apps/web/app/_components/address-combobox.tsx` (the address field with
@@ -59,6 +61,23 @@ suggests matches as the user types.
     again moves it. The chosen coordinates are shown as text, with the same
     "Save this location" button. The map starts at the saved location if
     there is one, otherwise at New York City.
+- **Dragging the pin.** Whatever placed the pin (an address, a recent
+  address, coordinates in the address field, or a map tap), the user can
+  drag it to fine-tune the point before saving, for example from a
+  building's centre to its entrance. Nothing saves until "Save this
+  location" is pressed.
+  - Dragging an address pin keeps the matched address and adds "Pin moved
+    to 40.74851, -73.98571" below it. The saved line reads "Using the
+    address you entered, pin adjusted", and the adjusted point is what is
+    saved and what the recent-address list remembers for that address.
+  - Dragging any other pin turns it into a map pick: "Picked point" shows the
+    new coordinates and the saved line reads "Using the point you picked on
+    the map".
+  - The map doesn't re-centre after a drag; the pin stays where it was
+    dropped.
+  - The pin can't be dragged while a save is in flight.
+  - The pin has a 44 px touch target around its 24 px dot, so it can be
+    grabbed on a phone, and shows a grab cursor on hover.
   - **Coordinates.** "Enter coordinates" reveals the latitude and longitude
     fields. Each has a visible label; Enter submits.
 - Suggestions appear once the field holds at least 3 characters and the
@@ -114,8 +133,8 @@ suggests matches as the user types.
   anything invalid, the bad entries are ignored and the field behaves as if
   nothing was stored.
 - The address and coordinate forms are fully usable by keyboard. The map
-  pin is pointer-only; keyboard users pick a point by address or
-  coordinates.
+  pin, including dragging it, is pointer-only; keyboard users pick or
+  correct a point by address or coordinates.
 - `GET /api/v1/geocode?q=<text>&lat=<lat>&lon=<lon>` serves both the
   suggestions and "Find". Signed-out calls return `401`. The query is
   validated with `geocodeQuerySchema`: `q` trimmed, 3 to 200 characters;
@@ -212,7 +231,8 @@ stateDiagram-v2
   choosing --> choosing: pick suggestion or pasted coordinates (pin shown)
   choosing --> finding: Enter / "Find" with no suggestion highlighted
   finding --> choosing: top match (pin shown) / no match / failure (message shown)
-  choosing --> choosing: tap map (pin moves) / invalid coordinates (message shown)
+  choosing --> choosing: tap map or drag pin (pin moves) / invalid coordinates (message shown)
+  error --> choosing: drag pin after a failed save (pin moves)
   choosing --> saving: "Save this location" / submit valid coordinates
   saving --> saved: 200
   saving --> error: 400 / 401 / 500 (server message)
@@ -227,7 +247,8 @@ stateDiagram-v2
 
 The component holds a single `status` value rather than separate booleans, so
 "saving" and "error" cannot be true at once. The pending point (its
-coordinates, which method produced it, and the matched address if any) is
+coordinates, which method produced it, the matched address if any, and
+whether an address pin was dragged) is
 held next to `status`. Which buttons show, and whether they are disabled, is
 derived from those two, not stored.
 
@@ -270,6 +291,11 @@ derived from those two, not stored.
 | Paste `https://maps.app.goo.gl/abc123` | The short-link message; no request |
 | Paste `https://example.com/page` | The no-coordinates message; no request |
 | Type "71 09 park" | Treated as an address (no decimal points), suggestions as usual |
+| Pick "Empire State Building, …", then drag the pin half a block | "Matched address: Empire State Building, …" plus "Pin moved to <new coordinates>"; the map doesn't re-centre |
+| Save it | `PUT` sends the dragged point; "Using the address you entered, pin adjusted"; the recent list keeps the dragged point for that address |
+| Tap the map, then drag the pin | "Picked point" updates to the dragged coordinates |
+| Paste "40.7484, -73.9857", pick it, then drag the pin | Becomes a map pick: "Picked point" with the dragged coordinates |
+| Drag the pin while "Saving…" | The pin doesn't move |
 | Type "71-09 park ave" (Photon) | One provider request; the same address first |
 | Type "12345 Main St" (Photon) | Two provider requests; a 12345 Main St comes before results that only match the street |
 | Type "350 5th ave" quickly | One request, for the full text, not one per keystroke |
@@ -304,6 +330,9 @@ derived from those two, not stored.
   form in **Examples**, the place pin preferred over the view position,
   out-of-range coordinates, short links, links without coordinates, and
   address text (including whole-number pairs) left alone.
+- `pnpm vitest run tests/unit/picked-point.test.ts`: dragging an address pin
+  keeps its label and marks it adjusted, dragging any other pin makes a map
+  pick, and the saved line for each.
 - `pnpm vitest run tests/unit/recent-addresses.test.ts`: newest first,
   capped at 3, a repeat moves to the top, lists kept apart per user, invalid
   stored entries ignored, and storage that throws or is missing.
@@ -324,6 +353,10 @@ derived from those two, not stored.
   - Save two addresses, reload, and focus the empty address field: both
     appear under "Recent", the last saved first. Arrow to one and press
     Enter twice; it saves with no geocode request in the Network tab.
+  - Pick an address, drag the pin onto the building's entrance, and save:
+    the request body in the Network tab holds the dragged point, and the
+    saved line says "pin adjusted". On a phone (or the browser's device
+    mode), drag the pin with a finger.
   - Copy a place's link from Google Maps in a browser and paste it into the
     address field: the option shows that place's coordinates, Enter pins
     it on the map, and the Network tab shows no geocode request.
@@ -370,6 +403,11 @@ derived from those two, not stored.
   request arbitrary addresses. Both coordinate numbers need a decimal point
   so that a Queens house number being typed ("71 09") is never mistaken for
   coordinates; real coordinates almost always have decimals.
+- A dragged address pin keeps its address because the user moved it to a
+  better spot at the same place, usually a few metres; dropping the label
+  would hide what they searched for. The "pin adjusted" note keeps it
+  honest that the point is no longer the provider's. Other pins have no
+  label to keep, so a dragged one is simply a map pick.
 - Only saved addresses are recorded, because a picked-but-unsaved
   suggestion may be the wrong building.
 - Picking a suggestion still needs "Save this location". A suggestion can
@@ -406,6 +444,7 @@ derived from those two, not stored.
   recent addresses that follow the user across devices — no spec yet.
 - Degrees-minutes-seconds (`40°44'54"N`), plus codes, what3words, and
   following short map links — no spec yet.
+- Moving the pin with the keyboard (arrow-key nudging) — no spec yet.
 - Picking a location for a new incident report — there is no report form
   yet; it should reuse this panel when one is specified.
 - Showing incidents on the map — see [incident-map](../incidents/incident-map.md).
