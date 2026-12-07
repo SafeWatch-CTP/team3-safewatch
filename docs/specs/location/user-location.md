@@ -9,6 +9,8 @@ the user is. The device's location is the fastest source, but permission can
 be denied, the request can time out, or the device may have no GPS. A user in
 any of those situations can still set their location by typing a street
 address or tapping the map, or, as a last resort, by entering coordinates.
+In an emergency, typing a full address is too slow, so the address field
+suggests matches as the user types.
 
 ## Where it lives
 - `apps/web/app/api/v1/location/route.ts` (`PUT`)
@@ -18,14 +20,16 @@ address or tapping the map, or, as a last resort, by entering coordinates.
   browser-only, loaded with `ssr: false`)
 - `apps/web/app/_components/location-request.ts` (`putLocation`, the save
   request with its timeout)
-- `apps/web/app/_components/geocode-request.ts` (`findAddress`, the lookup
-  request with its timeout)
+- `apps/web/app/_components/address-combobox.tsx` (the address field with
+  its suggestion list)
+- `apps/web/app/_components/geocode-request.ts` (`findAddresses`, the lookup
+  request with its timeout and cancellation)
 - `apps/web/app/_components/device-location.ts` (`getDeviceLocation`, the
   browser Geolocation wrapper reused by the SOS button and the map)
 - `packages/domain/src/zod_schemas/location.ts` (`updateLocationSchema`,
   `geocodeQuerySchema`)
 - `packages/domain/src/queries/location.ts` (`saveUserLocation`)
-- `packages/services/src/geocode.ts` (`geocodeAddress`, the provider seam) and
+- `packages/services/src/geocode.ts` (`searchAddresses`, the provider seam) and
   `packages/services/src/data/nyc-geocode-sample.json` (the local fixture)
 - `packages/redis/src/geo.ts` (`updateUserLocation`)
 
@@ -41,45 +45,58 @@ address or tapping the map, or, as a last resort, by entering coordinates.
   would wait forever. A lookup that finishes after the user switched is
   ignored.
 - The "Choose a location" panel offers three ways to pick a point:
-  - **Address.** A "Street address" field and a "Find" button in a native
-    `<form>` (Enter submits). Finding never saves on its own: the matched
-    address and a pin on the panel's map are shown first, with a
-    "Save this location" button.
+  - **Address.** A "Street address" field that suggests up to 5 matching
+    places as the user types, plus a "Find" button in a native `<form>`.
+    Picking a suggestion, or pressing Enter or "Find" with none
+    highlighted (which takes the top match), puts a pin on the panel's map
+    and shows the matched address with a "Save this location" button, which
+    receives focus. Nothing saves until that button is pressed.
   - **Map.** Clicking or tapping the panel's map drops a pin there; clicking
     again moves it. The chosen coordinates are shown as text, with the same
     "Save this location" button. The map starts at the saved location if
     there is one, otherwise at New York City.
   - **Coordinates.** "Enter coordinates" reveals the latitude and longitude
     fields. Each has a visible label; Enter submits.
+- Suggestions appear once the field holds at least 3 characters and the
+  user has paused typing for 300 ms. A newer keystroke cancels the request
+  for older text, so stale suggestions never replace newer ones. While a
+  request is pending the list shows "Searching…"; with no matches it shows
+  "No matches"; a failed request shows its message under the field and
+  typing again retries.
+- The address field is an ARIA combobox: Down and Up move through the
+  suggestions, Enter picks the highlighted one, Escape closes the list, and
+  a polite live region announces how many suggestions there are. Clicking
+  or tapping a suggestion picks it.
 - The address and coordinate forms are fully usable by keyboard. The map
   pin is pointer-only; keyboard users pick a point by address or
   coordinates.
-- `GET /api/v1/geocode?q=<address>` resolves an address for the current
-  user. Signed-out calls return `401`. `q` is validated with
-  `geocodeQuerySchema`: trimmed, 3 to 200 characters, else `400`
+- `GET /api/v1/geocode?q=<text>&lat=<lat>&lon=<lon>` serves both the
+  suggestions and "Find". Signed-out calls return `401`. The query is
+  validated with `geocodeQuerySchema`: `q` trimmed, 3 to 200 characters;
+  `lat` and `lon` optional, together, in range. Anything else returns `400`
   `VALIDATION_ERROR`.
-- A match returns `200` with `{ source, label, latitude, longitude }`, where
-  `label` is the provider's full matched address and `source` is `"sample"`
-  or `"nominatim"`. No match returns `404` `NOT_FOUND` with the message
-  "No match for that address."; with the local fixture, the message goes on
-  to say that only a few demo NYC places are known and names one, so a real
-  address missing from the fixture doesn't look like a broken lookup. A
-  provider failure or timeout returns `500`
-  `INTERNAL_ERROR` with a generic message. Raw provider errors never reach
-  the client.
+- `lat`/`lon` bias results toward an area. The client sends the saved
+  location if there is one, otherwise New York City. The server rounds them
+  to one decimal (about 10 km) before they reach the provider.
+- The route returns `200` with `{ source, results }`: `source` is `"sample"`
+  or `"photon"`, and `results` holds up to 5 `{ label, latitude, longitude }`
+  in the United States, best first. No match is `200` with an empty
+  `results`, which the UI shows as "No matches" (with the local fixture,
+  "No matches in the demo list — try “Empire State Building”"). A provider
+  failure or timeout returns `500` `INTERNAL_ERROR` with a generic message.
+  Raw provider errors never reach the client.
 - A lookup that doesn't answer within 10 seconds is abandoned with "Address
   lookup took too long. Try again, or tap the map instead."
 - When the address lookup is the local fixture (`source: "sample"`), the
-  panel says that only a few demo NYC addresses are recognized.
-- A failed or empty lookup shows its message and changes nothing: the
-  previously saved location, if any, stays saved, and the typed address
-  stays in the field.
+  panel says that only a few demo NYC places are recognized.
+- A failed or empty lookup changes nothing: the pin, the previously saved
+  location, and the typed text all stay.
 - `PUT /api/v1/location` saves the current user's location. The server
   derives the user via the identity seam (see [auth](../auth.md)); the body
   never contains a user id. Every way of picking a point saves through this
   route with the same payload.
 - The payload is validated with `updateLocationSchema`: `latitude` is a number
-  from −90 to 90 and `longitude` is a number from −180 to 180, both inclusive
+  from −85.05 to 85.05 and `longitude` is a number from −180 to 180, both inclusive
   and both required. Strings are not coerced; the forms convert their inputs
   to numbers before sending.
 - The coordinate form validates with the same schema before sending. The
@@ -113,7 +130,8 @@ address or tapping the map, or, as a last resort, by entering coordinates.
   over. A failed device save offers a "Retry" button instead.
 - One click, one save: a second click or Enter press while a save is in
   flight sends nothing, even if it lands before the button re-renders as
-  disabled. The same holds for "Find".
+  disabled. "Find" pressed while suggestions for the same text are loading
+  waits for them instead of sending a second request.
 
 ## UI states
 
@@ -125,8 +143,10 @@ stateDiagram-v2
   locating --> saving: position received
   locating --> choosing: denied / timeout / unavailable / unsupported
   locating --> choosing: click "Choose on map or by address instead"
-  choosing --> finding: submit address
-  finding --> choosing: match (pin shown) / no match / failure (message shown)
+  choosing --> choosing: type (suggestions update)
+  choosing --> choosing: pick suggestion (pin shown)
+  choosing --> finding: Enter / "Find" with no suggestion highlighted
+  finding --> choosing: top match (pin shown) / no match / failure (message shown)
   choosing --> choosing: tap map (pin moves) / invalid coordinates (message shown)
   choosing --> saving: "Save this location" / submit valid coordinates
   saving --> saved: 200
@@ -150,7 +170,7 @@ derived from those two, not stored.
 |---|---|
 | idle | "Use my location" and "Choose on map or by address" |
 | locating | "Finding your location…" and "Choose on map or by address instead" |
-| choosing | The address form, the map, "Enter coordinates", and "Use my location"; once a point is picked, its pin, its address or coordinates, and "Save this location" |
+| choosing | The address field (with its suggestion list while typing), the map, "Enter coordinates", and "Use my location"; once a point is picked, its pin, its address or coordinates, and "Save this location" |
 | finding | The address form with a disabled "Finding…" button; the rest of the panel stays usable |
 | saving | "Saving your location…"; the panel keeps the pending point with a disabled "Saving…" button |
 | saved | The method in use and the coordinates (and matched address), plus a button to switch method |
@@ -162,64 +182,76 @@ derived from those two, not stored.
 |---|---|
 | User allows location | `PUT` sends device coordinates; 200; "Using your device location" |
 | User denies location | "Choose a location" panel appears with a reason line |
-| Address "350 5th Ave, New York" (Nominatim) | `GET /api/v1/geocode` 200; pin on the Empire State Building with the matched address; nothing saved until "Save this location" |
-| Address "Empire State Building" (local fixture) | 200 `source: "sample"`; the demo-only note is shown |
-| Address "zzzz nowhere" | 404 `NOT_FOUND`; "No match for that address." (plus the demo hint with the fixture); the previous location stays saved |
-| Address "ab" | Client blocks it; sent directly, the route returns 400 `VALIDATION_ERROR` |
-| Nominatim down | 500 `INTERNAL_ERROR`; generic message; map and coordinates still work |
+| Type "350 5th" (Photon) and pause | One request; up to 5 suggestions, the Empire State Building among them |
+| Pick that suggestion | Pin on the Empire State Building with the matched address; "Save this location" focused; nothing saved yet |
+| Type "350 5th Ave, New York" and press Enter with nothing highlighted | The top match is pinned |
+| Type "emp" (local fixture) | Suggestion "Empire State Building, …"; `source: "sample"`; the demo-only note is shown |
+| Type "zzzz nowhere" | 200 with `results: []`; "No matches"; the previous location stays saved |
+| Type "ab" | No request; sent directly, the route returns 400 `VALIDATION_ERROR` |
+| Type "350 5th ave" quickly | One request, for the full text, not one per keystroke |
+| Photon down | 500 `INTERNAL_ERROR`; generic message under the field; map and coordinates still work |
 | Tap the map, then tap elsewhere | The pin moves to the second point; only the second point is saved |
 | Manual `{ latitude: 40.7128, longitude: -74.006 }` | 200; "Using the coordinates you entered" |
 | Manual `{ latitude: 91, longitude: 0 }` | Client blocks it; sent directly, the route returns 400 `VALIDATION_ERROR`, nothing written |
-| `{ latitude: 90, longitude: -180 }` | 200 (boundaries are inclusive) |
+| `{ latitude: 85.05, longitude: -180 }` | 200 (boundaries are inclusive) |
+| `{ latitude: 90, longitude: 0 }` | 400 `VALIDATION_ERROR` "Latitude must be between -85.05 and 85.05."; nothing written |
 | `{ latitude: "40.7", longitude: 0 }` | 400 `VALIDATION_ERROR` (no coercion) |
 | Body is not JSON | 400 `VALIDATION_ERROR` |
 | Signed-out request to either route | 401; nothing is looked up or written |
 | Upstash env vars unset | 500 `INTERNAL_ERROR`; generic message only |
 | Dev server stopped, user clicks save | Error state with "Couldn't reach the server"; the pending point is still shown; saving again works once the server is back |
 | Server accepts the request but never answers | After 10 s: "The server took too long to answer"; the pending point is kept |
-| Double-click "Save this location" or "Find", or Enter twice | One request (one row in the Network tab) |
+| Double-click "Save this location", or Enter twice | One save request (one row in the Network tab) |
 | Second save | Replaces the first; only one location per user is stored |
 
 ## Verify
 - `pnpm vitest run tests/integration/user-location.test.ts` (uses an
   in-memory fake for `@project/redis`; no Upstash account needed).
-- `pnpm vitest run tests/integration/geocode.test.ts`: signed-out 401, short
-  query 400, fixture hit and miss, and, with `fetch` mocked, a Nominatim
-  match, an empty result (404), a provider failure (500), a cached repeat
-  (hit or miss) that makes no second provider request, and two lookups in a
-  row spaced at least a second apart.
+- `pnpm vitest run tests/integration/geocode.test.ts`: signed-out 401, bad
+  query 400 (short, long, half a bias point), fixture prefix suggestions and
+  an empty result, and, with `fetch` mocked, Photon results mapped to labels
+  and filtered to the US, the rounded bias sent, a provider failure (500), a
+  cached repeat that makes no second provider request, and two lookups in a
+  row spaced at least 200 ms apart.
 - `pnpm vitest run tests/unit/location-request.test.ts`: the save request's
   timeout, network failure, server message and non-JSON error body.
 - `pnpm vitest run tests/unit/geocode-request.test.ts`: the lookup request's
-  timeout, not-found and failure messages.
+  timeout, cancellation, and failure messages.
 - With `pnpm dev` running, a signed-in browser session, and
   `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` set:
   - Deny location permission, then set the location by a fixture address,
     then by a map tap, then by coordinates. Each save returns `200` and the
     source line names the method.
-  - With `GEOCODER_NOMINATIM_URL=https://nominatim.openstreetmap.org/search`
-    set, find a real address; the pin lands on it.
+  - With `GEOCODER_PHOTON_URL=https://photon.komoot.io/api` set, type part
+    of a real address; suggestions appear, and picking one pins it. Typing
+    quickly shows one request per pause in the Network tab, not one per
+    keystroke.
   - Submitting `{"latitude":91,"longitude":0}` and malformed JSON returns
     `400` `VALIDATION_ERROR`; a signed-out call to either route returns `401`.
 - In the browser: trigger every arrow in **UI states**; stop the dev server
   and save to confirm the error state keeps the pending point and saving
   again works once it is back.
-- Double-click "Save this location" and "Find": the Network tab shows one
-  request each time.
-- Keyboard only: find an address and save it, then enter coordinates and
-  save them, without a mouse.
+- Double-click "Save this location": the Network tab shows one save.
+- Keyboard only: type part of an address, arrow to a suggestion, press
+  Enter, then save it; then enter coordinates and save them, without a
+  mouse. A screen reader announces the suggestion count and the
+  highlighted suggestion.
 
 ## Constraints & decisions
 - The routes use the Auth.js database session as the source of identity;
   client-supplied user ids are never accepted.
 - Locations are stored in Upstash Redis, the one cloud dependency without a
   local stand-in; see [ADR-0012](../../adr/0012-upstash-redis-cloud-dependency.md).
-- Address lookup is a seam: a bundled NYC fixture by default, Nominatim when
-  `GEOCODER_NOMINATIM_URL` is set. The server makes the provider request,
-  caches it, and spaces requests to meet Nominatim's usage policy; see
+- Address lookup is a seam: a bundled NYC fixture by default, Photon when
+  `GEOCODER_PHOTON_URL` is set. Photon is used because it permits
+  search-as-you-type and Nominatim does not. The server makes the provider
+  request, caches it, and spaces requests; see
   [ADR-0016](../../adr/0016-address-lookup-provider.md).
-- Lookups run only when the user submits the address. Nominatim's policy
-  forbids search-as-you-type, so there is no autocomplete.
+- Picking a suggestion still needs "Save this location". A suggestion can
+  be the wrong building, and saving one by mistake would send help to the
+  wrong place; the focus move makes the confirmation one more tap or Enter.
+- No match is an empty `200`, not a `404`: an empty suggestion list is a
+  normal state while typing.
 - The panel's map is separate from the incident map, so a tap meant to open
   an incident pin can't move the user's location.
 - The location prompt is tied to a user click because browsers penalize
@@ -229,9 +261,12 @@ derived from those two, not stored.
 - The method ("device", "address", "map" or "coordinates") and the matched
   address are tracked in the component only and are not stored on the
   server; nothing server-side needs them yet.
-- The coordinate ranges match `triggerSosAlertSchema`. The two schemas stay
-  separate for now; merging them changes the SOS feature and needs that
-  spec's update.
+- Latitude stops at ±85.05 because the Redis geo index only accepts
+  latitudes within ±85.05112878; beyond that, the store rejects the write.
+  The poles aren't a place anyone reports from.
+- `triggerSosAlertSchema` still accepts ±90 because SOS doesn't write to the
+  geo index. The two schemas stay separate; merging them changes the SOS
+  feature and needs that spec's update.
 - Geolocation requires a secure context, so it works on `localhost` and
   HTTPS but not on a plain-HTTP LAN address. The panel covers that case.
 - Redis geo storage rounds coordinates to roughly 0.6 m precision, so a read
@@ -239,8 +274,7 @@ derived from those two, not stored.
 
 ## Out of scope
 - Continuous background tracking and "walk home" mode — no spec yet.
-- Address autocomplete, saved places, and turning a map tap back into an
-  address — no spec yet.
+- Saved places and turning a map tap back into an address — no spec yet.
 - Picking a location for a new incident report — there is no report form
   yet; it should reuse this panel when one is specified.
 - Showing incidents on the map — see [incident-map](../incidents/incident-map.md).

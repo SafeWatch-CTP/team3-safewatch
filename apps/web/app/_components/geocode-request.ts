@@ -1,50 +1,88 @@
-import type { GeocodeMatch } from "@project/services";
+import type { GeocodeResult, GeocodeSource } from "@project/services";
+import type { Coordinates } from "./device-location";
 
-export type AddressMatch = GeocodeMatch;
+export type AddressResult = GeocodeResult;
 
-export type FindResult = { ok: true; match: AddressMatch } | { ok: false; message: string };
+export type FindResult =
+  | { ok: true; source: GeocodeSource; results: AddressResult[] }
+  // Cancelled by the caller (the user typed past it): show nothing.
+  | { ok: false; cancelled: true }
+  | { ok: false; cancelled: false; message: string };
 
 export const FIND_TIMEOUT_MS = 10_000;
 
-function isAddressMatch(value: unknown): value is AddressMatch {
+function isResult(value: unknown): value is AddressResult {
+  if (typeof value !== "object" || value === null) return false;
+  const result = value as Record<string, unknown>;
+  return (
+    typeof result.label === "string" &&
+    typeof result.latitude === "number" &&
+    Number.isFinite(result.latitude) &&
+    typeof result.longitude === "number" &&
+    Number.isFinite(result.longitude)
+  );
+}
+
+function isResponse(value: unknown): value is { source: GeocodeSource; results: AddressResult[] } {
   if (typeof value !== "object" || value === null) return false;
   const body = value as Record<string, unknown>;
   return (
-    (body.source === "sample" || body.source === "nominatim") &&
-    typeof body.label === "string" &&
-    typeof body.latitude === "number" &&
-    Number.isFinite(body.latitude) &&
-    typeof body.longitude === "number" &&
-    Number.isFinite(body.longitude)
+    (body.source === "sample" || body.source === "photon") &&
+    Array.isArray(body.results) &&
+    body.results.every(isResult)
   );
 }
 
 // Every outcome, including a lookup that never answers, resolves to a
-// FindResult, so the address form can't be left finding forever.
-export async function findAddress(address: string, timeoutMs = FIND_TIMEOUT_MS): Promise<FindResult> {
+// FindResult, so the address field can't be left searching forever.
+export async function findAddresses(
+  query: string,
+  near: Coordinates | null,
+  signal?: AbortSignal,
+  timeoutMs = FIND_TIMEOUT_MS
+): Promise<FindResult> {
+  const params = new URLSearchParams({ q: query });
+  if (near) {
+    params.set("lat", String(near.latitude));
+    params.set("lon", String(near.longitude));
+  }
+  const timeout = AbortSignal.timeout(timeoutMs);
+
   let response: Response;
   try {
-    response = await fetch(`/api/v1/geocode?${new URLSearchParams({ q: address })}`, {
+    response = await fetch(`/api/v1/geocode?${params}`, {
       headers: { Accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return { ok: false, message: "Address lookup took too long. Try again, or tap the map instead." };
+  } catch {
+    if (signal?.aborted) return { ok: false, cancelled: true };
+    if (timeout.aborted) {
+      return {
+        ok: false,
+        cancelled: false,
+        message: "Address lookup took too long. Try again, or tap the map instead.",
+      };
     }
-    return { ok: false, message: "Couldn't reach the server. Check your connection and try again." };
+    return {
+      ok: false,
+      cancelled: false,
+      message: "Couldn't reach the server. Check your connection and try again.",
+    };
   }
 
   const body = await response.json().catch(() => null);
-  if (response.ok && isAddressMatch(body)) {
+  if (signal?.aborted) return { ok: false, cancelled: true };
+  if (response.ok && isResponse(body)) {
     return {
       ok: true,
-      match: { source: body.source, label: body.label, latitude: body.latitude, longitude: body.longitude },
+      source: body.source,
+      results: body.results.map(({ label, latitude, longitude }) => ({ label, latitude, longitude })),
     };
   }
   return {
     ok: false,
+    cancelled: false,
     message: body?.error?.message ?? "Address lookup failed. Try again, or tap the map instead.",
   };
 }

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { findAddress } from "../../apps/web/app/_components/geocode-request";
+import { findAddresses } from "../../apps/web/app/_components/geocode-request";
 
-const MATCH = {
-  source: "nominatim",
-  label: "Empire State Building, 350, 5th Avenue, Manhattan, New York, 10118, United States",
+const NYC = { latitude: 40.7128, longitude: -74.006 };
+const RESULT = {
+  label: "Empire State Building, 350 5th Avenue, New York, New York 10118",
   latitude: 40.7484284,
   longitude: -73.9856546,
 };
@@ -14,45 +14,67 @@ function stubFetch(impl: (url: string, init: RequestInit) => Promise<Response>) 
   return fetchMock;
 }
 
-describe("findAddress", () => {
+// Never settles on its own; only an abort signal can end it.
+function hangUntilAborted(_url: string, init: RequestInit) {
+  return new Promise<Response>((_resolve, reject) => {
+    init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+  });
+}
+
+describe("findAddresses", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("returns the match and sends the address as an encoded query", async () => {
-    const fetchMock = stubFetch(async () => Response.json(MATCH));
+  it("returns the results and sends the text and bias as an encoded query", async () => {
+    const fetchMock = stubFetch(async () => Response.json({ source: "photon", results: [RESULT] }));
 
-    await expect(findAddress("350 5th Ave, New York & Co")).resolves.toEqual({ ok: true, match: MATCH });
+    await expect(findAddresses("350 5th Ave & Co", NYC)).resolves.toEqual({
+      ok: true,
+      source: "photon",
+      results: [RESULT],
+    });
     const url = new URL(fetchMock.mock.calls[0]![0], "http://localhost");
     expect(url.pathname).toBe("/api/v1/geocode");
-    expect(url.searchParams.get("q")).toBe("350 5th Ave, New York & Co");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      q: "350 5th Ave & Co",
+      lat: "40.7128",
+      lon: "-74.006",
+    });
   });
 
   it("turns a lookup that never answers into an error instead of waiting forever", async () => {
-    stubFetch(
-      (_url, init) =>
-        new Promise((_resolve, reject) => {
-          init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-        })
-    );
+    stubFetch(hangUntilAborted);
 
-    await expect(findAddress("350 5th Ave", 20)).resolves.toEqual({
+    await expect(findAddresses("350 5th Ave", NYC, undefined, 20)).resolves.toEqual({
       ok: false,
+      cancelled: false,
       message: "Address lookup took too long. Try again, or tap the map instead.",
     });
   });
 
-  it("shows the server's not-found message", async () => {
+  it("reports a cancelled lookup as cancelled, with no message to show", async () => {
+    stubFetch(hangUntilAborted);
+    const controller = new AbortController();
+
+    const pending = findAddresses("350 5th Ave", NYC, controller.signal);
+    controller.abort();
+
+    await expect(pending).resolves.toEqual({ ok: false, cancelled: true });
+  });
+
+  it("shows the server's error message", async () => {
     stubFetch(async () =>
       Response.json(
-        { error: { code: "NOT_FOUND", message: "No match for that address." } },
-        { status: 404 }
+        { error: { code: "VALIDATION_ERROR", message: "Enter at least 3 characters of the address." } },
+        { status: 400 }
       )
     );
 
-    await expect(findAddress("zzzz nowhere")).resolves.toEqual({
+    await expect(findAddresses("ab", NYC)).resolves.toEqual({
       ok: false,
-      message: "No match for that address.",
+      cancelled: false,
+      message: "Enter at least 3 characters of the address.",
     });
   });
 
@@ -61,8 +83,9 @@ describe("findAddress", () => {
       throw new TypeError("fetch failed");
     });
 
-    await expect(findAddress("350 5th Ave")).resolves.toEqual({
+    await expect(findAddresses("350 5th Ave", NYC)).resolves.toEqual({
       ok: false,
+      cancelled: false,
       message: "Couldn't reach the server. Check your connection and try again.",
     });
   });
@@ -70,18 +93,16 @@ describe("findAddress", () => {
   it("falls back to a generic message when the error body isn't JSON", async () => {
     stubFetch(async () => new Response("<html>502 Bad Gateway</html>", { status: 502 }));
 
-    await expect(findAddress("350 5th Ave")).resolves.toEqual({
+    await expect(findAddresses("350 5th Ave", NYC)).resolves.toEqual({
       ok: false,
+      cancelled: false,
       message: "Address lookup failed. Try again, or tap the map instead.",
     });
   });
 
-  it("rejects a 200 whose body isn't a match", async () => {
-    stubFetch(async () => Response.json({ latitude: "40.7", longitude: -74 }));
+  it("rejects a 200 whose body isn't a result list", async () => {
+    stubFetch(async () => Response.json({ source: "photon", results: [{ label: "x", latitude: "40" }] }));
 
-    await expect(findAddress("350 5th Ave")).resolves.toEqual({
-      ok: false,
-      message: "Address lookup failed. Try again, or tap the map instead.",
-    });
+    await expect(findAddresses("350 5th Ave", NYC)).resolves.toMatchObject({ ok: false, cancelled: false });
   });
 });

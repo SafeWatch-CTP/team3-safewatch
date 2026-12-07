@@ -1,15 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState, type FormEvent } from "react";
-import { geocodeQuerySchema, updateLocationSchema } from "@project/domain/src/zod_schemas/location";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { GeocodeSource } from "@project/services";
+import { updateLocationSchema } from "@project/domain/src/zod_schemas/location";
+import { AddressCombobox } from "./address-combobox";
 import {
   DeviceLocationError,
   getDeviceLocation,
   type Coordinates,
   type DeviceLocationFailure,
 } from "./device-location";
-import { findAddress } from "./geocode-request";
+import type { AddressResult } from "./geocode-request";
 import { putLocation } from "./location-request";
 
 // Leaflet touches window on import, so the map only loads in the browser.
@@ -34,7 +36,7 @@ type Point = {
   method: Method;
   // Address matches only.
   label?: string;
-  source?: "sample" | "nominatim";
+  source?: GeocodeSource;
 };
 
 const NEW_YORK_CITY: Coordinates = { latitude: 40.7128, longitude: -74.006 };
@@ -71,7 +73,6 @@ function formatCoordinates({ latitude, longitude }: Coordinates) {
 export function LocationPicker() {
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
-  const [address, setAddress] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [showCoordinates, setShowCoordinates] = useState(false);
@@ -82,17 +83,36 @@ export function LocationPicker() {
 
   // A device lookup the user walked away from must not overwrite later state.
   const locateRequest = useRef(0);
-  // Same for an address lookup overtaken by a map tap, the device, or a save.
-  const findRequest = useRef(0);
+  // Bumped when a map tap, the device, or a save overtakes a pending "Find".
+  const [cancelFind, setCancelFind] = useState(0);
   // Set synchronously, so a second click or Enter that lands before React
-  // re-renders (and disables the button) still can't send a second request.
+  // re-renders (and disables the button) still can't send a second save.
   const saveInFlight = useRef(false);
-  const findInFlight = useRef(false);
+  // A picked address moves focus to "Save this location", so confirming is
+  // one more tap or Enter.
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const focusSaveButton = useRef(false);
+
+  useEffect(() => {
+    if (focusSaveButton.current && pending) {
+      focusSaveButton.current = false;
+      saveButton.current?.focus();
+    }
+  }, [pending]);
 
   function abandonFind() {
-    findRequest.current++;
-    findInFlight.current = false;
+    setCancelFind((current) => current + 1);
   }
+
+  const onFindingChange = useCallback((finding: boolean) => {
+    setStatus((current) =>
+      finding && current === "choosing"
+        ? "finding"
+        : !finding && current === "finding"
+          ? "choosing"
+          : current
+    );
+  }, []);
 
   async function save(point: Point) {
     if (saveInFlight.current) return;
@@ -147,33 +167,16 @@ export function LocationPicker() {
     setStatus("choosing");
   }
 
-  async function submitAddress(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (findInFlight.current || saveInFlight.current) return;
-
-    const parsed = geocodeQuerySchema.safeParse({ q: address });
-    if (!parsed.success) {
-      setMessage(parsed.error.issues[0]?.message ?? "Enter an address.");
-      return;
-    }
-
-    findInFlight.current = true;
-    const request = ++findRequest.current;
+  function pickAddress(result: AddressResult, source: GeocodeSource) {
+    if (saveInFlight.current) return;
+    focusSaveButton.current = true;
+    setPending({
+      coordinates: { latitude: result.latitude, longitude: result.longitude },
+      method: "address",
+      label: result.label,
+      source,
+    });
     setMessage(null);
-    setStatus("finding");
-
-    const result = await findAddress(parsed.data.q);
-    if (request !== findRequest.current) return;
-    findInFlight.current = false;
-
-    if (result.ok) {
-      const { label, source, latitude: lat, longitude: lng } = result.match;
-      setPending({ coordinates: { latitude: lat, longitude: lng }, method: "address", label, source });
-    } else {
-      // A failed lookup changes nothing: the pin, the saved location and the
-      // typed address all stay.
-      setMessage(result.message);
-    }
     setStatus("choosing");
   }
 
@@ -237,26 +240,13 @@ export function LocationPicker() {
         <div className="space-y-4">
           <h3 className="font-semibold">Choose a location</h3>
 
-          <form onSubmit={submitAddress} noValidate className="space-y-2">
-            <label className="flex flex-col text-sm">
-              Street address
-              <input
-                type="text"
-                autoComplete="street-address"
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-                placeholder="350 5th Ave, New York"
-                className={INPUT}
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={status === "finding" || saving}
-              className={SECONDARY_BUTTON}
-            >
-              {status === "finding" ? "Finding…" : "Find"}
-            </button>
-          </form>
+          <AddressCombobox
+            near={saved?.coordinates ?? NEW_YORK_CITY}
+            disabled={saving}
+            cancelFind={cancelFind}
+            onFindingChange={onFindingChange}
+            onPick={pickAddress}
+          />
 
           <LocationMapPicker
             start={saved?.coordinates ?? NEW_YORK_CITY}
@@ -288,6 +278,7 @@ export function LocationPicker() {
                 </p>
               )}
               <button
+                ref={saveButton}
                 type="button"
                 onClick={() => save(pinned)}
                 disabled={saving}

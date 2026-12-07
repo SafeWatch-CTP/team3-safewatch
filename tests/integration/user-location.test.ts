@@ -75,10 +75,21 @@ describe("user location", () => {
   });
 
   it("accepts the inclusive boundaries", async () => {
-    const response = await put({ latitude: 90, longitude: -180 });
+    const response = await put({ latitude: 85.05, longitude: -180 });
 
     expect(response.status).toBe(200);
-    expect(store.locations.get("location-user")).toEqual({ latitude: 90, longitude: -180 });
+    expect(store.locations.get("location-user")).toEqual({ latitude: 85.05, longitude: -180 });
+  });
+
+  // The real store (Redis GEOADD) rejects these, which used to surface as a 500.
+  it.each([90, -85.06])("rejects latitude %s, beyond the geo index's range, with 400", async (latitude) => {
+    const response = await put({ latitude, longitude: 0 });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "VALIDATION_ERROR", message: "Latitude must be between -85.05 and 85.05." },
+    });
+    expect(store.locations.size).toBe(0);
   });
 
   it("replaces the previous location", async () => {
