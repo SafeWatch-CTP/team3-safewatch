@@ -3,12 +3,14 @@
 // The "Street address" field with type-ahead suggestions, an ARIA combobox
 // (list autocomplete). Suggestions load after 3 characters and a 300 ms pause;
 // a newer keystroke cancels the older request. An empty field lists the
-// user's recent addresses instead. Picking one, or "Find" with nothing
+// user's recent addresses instead; coordinates or a map link offer that
+// point without a lookup. Picking one, or "Find" with nothing
 // highlighted (the top match), hands the place to the parent, which pins it
 // and asks for confirmation. Behavior: docs/specs/location/user-location.md.
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { GeocodeSource } from "@project/services";
 import { geocodeQuerySchema } from "@project/domain/src/zod_schemas/location";
+import { readCoordinateInput } from "./coordinate-input";
 import type { Coordinates } from "./device-location";
 import { findAddresses, type AddressResult } from "./geocode-request";
 import type { RecentAddress } from "./recent-addresses";
@@ -34,9 +36,13 @@ export type AddressComboboxProps = {
   cancelFind: number;
   onFindingChange: (finding: boolean) => void;
   onPick: (result: AddressResult, source: GeocodeSource) => void;
+  // Coordinates typed or pasted into the field, or read from a map link.
+  onPickCoordinates: (coordinates: Coordinates) => void;
 };
 
-type Option = { result: AddressResult; source: GeocodeSource };
+type Option =
+  | { kind: "place"; label: string; result: AddressResult; source: GeocodeSource }
+  | { kind: "coordinates"; label: string; coordinates: Coordinates };
 
 export function AddressCombobox({
   near,
@@ -45,6 +51,7 @@ export function AddressCombobox({
   cancelFind,
   onFindingChange,
   onPick,
+  onPickCoordinates,
 }: AddressComboboxProps) {
   const id = useId();
   const inputId = `${id}-input`;
@@ -84,14 +91,42 @@ export function AddressCombobox({
     []
   );
 
-  // What the list offers: recent addresses while the field is empty,
-  // otherwise the suggestions for the typed text.
+  // What the list offers: the point itself when the text is coordinates or a
+  // map link, recent addresses while the field is empty, otherwise the
+  // suggestions for the typed text.
+  const typedPoint = readCoordinateInput(text);
   const showingRecent = text.trim() === "" && recent.length > 0;
-  const options: Option[] = showingRecent
-    ? recent.map(({ source, ...result }) => ({ result, source }))
-    : lookup.status === "ready"
-      ? lookup.results.map((result) => ({ result, source: lookup.source }))
-      : [];
+  const options: Option[] =
+    typedPoint?.kind === "coordinates"
+      ? [
+          {
+            kind: "coordinates",
+            label: `Use coordinates ${typedPoint.coordinates.latitude}, ${typedPoint.coordinates.longitude}`,
+            coordinates: typedPoint.coordinates,
+          },
+        ]
+      : showingRecent
+        ? recent.map(({ source, ...result }) => ({ kind: "place", label: result.label, result, source }))
+        : lookup.status === "ready"
+          ? lookup.results.map((result) => ({
+              kind: "place",
+              label: result.label,
+              result,
+              source: lookup.source,
+            }))
+          : [];
+
+  function choose(option: Option) {
+    if (option.kind === "place") {
+      pick(option.result, option.source);
+      return;
+    }
+    findWanted.current = false;
+    setFinding(false);
+    setOpen(false);
+    setActive(-1);
+    onPickCoordinates(option.coordinates);
+  }
 
   function pick(result: AddressResult, source: GeocodeSource) {
     findWanted.current = false;
@@ -152,6 +187,13 @@ export function AddressCombobox({
     setFinding(false);
     cancelPending();
 
+    // Coordinates and links are read here; no lookup request.
+    const point = readCoordinateInput(value);
+    if (point) {
+      setLookup(point.kind === "invalid" ? { status: "error", message: point.message } : { status: "idle" });
+      return;
+    }
+
     const parsed = geocodeQuerySchema.safeParse({ q: value });
     if (!parsed.success) {
       const tooShort = value.trim().length < MIN_CHARACTERS;
@@ -177,7 +219,16 @@ export function AddressCombobox({
 
     const highlighted = open ? options[active] : undefined;
     if (highlighted) {
-      pick(highlighted.result, highlighted.source);
+      choose(highlighted);
+      return;
+    }
+
+    if (typedPoint?.kind === "coordinates") {
+      choose(options[0]!);
+      return;
+    }
+    if (typedPoint?.kind === "invalid") {
+      setLookup({ status: "error", message: typedPoint.message });
       return;
     }
 
@@ -225,15 +276,17 @@ export function AddressCombobox({
   const noMatches = open && !showingRecent && lookup.status === "ready" && options.length === 0;
   const searching = open && lookup.status === "searching";
   const shown = options.length;
-  const announcement = showingRecent
-    ? open
-      ? `${shown} recent address${shown === 1 ? "" : "es"}. Use the arrow keys to choose one.`
-      : ""
-    : lookup.status === "ready"
-      ? shown === 0
-        ? "No matches."
-        : `${shown} suggestion${shown === 1 ? "" : "s"}. Use the arrow keys to choose one.`
-      : "";
+  function announce(): string {
+    if (typedPoint?.kind === "coordinates") return "Coordinates recognized. Press Enter to use them.";
+    if (showingRecent) {
+      return open ? `${shown} recent address${shown === 1 ? "" : "es"}. Use the arrow keys to choose one.` : "";
+    }
+    if (lookup.status !== "ready") return "";
+    return shown === 0
+      ? "No matches."
+      : `${shown} suggestion${shown === 1 ? "" : "s"}. Use the arrow keys to choose one.`;
+  }
+  const announcement = announce();
 
   return (
     <form onSubmit={submit} noValidate className="space-y-2">
@@ -277,17 +330,17 @@ export function AddressCombobox({
           )}
           {options.map((option, index) => (
             <li
-              key={`${option.result.label}-${index}`}
+              key={`${option.label}-${index}`}
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === active}
               // Keeps focus in the field, so blur doesn't close the list before the click lands.
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => pick(option.result, option.source)}
+              onClick={() => choose(option)}
               onMouseEnter={() => setActive(index)}
               className={`cursor-pointer px-3 py-2 ${index === active ? "bg-tint" : ""}`}
             >
-              {option.result.label}
+              {option.label}
             </li>
           ))}
         </ul>

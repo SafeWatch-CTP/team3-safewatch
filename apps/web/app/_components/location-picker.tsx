@@ -36,7 +36,9 @@ const LocationMapPicker = dynamic(
 // One status instead of several booleans, so "saving" and "error" can't both
 // be true. The diagram is in docs/specs/location/user-location.md (UI states).
 type Status = "idle" | "locating" | "choosing" | "finding" | "saving" | "saved" | "error";
-type Method = "device" | "address" | "map" | "coordinates";
+// "pasted": coordinates typed or pasted (or read from a map link) in the
+// address field; "coordinates": the separate coordinate form.
+type Method = "device" | "address" | "map" | "coordinates" | "pasted";
 type Point = {
   coordinates: Coordinates;
   method: Method;
@@ -59,6 +61,7 @@ const METHOD_LABELS: Record<Method, string> = {
   address: "Using the address you entered",
   map: "Using the point you picked on the map",
   coordinates: "Using the coordinates you entered",
+  pasted: "Using the coordinates you entered",
 };
 
 const SECONDARY_BUTTON =
@@ -203,6 +206,14 @@ export function LocationPicker({ userId }: { userId: string }) {
     setStatus("choosing");
   }
 
+  function pickPasted(coordinates: Coordinates) {
+    if (saveInFlight.current) return;
+    focusSaveButton.current = true;
+    setPending({ coordinates, method: "pasted" });
+    setMessage(null);
+    setStatus("choosing");
+  }
+
   function pickOnMap(coordinates: Coordinates) {
     if (saveInFlight.current) return;
     abandonFind();
@@ -232,7 +243,9 @@ export function LocationPicker({ userId }: { userId: string }) {
     status === "finding" ||
     ((status === "saving" || status === "error") && pending !== null && pending.method !== "device");
   const pinned = pending && pending.method !== "device" ? pending : null;
-  const canSavePin = pinned !== null && (pinned.method === "address" || pinned.method === "map");
+  const canSavePin =
+    pinned !== null &&
+    (pinned.method === "address" || pinned.method === "map" || pinned.method === "pasted");
 
   return (
     <section
@@ -270,6 +283,7 @@ export function LocationPicker({ userId }: { userId: string }) {
             cancelFind={cancelFind}
             onFindingChange={onFindingChange}
             onPick={pickAddress}
+            onPickCoordinates={pickPasted}
           />
 
           <LocationMapPicker

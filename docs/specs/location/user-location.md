@@ -26,6 +26,8 @@ suggests matches as the user types.
   request with its timeout and cancellation)
 - `apps/web/app/_components/recent-addresses.ts` (the recent-address list
   kept in the browser's `localStorage`)
+- `apps/web/app/_components/coordinate-input.ts` (`readCoordinateInput`,
+  reading coordinates and map links typed or pasted into the address field)
 - `apps/web/app/_components/device-location.ts` (`getDeviceLocation`, the
   browser Geolocation wrapper reused by the SOS button and the map)
 - `packages/domain/src/zod_schemas/location.ts` (`updateLocationSchema`,
@@ -75,11 +77,38 @@ suggests matches as the user types.
   click, and picking one pins it and focuses "Save this location". Picking a
   recent address makes no lookup request. The live region announces how many
   recent addresses there are. With none stored, nothing is shown.
+- **Coordinates and map links in the address field.** If the field holds
+  coordinates or a map link instead of an address, the browser reads the
+  point from it and sends no lookup request. The list offers one option,
+  "Use coordinates 40.7484, -73.9857". Picking it, or pressing Enter or
+  "Find", pins the point and focuses "Save this location", the same as a
+  suggestion. The saved method reads "Using the coordinates you entered".
+  Recognized forms:
+  - Two decimal numbers, latitude first, separated by a comma or a space:
+    `40.7484, -73.9857`, `40.7484,-73.9857`, `40.7484 -73.9857`. Both
+    numbers need a decimal point.
+  - Google Maps links (`google.com/maps/…`): the place's own pin
+    (`!3d<lat>!4d<lon>`) if present, then the `q`, `query`, `ll` or `center`
+    parameter, then the `@<lat>,<lon>` view position.
+  - Apple Maps links (`maps.apple.com`): the `coordinate`, `ll`, `q` or `sll`
+    parameter.
+  - OpenStreetMap links (`openstreetmap.org`): `mlat`/`mlon`, then
+    `#map=<zoom>/<lat>/<lon>`.
+  - `geo:<lat>,<lon>` links.
+
+  Coordinates outside the saveable range show the same message as the
+  coordinate form ("Latitude must be between -85.05 and 85.05."). A short
+  link (`maps.app.goo.gl`, `goo.gl`) shows "Short links can't be read here.
+  Open the link, then copy the coordinates or the full link from the
+  address bar." Any other link without coordinates shows "This link has no
+  coordinates in it. Paste coordinates like 40.7484, -73.9857, or type the
+  address."
 - An address enters the recent list only when a location chosen by address
   is saved successfully; picking without saving doesn't count. Saving an
   address that is already in the list moves it to the top, and the oldest
   drops off after 3. Map taps, coordinates and device locations are not
-  recorded.
+  recorded, and neither are coordinates or links entered in the address
+  field.
 - The list is kept in the browser's `localStorage`, separately for each
   user, and is never sent to the server. If storage is unavailable or holds
   anything invalid, the bad entries are ignored and the field behaves as if
@@ -180,7 +209,7 @@ stateDiagram-v2
   locating --> choosing: denied / timeout / unavailable / unsupported
   locating --> choosing: click "Choose on map or by address instead"
   choosing --> choosing: type (suggestions update)
-  choosing --> choosing: pick suggestion (pin shown)
+  choosing --> choosing: pick suggestion or pasted coordinates (pin shown)
   choosing --> finding: Enter / "Find" with no suggestion highlighted
   finding --> choosing: top match (pin shown) / no match / failure (message shown)
   choosing --> choosing: tap map (pin moves) / invalid coordinates (message shown)
@@ -232,6 +261,15 @@ derived from those two, not stored.
 | Pick a suggestion but don't save it | The recent list is unchanged |
 | A different user signs in on the same browser | Their recent list is empty |
 | `localStorage` holds malformed JSON for the list | No recent list; suggestions work as usual |
+| Paste "40.7484, -73.9857" into the address field | One option "Use coordinates 40.7484, -73.9857"; no lookup request |
+| Press Enter on it | Pinned; "Save this location" focused; saved as "Using the coordinates you entered" |
+| Paste `https://www.google.com/maps/place/Empire+State+Building/@40.7484405,-73.9882393,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d40.7484405!4d-73.9856644` | Option uses 40.7484405, -73.9856644 (the place's pin, not the view position) |
+| Paste `https://maps.apple.com/?ll=40.7484,-73.9857&q=Empire` | Option uses 40.7484, -73.9857 |
+| Paste `https://www.openstreetmap.org/#map=17/40.74844/-73.98566` | Option uses 40.74844, -73.98566 |
+| Paste "89.5, 10.1" | "Latitude must be between -85.05 and 85.05."; no option, no request |
+| Paste `https://maps.app.goo.gl/abc123` | The short-link message; no request |
+| Paste `https://example.com/page` | The no-coordinates message; no request |
+| Type "71 09 park" | Treated as an address (no decimal points), suggestions as usual |
 | Type "71-09 park ave" (Photon) | One provider request; the same address first |
 | Type "12345 Main St" (Photon) | Two provider requests; a 12345 Main St comes before results that only match the street |
 | Type "350 5th ave" quickly | One request, for the full text, not one per keystroke |
@@ -262,6 +300,10 @@ derived from those two, not stored.
   ordering, no second search for text that is already hyphenated, a
   failed second search failing the lookup, and the borough in place of
   "New York" in labels.
+- `pnpm vitest run tests/unit/coordinate-input.test.ts`: every recognized
+  form in **Examples**, the place pin preferred over the view position,
+  out-of-range coordinates, short links, links without coordinates, and
+  address text (including whole-number pairs) left alone.
 - `pnpm vitest run tests/unit/recent-addresses.test.ts`: newest first,
   capped at 3, a repeat moves to the top, lists kept apart per user, invalid
   stored entries ignored, and storage that throws or is missing.
@@ -282,6 +324,9 @@ derived from those two, not stored.
   - Save two addresses, reload, and focus the empty address field: both
     appear under "Recent", the last saved first. Arrow to one and press
     Enter twice; it saves with no geocode request in the Network tab.
+  - Copy a place's link from Google Maps in a browser and paste it into the
+    address field: the option shows that place's coordinates, Enter pins
+    it on the map, and the Network tab shows no geocode request.
   - Submitting `{"latitude":91,"longitude":0}` and malformed JSON returns
     `400` `VALIDATION_ERROR`; a signed-out call to either route returns `401`.
 - In the browser: trigger every arrow in **UI states**; stop the dev server
@@ -319,6 +364,12 @@ derived from those two, not stored.
   keyed by the signed-in user's id, which the page passes to the component,
   so two accounts on one browser don't see each other's addresses. The id is
   only a storage key; no request sends it.
+- Coordinates and links are read in the browser, so a pasted point costs no
+  request. Short links are not followed: resolving one means the server
+  fetching a URL the user supplied, which would let anyone make the server
+  request arbitrary addresses. Both coordinate numbers need a decimal point
+  so that a Queens house number being typed ("71 09") is never mistaken for
+  coordinates; real coordinates almost always have decimals.
 - Only saved addresses are recorded, because a picked-but-unsaved
   suggestion may be the wrong building.
 - Picking a suggestion still needs "Save this location". A suggestion can
@@ -333,7 +384,8 @@ derived from those two, not stored.
 - One current location per user, overwritten on each save. The server keeps
   no history, so nothing here supports a location trail. The browser's
   recent list holds at most the last 3 saved addresses, and no times.
-- The method ("device", "address", "map" or "coordinates") and the matched
+- The method ("device", "address", "map", "coordinates", or "pasted" for
+  coordinates entered in the address field) and the matched
   address are not stored on the server; nothing server-side needs them
   yet. Saved address labels are kept only in the browser's recent list.
 - Latitude stops at ±85.05 because the Redis geo index only accepts
@@ -352,6 +404,8 @@ derived from those two, not stored.
 - Saved places and turning a map tap back into an address — no spec yet.
 - Removing one address from the recent list, or clearing it, from the UI;
   recent addresses that follow the user across devices — no spec yet.
+- Degrees-minutes-seconds (`40°44'54"N`), plus codes, what3words, and
+  following short map links — no spec yet.
 - Picking a location for a new incident report — there is no report form
   yet; it should reuse this panel when one is specified.
 - Showing incidents on the map — see [incident-map](../incidents/incident-map.md).
