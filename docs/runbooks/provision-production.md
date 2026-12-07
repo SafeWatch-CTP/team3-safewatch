@@ -103,6 +103,7 @@ what it does, for when it fails partway.
        UPSTASH_REDIS_REST_URL=secretref:upstash-url \
        UPSTASH_REDIS_REST_TOKEN=secretref:upstash-token \
        SAFETY_FACILITIES_OVERPASS_URL=https://overpass-api.de/api/interpreter \
+       GEOCODER_PHOTON_URL=https://photon.komoot.io/api \
        AUTH_TRUST_HOST=true PG_POOL_MAX=1 LOG_LEVEL=info
    ```
 8. Add the readiness and liveness probes. From now on a new revision gets

@@ -17,7 +17,7 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - On main, `.github/workflows/deploy.yml` builds the image, runs the
   migrate job on it, and only if that succeeds starts a new Azure Container
   Apps revision from the same image. The app runs in single-revision mode with a readiness probe on
-  `GET /api/health` (503 when the database or facility configuration is unhealthy): the platform
+  `GET /api/health` (503 when the database or the facility or address-lookup configuration is unhealthy): the platform
   moves traffic to the new revision only once that probe passes, and the
   old revision serves until then. A revision that never becomes ready never
   takes traffic.
@@ -104,8 +104,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   scale-to-zero: deploy a revision with a bad `DATABASE_URL`, watch the old
   revision keep serving, and watch the workflow go red.
 - A one-line PR reaches the live URL in < 10 minutes, untouched by hands.
-- `curl https://<app>/api/health` says `db: "ok"` and
-  `safetyFacilities.status: "configured"`.
+- `curl https://<app>/api/health` says `db: "ok"`,
+  `safetyFacilities.status: "configured"` and `geocoder.status: "configured"`.
 
 ## Key ADRs
 

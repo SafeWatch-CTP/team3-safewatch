@@ -73,7 +73,7 @@ export default async function Home({
         <LogoutButton />
       </header>
 
-      <LocationPicker />
+      <LocationPicker userId={session.user.id} />
 
       {/* The feed streams in behind its own skeleton; a failed read replaces
           only this section with a retry card. */}
