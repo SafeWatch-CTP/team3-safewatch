@@ -41,6 +41,10 @@ const SEVERITY_WORD: Record<IncidentSeverity, string> = {
 
 const MAX_FAILURE_REASON = 500;
 
+// Deliveries in flight at once. Each send has a 10 s timeout, so a slow push
+// service holds up a round by seconds, not by (matches × 10 s).
+export const DELIVERY_CONCURRENCY = 8;
+
 type Point = { latitude: number; longitude: number };
 
 export function distanceMeters(a: Point, b: Point): number {
@@ -130,24 +134,53 @@ export async function notifyNearbyUsers(
   }
   const locations = await deps.locate([...subscribers.keys()]);
 
-  for (const incident of pushable) {
-    for (const match of matchNearby(incident, subscribers, locations)) {
+  const work = pushable.flatMap((incident) =>
+    matchNearby(incident, subscribers, locations).map((match) => ({ incident, match }))
+  );
+  await inPool(work, DELIVERY_CONCURRENCY, async ({ incident, match }) => {
+    try {
+      const outcome = await deliver(incident, match, deps);
+      if (outcome === "skipped") return;
       summary.matched++;
-      try {
-        if (await deliver(incident, match, deps)) summary.sent++;
-        else summary.failed++;
-      } catch (err) {
-        summary.failed++;
-        log.error({ err: String(err), incidentId: incident.id, userId: match.userId }, "nearby push: delivery failed");
-      }
+      if (outcome === "sent") summary.sent++;
+      else summary.failed++;
+    } catch (err) {
+      summary.matched++;
+      summary.failed++;
+      log.error({ err: String(err), incidentId: incident.id, userId: match.userId }, "nearby push: delivery failed");
     }
-  }
+  });
   return summary;
 }
 
-// Records the alert, sends it to every browser the user subscribed, then
-// settles the log. Returns whether any browser's push service accepted it.
-async function deliver(incident: Incident, match: NearbyMatch, deps: NearbyPushDeps): Promise<boolean> {
+// Runs `task` over `items` with at most `limit` in flight.
+async function inPool<T>(items: T[], limit: number, task: (item: T) => Promise<void>) {
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) await task(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+}
+
+// Records the alert, sends it to every browser the user still owns, then
+// settles the log. "sent" when any browser's push service accepted it.
+async function deliver(
+  incident: Incident,
+  match: NearbyMatch,
+  deps: NearbyPushDeps
+): Promise<"sent" | "failed" | "skipped"> {
+  // Subscriptions were read at the start of the round, and PUT can move an
+  // endpoint to another user since: send only to the ones still this user's.
+  // A move between this read and the send itself is a known, seconds-wide
+  // window (see the spec).
+  const owned = await prisma.pushSubscription.findMany({
+    where: { userId: match.userId, endpoint: { in: match.targets.map((target) => target.endpoint) } },
+    select: { endpoint: true },
+  });
+  const ownedEndpoints = new Set(owned.map((row) => row.endpoint));
+  const targets = match.targets.filter((target) => ownedEndpoints.has(target.endpoint));
+  if (targets.length === 0) return "skipped";
+
   const payload = pushFor(incident, match.distanceMeters);
 
   // Alert and its log in one statement, before anything is sent: a worker
@@ -167,12 +200,12 @@ async function deliver(incident: Incident, match: NearbyMatch, deps: NearbyPushD
   });
 
   const results = await Promise.all(
-    match.targets.map((target) =>
+    targets.map((target) =>
       deps.send(target, payload).catch((err): PushResult => ({ ok: false, gone: false, reason: String(err) }))
     )
   );
 
-  const gone = match.targets.filter((_, index) => {
+  const gone = targets.filter((_, index) => {
     const result = results[index];
     return !result.ok && result.gone;
   });
@@ -190,5 +223,5 @@ async function deliver(incident: Incident, match: NearbyMatch, deps: NearbyPushD
       ? { status: DeliveryStatus.SENT }
       : { status: DeliveryStatus.FAILED, failureReason: [...new Set(reasons)].join(" ").slice(0, MAX_FAILURE_REASON) },
   });
-  return delivered;
+  return delivered ? "sent" : "failed";
 }

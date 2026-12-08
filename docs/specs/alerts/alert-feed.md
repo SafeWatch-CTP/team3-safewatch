@@ -10,7 +10,9 @@ when" — the bell in the bottom nav leads there.
 
 ## Where it lives
 - `apps/web/app/alerts/page.tsx` — the route, its identity check and the
-  feed query
+  feed's boundaries
+- `apps/web/app/alerts/alerts-feed-section.tsx` — reads the feed on the
+  server; its loading skeleton
 - `packages/domain/src/queries/alerts.ts` — `listAlertFeed(userId, now)`, the
   user-scoped query
 - `apps/web/app/alerts/alerts-panel.tsx` — window selection and paging
@@ -34,6 +36,9 @@ when" — the bell in the bottom nav leads there.
   alert with no incident is `SOS`. Arrival time is `AlertLog.sentAt`.
 - The page also carries the push-notification control
   ([nearby-incident-push](nearby-incident-push.md)) above the feed.
+- The feed loads behind its own skeleton. If its read fails, only the feed is
+  replaced, by a card whose **Try again** fetches it again. The push control
+  sits outside both and stays usable.
 - The acting user comes from the identity seam (see [auth](../auth.md)). A
   visitor with no session, or one whose session has expired, is redirected to
   `/` where signing in happens — the screen is never served signed-out, and no
@@ -90,10 +95,13 @@ when" — the bell in the bottom nav leads there.
 - **Keyboard pass.** Tab through `/alerts` from the top: the window switch's
   two buttons, the paging button, then the nav. Every stop shows a visible
   outline, and the rows themselves take no focus because nothing on them acts.
-- **Window drill.** With alerts on both sides of the 24-hour cut (the
-  [nearby-incident-push](nearby-incident-push.md) drill makes them), switch
-  to 7 days and back: the list grows and shrinks, and paging returns to 5
-  each time.
+- **Window drill.**
+  1. Setup: get two alerts for your user (run the
+     [nearby-incident-push](nearby-incident-push.md) drill twice). In Prisma
+     Studio, set one `AlertLog.sentAt` to between one and seven days ago,
+     so the alerts fall on both sides of the 24-hour cut.
+  2. Switch to 7 days and back: the list grows and shrinks, and paging
+     returns to 5 each time.
 - **Clock drill.** Load `/alerts` and watch the console through hydration:
   no mismatch warning. Leave the page open past a minute boundary and the
   newest row's label advances on its own without a reload.
@@ -120,10 +128,11 @@ when" — the bell in the bottom nav leads there.
 - **The query's seven days count from that same instant**, so the server's
   cut and the window filter agree.
 - **Windowing and paging happen in the browser**, over the capped array
-  already sent to the client. A feed that outgrows the cap pages
-  server-side instead. [nearby-and-detail](../incidents/nearby-and-detail.md)
-  deliberately has no pagination at all, so a cursor here is a new pattern and
-  a decision, not a default.
+  already sent to the client. Alerts past the 200 newest are not reachable
+  from this screen. Reaching them needs server-side pagination, which does
+  not exist. [nearby-and-detail](../incidents/nearby-and-detail.md)
+  deliberately has no pagination at all, so a cursor here would be a new
+  pattern and a decision, not a default.
 - **Severity uses four `--color-alert-*` tokens**, which is the one standing
   exception to the single-hue palette, named in
   [design-system](../design-system.md). The hues are used for the badge fill,

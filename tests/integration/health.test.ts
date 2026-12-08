@@ -121,6 +121,7 @@ describe("GET /api/health", () => {
     ["only the public key is set", { WEB_PUSH_PRIVATE_KEY: "", WEB_PUSH_SUBJECT: "" }],
     ["the private key is not a P-256 key", { WEB_PUSH_PRIVATE_KEY: "bm90LWEta2V5" }],
     ["the subject is not mailto: or https:", { WEB_PUSH_SUBJECT: "ops@safewatch.test" }],
+    ["the two keys are not one pair", { WEB_PUSH_PUBLIC_KEY: vapidKeys().publicKey }],
   ])("does not report ready when %s", async (_case, overrides: Record<string, string>) => {
     const keys = vapidKeys();
     const env: Record<string, string> = {

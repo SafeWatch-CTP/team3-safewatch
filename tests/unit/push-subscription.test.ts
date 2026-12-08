@@ -159,6 +159,20 @@ describe("push subscription (browser side)", () => {
       expect(subscription.unsubscribe).toHaveBeenCalled();
     });
 
+    it("stays on and retryable when the browser's subscription can't be read", async () => {
+      const fetchMock = stubFetch(204);
+      const { browser } = fakeBrowser({ permission: "granted", existing: fakeSubscription() });
+      browser.existing = vi.fn(async () => {
+        throw new Error("InvalidStateError");
+      });
+
+      await expect(turnOffPush(browser)).resolves.toEqual({
+        state: "on",
+        message: "Couldn't check this browser's push subscription. Try again.",
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it("stays on, still subscribed, when the server can't be told", async () => {
       stubFetch(500, { error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });
       const subscription = fakeSubscription();
@@ -185,6 +199,19 @@ describe("push subscription (browser side)", () => {
 
       await expect(readPushStatus(browser, KEY)).resolves.toEqual({ state: "off" });
       expect(stale.unsubscribe).toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("says so when the browser's subscription can't be read, rather than claiming off", async () => {
+      const fetchMock = stubFetch();
+      const { browser } = fakeBrowser({ permission: "granted", existing: fakeSubscription() });
+      browser.existing = vi.fn(async () => {
+        throw new Error("InvalidStateError");
+      });
+
+      const status = await readPushStatus(browser, KEY);
+
+      expect(status).toEqual({ state: "off", message: "Couldn't check this browser's push subscription. Try again." });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 

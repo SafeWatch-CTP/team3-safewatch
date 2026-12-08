@@ -3,7 +3,8 @@
  * Endpoint: /api/v1/push/subscription
  *
  * PUT    — stores this browser's Web Push subscription for the current user.
- *          Keyed by endpoint: one already stored moves to this user.
+ *          Keyed by endpoint: one already stored moves to this user. The
+ *          endpoint must be on a known browser push service (400 otherwise).
  *          200 { endpoint }.
  * DELETE — removes the endpoint if the current user owns it. 204; unknown or
  *          another user's endpoint is 404.
@@ -19,6 +20,7 @@ import {
   removePushSubscription,
   savePushSubscription,
 } from "@project/domain";
+import { isPushServiceEndpoint } from "@project/services";
 import type { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +60,10 @@ export async function PUT(request: Request) {
     const userId = await currentUserId();
     const body = await readBody(request, pushSubscriptionSchema, "Invalid push subscription.");
     if ("response" in body) return body.response;
+    // The worker will POST to this URL, so it must be a browser push service.
+    if (!isPushServiceEndpoint(body.data.endpoint)) {
+      return errorResponse(400, "VALIDATION_ERROR", "endpoint is not a known push service.");
+    }
 
     return Response.json(await savePushSubscription(userId, body.data));
   } catch (error) {

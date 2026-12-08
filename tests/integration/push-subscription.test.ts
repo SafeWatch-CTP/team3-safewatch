@@ -114,6 +114,20 @@ describe("push subscription routes", () => {
     expect(await prisma.pushSubscription.count()).toBe(0);
   });
 
+  it.each([
+    "https://internal.service.local/hook",
+    "https://fcm.googleapis.com:8443/fcm/send/abc",
+    "https://evil.example/fcm.googleapis.com",
+  ])("refuses %s: the worker only ever calls browser push services", async (endpoint) => {
+    const response = await call(PUT, "PUT", subscription({ endpoint }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "VALIDATION_ERROR", message: "endpoint is not a known push service." },
+    });
+    expect(await prisma.pushSubscription.count()).toBe(0);
+  });
+
   it("rejects a body that is not JSON", async () => {
     const response = await call(PUT, "PUT", "{not json");
 

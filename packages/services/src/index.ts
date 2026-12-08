@@ -33,6 +33,7 @@ export {
   type GeocoderHealth,
 } from "./geocode";
 export {
+  isPushServiceEndpoint,
   sendWebPush,
   webPushEnabled,
   webPushHealth,

@@ -56,8 +56,11 @@ is and how far away, and opens the incident when tapped.
 - **`PUT /api/v1/push/subscription`** takes
   `{ endpoint, keys: { p256dh, auth } }` and answers `200 { endpoint }`.
   - The user comes from the session, never from the body.
-  - The endpoint must be an `https` URL of at most 2048 characters. Both
-    keys must be base64url and at most 256 characters.
+  - The endpoint must be an `https` URL of at most 2048 characters, on a
+    known browser push service, on the standard port: `fcm.googleapis.com`,
+    `updates.push.services.mozilla.com`, `*.push.apple.com` or
+    `*.notify.windows.com`. Both keys must be base64url and at most 256
+    characters.
   - A body that fails validation answers `400 VALIDATION_ERROR`, and
     nothing is stored.
   - Subscriptions are keyed by endpoint. Sending one that already exists
@@ -95,7 +98,12 @@ is and how far away, and opens the incident when tapped.
   it is `FAILED`, with the reason. The alert appears in `/alerts`
   ([alert-feed](alert-feed.md)) whatever its delivery status.
 - **Expired subscriptions.** A subscription whose push service answers `404`
-  or `410` has expired and is deleted.
+  or `410` has expired and is deleted. So is a stored endpoint that isn't on
+  a known push service: the worker never sends to it.
+- **Ownership at send time.** Just before sending, the worker re-reads which
+  of the user's endpoints are still theirs. An endpoint that moved to
+  another user since the round began is not sent to. If none remain, nothing
+  is written.
 - **Isolation.** A failure to match, write or send for one user never stops
   the others. A failure of the whole step never fails the ingest round: it
   is logged and the incidents stay saved.
@@ -116,6 +124,7 @@ is and how far away, and opens the incident when tapped.
 | Only browser answers `410` | Subscription deleted; log `FAILED` |
 | Incident 0.05 mi away, severity `HIGH` | Body `High severity · under 0.1 mi from your saved location` |
 | `PUT` with an `http://` endpoint | `400 VALIDATION_ERROR` |
+| `PUT` with `https://internal.service.local/hook` | `400 VALIDATION_ERROR`; nothing stored |
 | `PUT` an endpoint another user holds | `200`; the endpoint now belongs to the caller |
 | `DELETE` an endpoint another user holds | `404 NOT_FOUND`; their subscription is untouched |
 | Permission denied in the browser prompt | Control says notifications are blocked; no request sent |
@@ -130,8 +139,10 @@ is and how far away, and opens the incident when tapped.
   - `tests/unit/push-subscription.test.ts`: the browser side, with fakes for
     permission and the service worker.
 - **Manual drill** (needs VAPID keys in `.env`, Upstash, and `pnpm dev`):
-  1. Sign in and save a location on the home page next to an incident that
-     arrived from 311 in the last 72 hours.
+  1. Pick a 311 incident that is `ACTIVE` and still in the 311 feed: filed
+     in the last 72 hours and not yet closed. Only such a record comes back
+     as a new incident and pushes. Sign in, and save a location on the home
+     page within 1 mile of it.
   2. On `/alerts`, press **Turn on** and allow notifications.
   3. Delete that incident's row (`pnpm --filter @project/db exec prisma
      studio`). Within one ingest cycle (5 min), the worker ingests it again
@@ -157,6 +168,15 @@ is and how far away, and opens the incident when tapped.
 - **One `Alert` per incident per user.** The body carries that user's
   distance, and the schema allows many alerts per incident. The row in
   `/alerts` reads exactly what the notification said.
+- **Deliveries run 8 at a time** within a round, each with a 10-second
+  timeout. A slow push service delays the next poll by seconds, not by one
+  timeout per match. Delivery still finishes before the next round is
+  scheduled.
+- **The ownership re-check narrows a race; it doesn't close it.** An endpoint
+  moved by `PUT` between that read and the send itself still gets that push.
+  The window is the length of one request. Closing it would mean
+  serializing subscription changes with delivery, which this scale doesn't
+  need.
 - **Record first, then send.** A worker that dies mid-send leaves a
   `PENDING` row that still shows in `/alerts`. Nothing is retried: a missed
   push is not sent later, and the incident is still on the map and in the

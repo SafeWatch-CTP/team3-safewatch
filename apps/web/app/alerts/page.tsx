@@ -14,11 +14,11 @@
  */
 
 import {AuthenticationRequiredError, currentUserId} from '@project/auth';
-import {listAlertFeed} from '@project/domain';
 import {webPushPublicKey} from '@project/services';
 import {redirect} from 'next/navigation';
-import type {AlertFeedItem} from './alert-feed-item';
-import {AlertsPanel} from './alerts-panel';
+import {Suspense} from 'react';
+import {SectionErrorBoundary} from '../_components/section-error-boundary';
+import {AlertsFeedSection, AlertsFeedSkeleton} from './alerts-feed-section';
 import {PushToggle} from './push-toggle';
 
 export const dynamic = "force-dynamic";
@@ -38,13 +38,19 @@ export default async function AlertsPage() {
     // One instant for the whole render: the window filter and every row's
     // "8m ago" have to agree on what time it is, and two Date() calls do not.
     const now = new Date();
-    const alerts: AlertFeedItem[] = await listAlertFeed(userId, now);
 
     return (
         <main className="px-2 pt-2 pb-6 space-y-6">
-            {/* Read per request, so one built image serves any key pair. */}
+            {/* Read per request, so one built image serves any key pair.
+                Outside the feed's boundaries: a failed feed never hides it. */}
             <PushToggle publicKey={webPushPublicKey()} />
-            <AlertsPanel alerts={alerts} now={now} />
+            {/* The feed streams in behind its own skeleton; a failed read
+                replaces only the feed with a retry card that refetches it. */}
+            <SectionErrorBoundary title="your alerts">
+                <Suspense fallback={<AlertsFeedSkeleton />}>
+                    <AlertsFeedSection userId={userId} now={now} />
+                </Suspense>
+            </SectionErrorBoundary>
         </main>
     );
 }

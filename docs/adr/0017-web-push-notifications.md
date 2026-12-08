@@ -44,7 +44,8 @@ web app nor the worker imports it directly; they use `@project/services`.
   - `WEB_PUSH_SUBJECT`: a `mailto:` or `https:` contact for push services.
 - **States.**
   - All three unset: push is **off**. This is the local default.
-  - All three set and valid: push is **on**.
+  - All three set and valid, with the public key the pair of the private
+    one: push is **on**.
   - Any other combination: an **error**.
 - **Where the keys live.**
   - The private key is a secret: `.env` locally, a Container Apps secret
@@ -64,6 +65,13 @@ web app nor the worker imports it directly; they use `@project/services`.
   configuration is `error` and answers `503`, like the facility and
   address-lookup seams. Validation signs a throwaway VAPID header locally
   and never contacts a push service.
+- **Endpoints.** The worker sends to the URL a browser gave it. That URL
+  must be `https` on the standard port, on a known browser push service:
+  `fcm.googleapis.com`, `updates.push.services.mozilla.com`,
+  `*.push.apple.com` or `*.notify.windows.com`. Anything else is refused
+  when stored and again before sending, so a client can't make the worker
+  call an internal or arbitrary host. A new browser vendor's push service
+  needs adding to that list.
 - **Subscriptions.** Subscriptions are rows in Postgres
   (`PushSubscription`: endpoint, `p256dh`, `auth`, owner). A push service
   answering `404` or `410` means the subscription expired, and the row is

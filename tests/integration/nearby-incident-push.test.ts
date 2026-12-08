@@ -18,6 +18,7 @@ describe("nearby incident push", () => {
   let matchNearby: any;
   let formatMiles: any;
   let NEARBY_PUSH_RADIUS_METERS: number;
+  let DELIVERY_CONCURRENCY: number;
 
   // The incident sits here; 0.013° of latitude north is 0.9 mi, 0.015° is 1.04 mi.
   const SCENE = { latitude: 40.7, longitude: -74.0 };
@@ -64,7 +65,7 @@ describe("nearby incident push", () => {
     delete process.env.DATABASE_URL;
     prisma = (await import("@project/db")).prisma;
     ({ runIngestRound } = await import("../../apps/worker/src/ingest/run"));
-    ({ notifyNearbyUsers, matchNearby, formatMiles, NEARBY_PUSH_RADIUS_METERS } = await import(
+    ({ notifyNearbyUsers, matchNearby, formatMiles, NEARBY_PUSH_RADIUS_METERS, DELIVERY_CONCURRENCY } = await import(
       "../../apps/worker/src/nearby-push"
     ));
   });
@@ -200,6 +201,46 @@ describe("nearby incident push", () => {
       (await prisma.alertLog.findMany()).map((log: any) => [log.userId, log.status])
     );
     expect(statusByUser).toEqual({ first: "FAILED", second: "SENT" });
+  });
+
+  it("does not send to an endpoint that moved to another user after the round read it", async () => {
+    await user("near", INSIDE);
+    await prisma.user.create({ data: { id: "new-owner", email: "new-owner@safewatch.test" } });
+    // locate runs after subscriptions are read: move the browser then.
+    const moving = {
+      ...deps,
+      locate: async (userIds: string[]) => {
+        await prisma.pushSubscription.update({
+          where: { endpoint: "https://push.test/near/1" },
+          data: { userId: "new-owner" },
+        });
+        return deps.locate(userIds);
+      },
+    };
+
+    await runIngestRound({ nws: async () => [], nyc311: async () => [record("13")] }, (incidents: unknown[]) =>
+      notifyNearbyUsers(incidents, moving)
+    );
+
+    expect(send).not.toHaveBeenCalled();
+    expect(await prisma.alert.count()).toBe(0);
+  });
+
+  it("sends with bounded concurrency, not one at a time and not all at once", async () => {
+    for (let n = 0; n < 12; n++) await user(`u${n}`, NEXT_DOOR);
+    let inFlight = 0;
+    let peak = 0;
+    send.mockImplementation(async () => {
+      peak = Math.max(peak, ++inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      inFlight--;
+      return { ok: true };
+    });
+
+    await round([record("14")]);
+
+    expect(send).toHaveBeenCalledTimes(12);
+    expect(peak).toBe(DELIVERY_CONCURRENCY);
   });
 
   it("a failing push step never fails the round: the incidents stay saved", async () => {

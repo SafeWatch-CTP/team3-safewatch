@@ -66,6 +66,7 @@ const MESSAGES = {
     "Notifications are blocked for SafeWatch in this browser. Allow them in the browser's site settings, then turn this on.",
   dismissed: "Notifications weren't allowed, so push stays off.",
   failed: "Couldn't turn on push notifications in this browser. Try again.",
+  unreadable: "Couldn't check this browser's push subscription. Try again.",
 } as const;
 
 /** The VAPID public key (base64url) as the bytes PushManager.subscribe wants. */
@@ -148,7 +149,8 @@ export async function readPushStatus(
     // The browser is subscribed either way; a failed resync is retried on the next visit.
     return saved.ok ? { state: "on" } : { state: "on", message: saved.message };
   } catch {
-    return { state: "off" };
+    // Not a confirmed "off": the browser couldn't be asked. Turning on retries.
+    return { state: "off", message: MESSAGES.unreadable };
   }
 }
 
@@ -194,8 +196,10 @@ export async function turnOffPush(browser: PushBrowser | null, timeoutMs = REQUE
   try {
     subscription = await (await browser.existing())?.getSubscription();
   } catch {
-    subscription = null;
+    // Unknown, not off: stay on so the user can try again.
+    return { state: "on", message: MESSAGES.unreadable };
   }
+  // Only a lookup that succeeded and found nothing means off.
   if (!subscription) return { state: "off" };
 
   const removed = await request("DELETE", { endpoint: subscription.endpoint }, timeoutMs);
