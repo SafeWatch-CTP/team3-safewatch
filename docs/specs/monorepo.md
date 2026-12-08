@@ -17,10 +17,10 @@ apps/                           # deployable processes
 
 packages/                       # shared libraries
 ├── db/                         #   Prisma schema + client + apply-migrations
-├── services/                   #   Azure adapters (queue, storage, notify)
+├── services/                   #   external adapters (Azure, OpenStreetMap)
 ├── domain/                     #   Zod schemas + queries (web-only)
 ├── log/                        #   pino logger
-└── auth/                       #   dev identity stub
+└── auth/                       #   GitHub OAuth + database-backed sessions
 ```
 
 ## Dependency rules

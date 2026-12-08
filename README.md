@@ -26,14 +26,14 @@ migrations auto-apply on boot), and Azurite (local Azure blob + queue storage,
 data in `.azurite/`).
 
 Check it worked: `http://localhost:3000/api/health`
-says `{"status":"ok","db":"ok"}`.
+says `{"status":"ok","db":"ok","safetyFacilities":{"source":"sample","status":"ok"}}`.
 
 ## The map
 
 ```
 browser ──fetch────▶ apps/web/app/api/health/route.ts
                 ───▶ packages/db ──▶ YOUR Postgres server (:5433)
-                ───▶ packages/services (queue + storage + notify) ──▶ Azurite
+                ───▶ packages/services (queue + storage + notify + facilities)
                     apps/worker
                     polls queue, processes jobs
 ```
@@ -52,10 +52,10 @@ apps/                           # deployable processes
 
 packages/                       # shared libraries
 ├── db/                         #   Prisma schema + client + apply-migrations
-├── services/                   #   Azure adapters (queue, storage, notify)
+├── services/                   #   external adapters (Azure, OpenStreetMap)
 ├── domain/                     #   Zod schemas + queries (web-only)
 ├── log/                        #   pino logger
-└── auth/                       #   dev identity stub (real auth in Week 8)
+└── auth/                       #   GitHub OAuth + database-backed sessions
 ```
 
 **Apps** are deployable. **Packages** are shared — no app imports from another app.

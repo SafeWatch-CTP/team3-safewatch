@@ -8,8 +8,14 @@ on every branch, for every feature.
 
 ## Health endpoint
 
-- `GET /api/health` returns `{ status: "ok", db: "ok" }` when the process and
-  its database connection are healthy; 503 with `db: "error"` when not.
+- `GET /api/health` returns the database status and the selected emergency
+  facility and address-lookup sources. Sample mode reports
+  `safetyFacilities: { source: "sample", status: "ok" }` and
+  `geocoder: { source: "sample", status: "ok" }`; a configured Overpass or
+  Photon endpoint reports `status: "configured"`. It returns 503 when the
+  database is unreachable, either sample fixture is invalid, or either
+  configured endpoint URL is invalid. It never contacts Overpass or
+  Photon, so an external provider outage does not gate app traffic.
 - **Unauthenticated and dependency-light, forever** — probes must never be
   blocked by the thing they're probing. Deploy probes, uptime checks, and the
   "stop the database and watch" demo all point here.

@@ -1,0 +1,27 @@
+// Which page was the slowest?
+
+requests
+| where timestamp > ago(24h)
+| summarize count(), p50 = percentile(duration, 50), p95 = percentile(duration, 95) by name
+| order by p95 desc
+
+// PUT /api/v1/contacts/[id]/route was the slowest at 1960ms
+
+
+
+
+// How much of each request was spent waiting on the database?
+
+requests
+| where timestamp > ago(24h)
+| join kind=inner (
+    dependencies | where name == "prisma:client:operation"
+    | summarize db_ms = sum(duration), db_calls = count() by operation_Id
+  ) on operation_Id
+| summarize requests = count(), p50_total = round(percentile(duration, 50)),
+            p50_db = round(percentile(db_ms, 50)), avg_db_calls = round(avg(db_calls), 1)
+    by name
+| extend db_share = strcat(round(100.0 * p50_db / p50_total), "%")
+| order by p50_total desc
+
+// About half of the time was spent waiting on db (local dev server in NYC to Canada Central)

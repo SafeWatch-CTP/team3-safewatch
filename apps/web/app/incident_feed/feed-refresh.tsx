@@ -1,0 +1,61 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useTransition } from "react";
+
+const REFRESH_MS = 60_000;
+
+// Re-reads the feed every minute while the browser tab is visible, and on
+// demand. router.refresh() inside a transition keeps the current list on
+// screen until the new one arrives, so there is no spinner flash and the
+// selected category (in the URL) is untouched.
+export function FeedRefresh() {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") startTransition(() => router.refresh());
+    }, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [router]);
+
+   return (
+    <button
+      type="button"
+      aria-label={pending ? "Refreshing feed" : "Refresh feed"}
+      onClick={() => startTransition(() => router.refresh())}
+      disabled={pending}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#3B5BDB] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F4F6FF] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB] disabled:opacity-60"
+    >
+      <svg
+        width="19" height="19" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
+        className={pending ? "animate-spin" : ""} aria-hidden="true"
+      >
+        <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+        <path d="M20 4v4h-4" />
+      </svg>
+    </button>
+  );
+}
+
+export function FeedFilterButton({ onClick }: { onClick?: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Filters"
+      onClick={onClick}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#1A1A1C] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F2F2F7] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A1A1C]"
+    >
+      <svg
+        width="19" height="19" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"
+      >
+        <path d="M4 7h16" />
+        <path d="M7 12h10" />
+        <path d="M10 17h4" />
+      </svg>
+    </button>
+  );
+}

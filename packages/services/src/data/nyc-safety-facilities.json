@@ -1,0 +1,26 @@
+[
+  {
+    "id": "sample-police-1",
+    "kind": "POLICE",
+    "name": "Demo police station",
+    "address": null,
+    "latitude": 40.714,
+    "longitude": -74.003
+  },
+  {
+    "id": "sample-fire-1",
+    "kind": "FIRE_STATION",
+    "name": "Demo fire station",
+    "address": null,
+    "latitude": 40.709,
+    "longitude": -74.009
+  },
+  {
+    "id": "sample-emergency-1",
+    "kind": "EMERGENCY_DEPARTMENT",
+    "name": "Demo emergency department",
+    "address": null,
+    "latitude": 40.718,
+    "longitude": -74.001
+  }
+]

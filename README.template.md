@@ -37,7 +37,8 @@ pnpm dev                 # web + worker + your own Postgres + Azurite
 pnpm db:seed             # demo data (with dev running)
 ```
 
-Check it worked: `http://localhost:3000/api/health` → `{"status":"ok","db":"ok"}`.
+Check it worked: `http://localhost:3000/api/health` →
+`{"status":"ok","db":"ok","safetyFacilities":{"source":"sample","status":"ok"}}`.
 All commands: see `package.json` scripts, or `CONTRIBUTING.md` for the
 pre-push set (`pnpm test && pnpm typecheck && pnpm build`).
 

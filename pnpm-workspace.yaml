@@ -19,6 +19,17 @@ allowBuilds:
   "esbuild": true
   "prisma": true
   "sharp": true
+  protobufjs: false
 
 overrides:
   "pglite-prisma-adapter>@prisma/driver-adapter-utils": 6.19.3
+  "@types/pg": 8.15.6
+  "@opentelemetry/api": 1.10.0
+
+# @azure/monitor-opentelemetry-exporter imports @azure/logger without
+# declaring it, so pnpm's strict resolution cannot find it and loading
+# @microsoft/opentelemetry throws. Declare the missing dependency here.
+packageExtensions:
+  "@azure/monitor-opentelemetry-exporter":
+    dependencies:
+      "@azure/logger": ^1.4.0

@@ -1,4 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../packages/auth/src/auth", () => ({
+  auth: async () => ({ user: { id: "contact-user" } }),
+}));
 
 describe("emergency contacts creation", () => {
   let prisma: any;
@@ -7,67 +11,11 @@ describe("emergency contacts creation", () => {
   beforeAll(async () => {
     process.env.PGLITE_DATA_DIR = "memory://";
     delete process.env.DATABASE_URL;
-    process.env.DEV_USER_ID = "contact-user";
-
     const dbModule = await import("@project/db");
     const routeModule = await import("../../apps/web/app/api/v1/contacts/route");
 
     prisma = dbModule.prisma;
     POST = routeModule.POST;
-
-    await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS _migrations (
-      name TEXT PRIMARY KEY,
-      applied_at TIMESTAMPTZ DEFAULT now()
-    )`;
-
-    const migrationName = "001_contact_schema_init.sql";
-    const alreadyApplied = await prisma.$queryRaw<Array<{ name: string }>>`
-      SELECT name FROM _migrations WHERE name = ${migrationName}
-    `;
-
-    if (alreadyApplied.length === 0) {
-      await prisma.$executeRawUnsafe(`CREATE TYPE "Role" AS ENUM ('USER', 'ADMIN');`);
-      await prisma.$executeRawUnsafe(
-        `CREATE TYPE "Relationship" AS ENUM ('PARENT', 'SPOUSE', 'SIBLING', 'FRIEND', 'OTHER');`
-      );
-
-      await prisma.$executeRawUnsafe(`
-        CREATE TABLE "User" (
-          id TEXT PRIMARY KEY,
-          email TEXT NOT NULL UNIQUE,
-          "phoneNumber" TEXT NOT NULL UNIQUE,
-          role "Role" NOT NULL DEFAULT 'USER',
-          password TEXT NOT NULL,
-          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          "isEmailVerified" BOOLEAN NOT NULL DEFAULT false,
-          "isPhoneVerified" BOOLEAN NOT NULL DEFAULT false
-        );
-      `);
-
-      await prisma.$executeRawUnsafe(`
-        CREATE TABLE "EmergencyContact" (
-          id TEXT PRIMARY KEY,
-          "firstName" TEXT NOT NULL,
-          "lastName" TEXT NOT NULL,
-          "phoneNumber" TEXT NOT NULL,
-          email TEXT,
-          relationship "Relationship",
-          notified BOOLEAN NOT NULL DEFAULT false,
-          "isPrimary" BOOLEAN NOT NULL DEFAULT false,
-          "userId" TEXT NOT NULL,
-          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          CONSTRAINT "EmergencyContact_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"(id) ON DELETE CASCADE
-        );
-      `);
-
-      await prisma.$executeRawUnsafe(
-        `CREATE INDEX "EmergencyContact_userId_idx" ON "EmergencyContact" ("userId");`
-      );
-
-      await prisma.$executeRaw`INSERT INTO _migrations (name) VALUES (${migrationName})`;
-    }
 
     await prisma.user.deleteMany();
     await prisma.user.create({
@@ -113,6 +61,38 @@ describe("emergency contacts creation", () => {
 
     expect(saved?.firstName).toBe("Avery");
     expect(saved?.phoneNumber).toBe("+15550000099");
+  });
+  // Boundary coverage for the phone rule. The letters cases are the reason the
+  // rule checks the character set before counting digits: stripping non-digits
+  // first turns "abc5551234567" into ten digits, which used to pass.
+  const phoneCases: {phone: string; status: number; why: string}[] = [
+    {phone: "5613093489", status: 201, why: "ten bare digits"},
+    {phone: "(561) 309-3489", status: 201, why: "punctuation people type"},
+    {phone: "561.309.3489", status: 201, why: "dots"},
+    {phone: "+1 (555) 000-0099", status: 201, why: "eleven digits led by the US 1"},
+    {phone: "abc5551234567", status: 400, why: "letters padding ten digits"},
+    {phone: "561-309-3489 ext 4", status: 400, why: "an extension is not a number"},
+    {phone: "123", status: 400, why: "too few digits"},
+    {phone: "55512345678", status: 400, why: "eleven digits not led by 1"},
+    {phone: "+44 555 000 0099", status: 400, why: "not a US number"},
+    {phone: "561-309-3489-561-309-3489", status: 400, why: "over twenty characters"},
+  ];
+
+  it.each(phoneCases)("$phone -> $status ($why)", async ({phone, status}) => {
+    const response = await POST(
+      new Request("http://localhost/api/v1/contacts", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({firstName: "Pat", lastName: "Lee", phoneNumber: phone}),
+      })
+    );
+
+    expect(response.status).toBe(status);
+
+    if (status === 400) {
+      const payload = await response.json();
+      expect(payload.error.code).toBe("VALIDATION_ERROR");
+    }
   });
 });
 
