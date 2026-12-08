@@ -24,4 +24,5 @@ that supersedes the old one.
 | 0014 | [Migrations run in a Container Apps Job before each deploy](0014-migrate-in-a-container-apps-job.md) | Proposed |
 | 0015 | [A local fixture and configurable OpenStreetMap facility provider](0015-emergency-facility-data-provider.md) | Accepted |
 | 0016 | [A local fixture and configurable Photon address lookup](0016-address-lookup-provider.md) | Proposed |
+| 0017 | [Web Push with VAPID keys from the environment](0017-web-push-notifications.md) | Proposed |
 EOF

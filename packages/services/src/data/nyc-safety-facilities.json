@@ -1,26 +1,23 @@
 [
-  {
-    "id": "sample-police-1",
-    "kind": "POLICE",
-    "name": "Demo police station",
-    "address": null,
-    "latitude": 40.714,
-    "longitude": -74.003
-  },
-  {
-    "id": "sample-fire-1",
-    "kind": "FIRE_STATION",
-    "name": "Demo fire station",
-    "address": null,
-    "latitude": 40.709,
-    "longitude": -74.009
-  },
-  {
-    "id": "sample-emergency-1",
-    "kind": "EMERGENCY_DEPARTMENT",
-    "name": "Demo emergency department",
-    "address": null,
-    "latitude": 40.718,
-    "longitude": -74.001
-  }
+  { "id": "sample-police-1", "kind": "POLICE", "name": "Demo Harbor Precinct", "address": "Lower Manhattan", "latitude": 40.714, "longitude": -74.003 },
+  { "id": "sample-police-2", "kind": "POLICE", "name": "Demo Midtown Precinct", "address": "Midtown, Manhattan", "latitude": 40.7549, "longitude": -73.984 },
+  { "id": "sample-police-3", "kind": "POLICE", "name": "Demo Riverside Precinct", "address": "Upper West Side, Manhattan", "latitude": 40.7985, "longitude": -73.9705 },
+  { "id": "sample-police-4", "kind": "POLICE", "name": "Demo Grand Concourse Precinct", "address": "The Bronx", "latitude": 40.8386, "longitude": -73.9195 },
+  { "id": "sample-police-5", "kind": "POLICE", "name": "Demo Flatbush Precinct", "address": "Brooklyn", "latitude": 40.6501, "longitude": -73.9496 },
+  { "id": "sample-police-6", "kind": "POLICE", "name": "Demo Jamaica Precinct", "address": "Queens", "latitude": 40.7027, "longitude": -73.7889 },
+  { "id": "sample-police-7", "kind": "POLICE", "name": "Demo St. George Precinct", "address": "Staten Island", "latitude": 40.6437, "longitude": -74.0765 },
+
+  { "id": "sample-fire-1", "kind": "FIRE_STATION", "name": "Demo Tribeca Fire Station", "address": "Lower Manhattan", "latitude": 40.709, "longitude": -74.009 },
+  { "id": "sample-fire-2", "kind": "FIRE_STATION", "name": "Demo Hell's Kitchen Fire Station", "address": "Midtown West, Manhattan", "latitude": 40.7637, "longitude": -73.9918 },
+  { "id": "sample-fire-3", "kind": "FIRE_STATION", "name": "Demo Mott Haven Fire Station", "address": "The Bronx", "latitude": 40.8101, "longitude": -73.9229 },
+  { "id": "sample-fire-4", "kind": "FIRE_STATION", "name": "Demo Williamsburg Fire Station", "address": "Brooklyn", "latitude": 40.7081, "longitude": -73.9571 },
+  { "id": "sample-fire-5", "kind": "FIRE_STATION", "name": "Demo Astoria Fire Station", "address": "Queens", "latitude": 40.7644, "longitude": -73.9235 },
+  { "id": "sample-fire-6", "kind": "FIRE_STATION", "name": "Demo Great Kills Fire Station", "address": "Staten Island", "latitude": 40.5543, "longitude": -74.1502 },
+
+  { "id": "sample-emergency-1", "kind": "EMERGENCY_DEPARTMENT", "name": "Demo Downtown Emergency Department", "address": "Lower Manhattan", "latitude": 40.718, "longitude": -74.001 },
+  { "id": "sample-emergency-2", "kind": "EMERGENCY_DEPARTMENT", "name": "Demo East Side Emergency Department", "address": "Upper East Side, Manhattan", "latitude": 40.7731, "longitude": -73.9537 },
+  { "id": "sample-emergency-3", "kind": "EMERGENCY_DEPARTMENT", "name": "Demo Fordham Emergency Department", "address": "The Bronx", "latitude": 40.8615, "longitude": -73.8954 },
+  { "id": "sample-emergency-4", "kind": "EMERGENCY_DEPARTMENT", "name": "Demo Prospect Emergency Department", "address": "Brooklyn", "latitude": 40.6637, "longitude": -73.9772 },
+  { "id": "sample-emergency-5", "kind": "EMERGENCY_DEPARTMENT", "name": "Demo Flushing Emergency Department", "address": "Queens", "latitude": 40.7498, "longitude": -73.8265 },
+  { "id": "sample-emergency-6", "kind": "EMERGENCY_DEPARTMENT", "name": "Demo Richmond Emergency Department", "address": "Staten Island", "latitude": 40.6076, "longitude": -74.1183 }
 ]

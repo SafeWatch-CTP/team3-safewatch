@@ -20,7 +20,7 @@
 
 import {useMemo, useState} from 'react';
 import {AlertsFeed} from './alerts-feed';
-import type {AlertFeedItem} from './sample-alerts';
+import type {AlertFeedItem} from './alert-feed-item';
 
 const PAGE_SIZE = 5;
 

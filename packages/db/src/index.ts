@@ -14,3 +14,4 @@ export {
   DeliveryChannel,
   DeliveryStatus,
 } from "./generated/prisma";
+export type { Incident } from "./generated/prisma";

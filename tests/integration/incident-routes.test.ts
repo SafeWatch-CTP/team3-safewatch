@@ -167,6 +167,27 @@ describe("incident routes", () => {
       expect(payload.alerts).toEqual([]);
     });
 
+    it("returns only the alerts about the incident that reached the caller", async () => {
+      const incident = await createIncident("Warehouse fire");
+      for (const id of ["incident-user", "someone-else"]) {
+        await prisma.user.upsert({ where: { id }, create: { id, email: `${id}@safewatch.test` }, update: {} });
+        await prisma.alert.create({
+          data: {
+            title: "Warehouse fire",
+            body: `High severity · ${id === "incident-user" ? "0.4" : "2.1"} mi from your saved location`,
+            incidentId: incident.id,
+            logs: { create: { userId: id, channel: "PUSH", status: "SENT" } },
+          },
+        });
+      }
+
+      const response = await byId(incident.id);
+
+      expect(response.status).toBe(200);
+      const payload = await response.json();
+      expect(payload.alerts.map((a: any) => a.body)).toEqual(["High severity · 0.4 mi from your saved location"]);
+    });
+
     it("returns 404 for a well-formed id that matches no incident", async () => {
       const response = await byId("cjld2cjxh0000qzrmn831i7rn");
 

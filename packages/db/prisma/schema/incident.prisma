@@ -62,6 +62,12 @@ model Incident {
     verifiedAt DateTime? //Timestamp for when public service agency verified event
     ttlExpiresAt DateTime? //Database auto-purges or hides old active markers
 
+    //AI-generated text: written by the worker, never by a web request
+    aiSummary String? @db.Text //One-sentence plain-language restatement shown on the card
+    aiSummaryAt DateTime? //Last summary attempt, successful or not
+    aiBrief String? @db.Text //Two to four sentences, detail view only
+    aiBriefAt DateTime? //Last brief attempt; shown to the reader beside the brief
+
     //Spatial index: creates spatial lookup map for incident coordinates to optimize db lookup
     @@index([latitude, longitude])
     @@index([status, createdAt]) //Pre-sorted index: ensures most recent/active incidents are displayed first
@@ -72,7 +78,6 @@ model Incident {
 // -Links to parent Incident via incidentId foreign key
 model IncidentUpdate {
     id String @id @default(cuid())
-
     incidentId String //Foreign key, stores copied id string to link tables
     incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
 

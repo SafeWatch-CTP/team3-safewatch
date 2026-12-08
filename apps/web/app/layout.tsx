@@ -16,13 +16,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // Page shell: docs/specs/design-system.md ("The page shell").
-    // Phone: the page behind the app is white so the phone-width column reads
-    // as the app; the column's own background is the gradient on <body>, and
-    // pb-24 clears the bottom dock.
-    // 768px and up: <body> spans the viewport (gradient and all), pl-36
-    // clears the nav rail, and the inner wrapper caps and centers the content.
+    // Phone: a phone-width column; pb-24 clears the bottom dock.
+    // 768px and up: <body> spans the viewport, pl-36 clears the nav rail, and
+    // the inner wrapper caps and centers the content.
     <html lang="en" className={`bg-white ${jetbrains.variable} ${sora.variable}`}>
-      <body className="mx-auto max-w-phone min-h-dvh px-4 pt-10 pb-24 md:max-w-none md:pl-36 md:pr-8 md:pb-10 font-sans text-fg antialiased bg-linear-to-b from-tint via-bg to-bg font-normal">
+      <body className="mx-auto max-w-phone min-h-dvh px-4 pt-10 pb-24 md:max-w-none md:pl-36 md:pr-8 md:pb-10 font-sans text-fg antialiased bg-white font-normal">
         <div className="md:mx-auto md:max-w-6xl">{children}</div>
         <BottomNav />
       </body>

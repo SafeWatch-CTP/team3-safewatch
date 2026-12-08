@@ -1,12 +1,11 @@
-// The point picked in the location panel: where it is, what produced it,
-// and how dragging its pin changes it.
-// Behavior: docs/specs/location/user-location.md (Dragging the pin).
+// The point picked in the location panel: where it is and what produced it.
+// Behavior: docs/specs/location/user-location.md.
 import type { GeocodeSource } from "@project/services";
 import type { Coordinates } from "./device-location";
 
 // "pasted": coordinates typed or pasted (or read from a map link) in the
-// address field; "coordinates": the separate coordinate form.
-export type Method = "device" | "address" | "map" | "coordinates" | "pasted";
+// address field, which is the only way coordinates are entered.
+export type Method = "device" | "address" | "pasted";
 
 export type PickedPoint = {
   coordinates: Coordinates;
@@ -14,8 +13,6 @@ export type PickedPoint = {
   // Address matches only.
   label?: string;
   source?: GeocodeSource;
-  // An address pin the user dragged off the matched point.
-  adjusted?: boolean;
   // Device locations only: the browser's reported accuracy in metres, or
   // null if it reported none.
   accuracyMeters?: number | null;
@@ -40,26 +37,14 @@ export function formatAccuracy(meters: number): string {
 const METHOD_LABELS: Record<Method, string> = {
   device: "Using your device location",
   address: "Using the address you entered",
-  map: "Using the point you picked on the map",
-  coordinates: "Using the coordinates you entered",
   pasted: "Using the coordinates you entered",
 };
 
 // The line shown once the point is saved.
 export function methodLabel(point: PickedPoint): string {
   const label = METHOD_LABELS[point.method];
-  if (point.method === "address" && point.adjusted) return `${label}, pin adjusted`;
   if (isImpreciseDevice(point) && typeof point.accuracyMeters === "number") {
     return `${label}, accurate to about ${formatAccuracy(point.accuracyMeters)}`;
   }
   return label;
-}
-
-// A dragged address pin keeps its address, marked adjusted; any other
-// dragged pin is a map pick.
-export function movePin(point: PickedPoint | null, coordinates: Coordinates): PickedPoint {
-  if (point?.method === "address") {
-    return { ...point, coordinates, adjusted: true };
-  }
-  return { coordinates, method: "map" };
 }

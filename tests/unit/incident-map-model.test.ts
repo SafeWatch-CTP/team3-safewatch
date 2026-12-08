@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { IncidentCategory } from "@project/db";
 import {
+  CATEGORY_GLYPH,
+  categoryGlyph,
+  categoryGlyphSvg,
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
   FACILITY_ORDER,
@@ -13,6 +17,10 @@ import {
   initialView,
   mapSummary,
   pinName,
+  popupAddress,
+  SAVED_LOCATION_ZOOM,
+  USER_PIN,
+  userPinName,
 } from "../../apps/web/app/_components/incident-map-model";
 
 // WCAG 2.x relative luminance and contrast ratio.
@@ -96,6 +104,67 @@ describe("pinName", () => {
   });
 });
 
+describe("category glyphs", () => {
+  it("cover every category in the schema, so no pin falls back by accident", () => {
+    expect(Object.keys(CATEGORY_GLYPH).sort()).toEqual(Object.values(IncidentCategory).sort());
+  });
+
+  it("gives every category at least one drawable node", () => {
+    for (const [category, nodes] of Object.entries(CATEGORY_GLYPH)) {
+      expect(nodes.length, category).toBeGreaterThan(0);
+      for (const [tag, attrs] of nodes) {
+        expect(["path", "circle"]).toContain(tag);
+        if (tag === "path") expect(attrs).toHaveProperty("d");
+        else expect(attrs).toMatchObject({ cx: expect.any(String), r: expect.any(String) });
+      }
+    }
+  });
+
+  it("tells the categories apart: no two share the same artwork", () => {
+    // OTHER and UNCATEGORIZED are the one deliberate pair, both the question
+    // mark, because neither says anything about what happened.
+    const drawn = Object.entries(CATEGORY_GLYPH).map(
+      ([category, nodes]) => [category, JSON.stringify(nodes)] as const
+    );
+    const byArtwork = new Map<string, string[]>();
+    for (const [category, art] of drawn) {
+      byArtwork.set(art, [...(byArtwork.get(art) ?? []), category]);
+    }
+    const shared = [...byArtwork.values()].filter((group) => group.length > 1);
+    expect(shared).toEqual([["OTHER", "UNCATEGORIZED"]]);
+  });
+
+  it("falls back to the question mark for a category it has never heard of", () => {
+    expect(categoryGlyph("TIME_TRAVEL")).toEqual(CATEGORY_GLYPH.UNCATEGORIZED);
+  });
+
+  it("builds pin markup that carries the category's own nodes", () => {
+    const svg = categoryGlyphSvg("FIRE");
+    const [tag, attrs] = CATEGORY_GLYPH.FIRE[0];
+    if (tag !== "path") throw new Error("the fire glyph should be drawn as a path");
+    expect(svg).toContain(attrs.d);
+    expect(svg).toContain('aria-hidden="true"');
+    expect(svg).toContain('viewBox="0 0 24 24"');
+    // The pin draws it on the severity fill, so the stroke has to be white.
+    expect(svg).toContain('stroke="#fff"');
+  });
+
+  it("builds markup for a multi-node glyph, circles included", () => {
+    const svg = categoryGlyphSvg("TRAFFIC_HAZARD");
+    expect(svg.match(/<path /g)).toHaveLength(2);
+    expect(svg.match(/<circle /g)).toHaveLength(2);
+  });
+
+  it("closes every tag it opens, so Leaflet is handed valid markup", () => {
+    for (const category of Object.keys(CATEGORY_GLYPH)) {
+      const svg = categoryGlyphSvg(category);
+      expect(svg.startsWith("<svg ")).toBe(true);
+      expect(svg.endsWith("</svg>")).toBe(true);
+      expect(svg).not.toContain("undefined");
+    }
+  });
+});
+
 describe("categoryLabel", () => {
   it.each([
     ["SEVERE_WEATHER", "Severe weather"],
@@ -136,6 +205,26 @@ describe("initialView", () => {
     });
   });
 
+  it("opens on the saved location instead, so the user's own pin is never a speck", () => {
+    expect(
+      initialView(
+        [
+          { latitude: 40.7, longitude: -74.0 },
+          { latitude: 44.5, longitude: -79.1 },
+        ],
+        { latitude: 40.82, longitude: -73.95 }
+      )
+    ).toEqual({ kind: "center", center: [40.82, -73.95], zoom: SAVED_LOCATION_ZOOM });
+  });
+
+  it("opens on the saved location even with no incidents to fit", () => {
+    expect(initialView([], { latitude: 40.82, longitude: -73.95 })).toEqual({
+      kind: "center",
+      center: [40.82, -73.95],
+      zoom: SAVED_LOCATION_ZOOM,
+    });
+  });
+
   it("uses a zero-size box for a single pin (the zoom cap stops it zooming to the max)", () => {
     expect(initialView([{ latitude: 40.7, longitude: -74.0 }])).toEqual({
       kind: "bounds",
@@ -144,5 +233,51 @@ describe("initialView", () => {
         [40.7, -74.0],
       ],
     });
+  });
+});
+
+// docs/specs/location/location-on-map.md
+describe("the user's own pin", () => {
+  it("is named for what it marks", () => {
+    expect(userPinName()).toBe("Your location");
+  });
+
+  it("carries no letter, so it is not read as a severity or facility pin", () => {
+    expect(USER_PIN).not.toHaveProperty("letter");
+  });
+
+  it("uses a colour no other pin uses", () => {
+    const others = [
+      ...SEVERITY_ORDER.map((severity) => SEVERITY_PIN[severity].color),
+      ...FACILITY_ORDER.map((kind) => FACILITY_PIN[kind].color),
+    ];
+    expect(others).not.toContain(USER_PIN.color);
+  });
+});
+
+// docs/specs/incidents/incident-map.md — the popup prints a place once.
+describe("popupAddress", () => {
+  it("drops an address the title already carries, borough and all", () => {
+    expect(
+      popupAddress("Assault in progress - Roosevelt Ave & Main St", "Roosevelt Ave & Main St, QUEENS")
+    ).toBeNull();
+  });
+
+  it("ignores punctuation and case when comparing", () => {
+    expect(popupAddress("Damaged Tree — 480 EAST 141 STREET", "480 East 141 Street, BRONX")).toBeNull();
+  });
+
+  it("keeps an address the title does not mention", () => {
+    expect(popupAddress("Damaged Tree — Branch Has Fallen", "480 EAST 141 STREET")).toBe(
+      "480 EAST 141 STREET"
+    );
+  });
+
+  it("keeps an address that only shares a short fragment", () => {
+    expect(popupAddress("Fire at Pier 11", "11th Ave, QUEENS")).toBe("11th Ave, QUEENS");
+  });
+
+  it("has nothing to show when there is no address", () => {
+    expect(popupAddress("Damaged Tree", null)).toBeNull();
   });
 });

@@ -38,6 +38,14 @@ export type AddressComboboxProps = {
   onPick: (result: AddressResult, source: GeocodeSource) => void;
   // Coordinates typed or pasted into the field, or read from a map link.
   onPickCoordinates: (coordinates: Coordinates) => void;
+  // "bar": the field is the whole control, floating over the map — its label
+  // and its submit button are visually hidden and Enter does the finding.
+  variant?: "panel" | "bar";
+  // Set the field's text from outside: after a save, so it names the place
+  // that was saved rather than what was typed.
+  fill?: string | null;
+  // Bumped by the parent to move focus into the field.
+  focusSignal?: number;
 };
 
 type Option =
@@ -52,8 +60,13 @@ export function AddressCombobox({
   onFindingChange,
   onPick,
   onPickCoordinates,
+  variant = "panel",
+  fill = null,
+  focusSignal = 0,
 }: AddressComboboxProps) {
   const id = useId();
+  const bar = variant === "bar";
+  const field = useRef<HTMLInputElement>(null);
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
   const hintId = `${id}-hint`;
@@ -63,6 +76,17 @@ export function AddressCombobox({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [finding, setFinding] = useState(false);
+
+  // The parent names the saved place; the field shows it instead of whatever
+  // was typed to find it.
+  useEffect(() => {
+    if (fill !== null) setText(fill);
+  }, [fill]);
+
+  // The map's pin asks for the field rather than opening a panel.
+  useEffect(() => {
+    if (focusSignal > 0) field.current?.focus();
+  }, [focusSignal]);
 
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const request = useRef<{ query: string; controller: AbortController } | null>(null);
@@ -289,12 +313,13 @@ export function AddressCombobox({
   const announcement = announce();
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-2">
-      <label htmlFor={inputId} className="block text-sm">
+    <form onSubmit={submit} noValidate className={bar ? "w-full" : "space-y-2"}>
+      <label htmlFor={inputId} className={bar ? "sr-only" : "block text-sm"}>
         Street address
       </label>
       <div className="relative">
         <input
+          ref={field}
           id={inputId}
           type="text"
           role="combobox"
@@ -314,14 +339,20 @@ export function AddressCombobox({
             setActive(-1);
           }}
           placeholder="350 5th Ave, New York"
-          className="w-full rounded border border-border bg-surface px-2 py-1"
+          className={
+            bar
+              ? "w-full bg-transparent px-2 py-2 text-sm font-medium text-fg placeholder:text-muted focus:outline-none"
+              : "w-full rounded border border-border bg-surface px-2 py-1"
+          }
         />
         <ul
           id={listId}
           role="listbox"
           aria-label={showingRecent ? "Recent addresses" : "Address suggestions"}
           hidden={!listVisible}
-          className="absolute z-10 mt-1 max-h-64 w-full overflow-auto rounded border border-border bg-surface py-1 text-sm shadow-lg"
+          className={`absolute z-10 mt-2 max-h-64 w-full overflow-auto border border-border bg-surface py-1 text-sm shadow-lg ${
+            bar ? "rounded-2xl" : "rounded"
+          }`}
         >
           {showingRecent && (
             <li role="presentation" className="px-3 pb-1 pt-1 text-xs font-medium text-muted">
@@ -362,10 +393,17 @@ export function AddressCombobox({
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
+      {/* In the bar there is no room for a button, and Enter submits. It
+          stays in the DOM so a pointer user who never sees a suggestion can
+          still reach it from the keyboard. */}
       <button
         type="submit"
         disabled={disabled || finding}
-        className="rounded border border-border bg-surface px-3 py-1.5 text-sm disabled:opacity-50"
+        className={
+          bar
+            ? "sr-only"
+            : "rounded border border-border bg-surface px-3 py-1.5 text-sm disabled:opacity-50"
+        }
       >
         {finding ? "Finding…" : "Find"}
       </button>

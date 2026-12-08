@@ -14,10 +14,10 @@ safety-relevant city reports — before live dispatch audio is available.
   New York City and turns each into an incident record.
 - `apps/worker/src/ingest/nyc311.ts`: fetches recent NYC 311 service requests
   and turns the safety-relevant ones into incident records.
-- `apps/worker/src/ingest/run.ts`: the polling loop that runs both sources and
-  saves their records.
+- `apps/worker/src/ingest/run.ts`: the polling loop that runs both sources,
+  saves their records and hands the round's new incidents to the nearby push.
 - `apps/worker/src/incidents.ts`: `upsertIncident`, the single write path that
-  saves a record and indexes its coordinates.
+  saves a record, indexes its coordinates and returns the row it created.
 - `apps/worker/src/index.ts`: starts the polling loop alongside the job queue.
 - `Incident.externalId` (unique) and `Incident.source` in the Prisma schema
   carry the de-duplication key; no schema change.
@@ -32,8 +32,9 @@ the web app.
 - Requests all active alerts for New York State (`area=NY`) with a descriptive
   `User-Agent`, as the service requires.
 - `externalId` is `nws:<alert id>`; `title` is the alert's event name
-  (for example "Flood Warning"); `description` is its headline; `category` is
-  `SEVERE_WEATHER`.
+  (for example "Flood Warning"); `description` is the alert's own description,
+  the WHAT / WHERE / WHEN / IMPACTS text, falling back to its headline when the
+  alert carries no description; `category` is `SEVERE_WEATHER`.
 - Severity maps from the alert's severity: Extreme → `CRITICAL`,
   Severe → `HIGH`, Moderate → `MEDIUM`, anything else → `LOW`.
 - Coordinates are the centre of the alert's bounding box: its own polygon when
@@ -75,6 +76,10 @@ the web app.
   failure is logged.
 - One record failing to save is logged and skipped; the rest of the round
   still saves.
+- After both sources have run, the incidents the round created are passed to
+  the nearby push ([nearby-incident-push](../alerts/nearby-incident-push.md)).
+  Updated incidents never are. A failure there is logged, and the round's
+  incidents stay saved.
 
 ## Examples
 | State / input | Behavior |

@@ -7,8 +7,10 @@
  *     - Finds the active incidents near the user so the app can show them as pins on the map.
  *     - Redis finds which incidents are close by, then Postgres gives us their details.
  * 
- * 2. getIncidentById(id)
+ * 2. getIncidentById(id, userId)
  *      - Looks up one incident by its ID, for the detail view when a user taps a pin.
+ *      - Its alerts are only the ones that reached this user: an alert is a
+ *        per-user record (a nearby push carries that user's distance).
  * 
  * 3. listActiveIncidents(input)
  *      - Lists active incidents across the whole city, most severe first, for the home page
@@ -97,10 +99,10 @@ export async function listNearbyIncidents(
   );
 }
 
-export async function getIncidentById(id: string) {
+export async function getIncidentById(id: string, userId: string) {
     return prisma.incident.findUnique({
         where : { id },
-        include : { alerts : true, updates: true },
+        include : { alerts : { where: { logs: { some: { userId } } } }, updates: true },
     });
 }
 
@@ -145,6 +147,7 @@ export const RECENT_INCIDENTS_LIMIT = 50;
 export type RecentIncident = {
   id: string;
   title: string;
+  status: IncidentStatus;
   description: string | null;
   severity: IncidentSeverity;
   category: IncidentCategory;
@@ -153,6 +156,8 @@ export type RecentIncident = {
   longitude: number;
   createdAt: Date;
   updatedAt: Date;
+  /** The generated one-line summary, null until the worker writes it. */
+  aiSummary: string | null;
   /** How many dispatcher updates this incident has — the feed card's "N reports". */
   updateCount: number;
 };
@@ -168,6 +173,7 @@ export async function listRecentIncidents(
     select: {
       id: true,
       title: true,
+      status: true,
       description: true,
       severity: true,
       category: true,
@@ -176,6 +182,7 @@ export async function listRecentIncidents(
       longitude: true,
       createdAt: true,
       updatedAt: true,
+      aiSummary: true,
       _count: { select: { updates: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -196,7 +203,13 @@ export async function getIncidentDetail(id: string) {
       severity: true,
       status: true,
       address: true,
+      latitude: true,
+      longitude: true,
       description: true,
+      aiSummary: true,
+      aiSummaryAt: true,
+      aiBrief: true,
+      aiBriefAt: true,
       createdAt: true,
       updates: {
         select: { id: true, message: true, createdAt: true },

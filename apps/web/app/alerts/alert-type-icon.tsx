@@ -4,7 +4,7 @@
  * Every glyph is aria-hidden: the row's pill already names the type.
  */
 
-import type {AlertType} from './sample-alerts';
+import type {AlertType} from './alert-feed-item';
 
 const PATHS: Record<AlertType, React.ReactNode> = {
     SOS: (

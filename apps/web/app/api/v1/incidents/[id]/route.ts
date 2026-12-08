@@ -12,7 +12,8 @@
  * 1. `GET /api/v1/incidents/[id]`
  *    - The [id] is checked against GetIncidentByIdSchema first, a malformed
  *      id returns 400 VALIDATION_ERROR before it can touch the database.
- *    - Returns 200 with the incident, its timeline updates and its alerts.
+ *    - Returns 200 with the incident, its timeline updates and the alerts
+ *      about it that reached the current user (never anyone else's).
  *    - 404 if no incident has that id.
  * 
  * Errors:
@@ -29,7 +30,7 @@ export async function GET(_request: Request,
     {params}: {params: Promise<{id: string}>}
 ) {
     try {
-        await currentUserId();
+        const userId = await currentUserId();
 
         const {id} = await params;
         const parsed = GetIncidentByIdSchema.safeParse({id});
@@ -40,7 +41,7 @@ export async function GET(_request: Request,
                 {status: 400},
             );
         }
-        const incident = await getIncidentById(parsed.data.id);
+        const incident = await getIncidentById(parsed.data.id, userId);
 
         if(!incident) {
             return Response.json(
