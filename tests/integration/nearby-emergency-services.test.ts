@@ -29,7 +29,7 @@ describe("GET /api/v1/safety-facilities/nearby", () => {
     vi.unstubAllEnvs();
   });
 
-  it("returns Manhattan facilities without needing a saved location", async () => {
+  it("returns city facilities without needing a saved location", async () => {
     fetchMock.mockResolvedValue(
       Response.json({
         elements: [
@@ -71,7 +71,11 @@ describe("GET /api/v1/safety-facilities/nearby", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.source).toBe("sample");
-    expect(body.facilities).toHaveLength(3);
+    // Spread across the five boroughs rather than a handful of blocks, so
+    // the demo looks like a city (nearby-emergency-services.md).
+    expect(body.facilities.length).toBeGreaterThan(3);
+    const latitudes = body.facilities.map((facility: { latitude: number }) => facility.latitude);
+    expect(Math.max(...latitudes) - Math.min(...latitudes)).toBeGreaterThan(0.1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

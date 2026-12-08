@@ -26,11 +26,17 @@ for the full story, without reading raw dispatch data.
   relative-time wording and the self-updating label.
 - `apps/web/app/incident_feed/labels.ts`: the display words for categories,
   severities and statuses.
-- `apps/web/app/incident_feed/[id]/page.tsx`: the incident detail view.
+- `apps/web/app/incident_feed/[id]/page.tsx`: the incident detail view, and
+  the address split that separates the street from the borough.
+- `apps/web/app/incident_feed/distance-tile.tsx`: the detail view's distance
+  tile, specified in
+  [distance-to-incident](../location/distance-to-incident.md).
 - `apps/web/components/bottom-nav.tsx`: the Feed tab link, marked current on
   `/incident_feed` and on every page under it.
-- `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` and
-  `getIncidentDetail`.
+- `packages/domain/src/queries/incidents.ts`: `listRecentIncidents`, which
+  also carries each incident's `status` for the home map, and
+  `getIncidentDetail`, which also selects `latitude` and `longitude` for the
+  distance tile.
 - `packages/domain/src/zod_schemas/incidents.ts`: `ListRecentIncidentsSchema`
   (the existing `GetIncidentByIdSchema` validates the detail id).
 
@@ -60,10 +66,10 @@ sent to the landing page.
 - The category is shown as a coloured disc carrying that category's icon, in
   the same tint and strong colour its filter chip uses, so a chip and the
   cards it selects read as one colour.
-- Each card carries an "AI summary" chip in its footer. It is a placeholder:
-  `Incident` has no summary field yet, so the chip is shown on every card and
-  marks nothing. When that field exists the chip is gated on it, and the
-  summary replaces the description in the card body.
+- A card whose incident has a generated summary shows that summary in the card
+  body in place of the description, and carries an "AI summary" chip in its
+  footer. A card without one shows the description and no chip. See
+  [ai-incident-summary.md](ai-incident-summary.md).
 - Above the cards, a bar states the count of what is listed and the order
   ("3 incidents · Newest first"), with "Clear" — a link back to the
   unfiltered feed. It is always shown in the accent colour; with nothing
@@ -107,10 +113,40 @@ sent to the landing page.
 
 **Detail — `/incident_feed/[id]`**
 - Shows the title, category, severity, status, address, description, created
-  time, and the incident's updates as a timeline, oldest first.
+  time, how far away it is, and the incident's updates as a timeline.
+- The page is laid out top to bottom as: the back control, the header, the
+  address card, the pair of small tiles, the description, then the updates.
+  Each block is a bordered white card on a white page, so the page reads as
+  one surface rather than a panel floating on a tint.
+- **The back control** is a round icon button at the top left carrying a left
+  arrow, with the accessible name "Back to feed". It returns to the feed with
+  the previous category still selected.
+- **The header** leads with the category: the same glyph the map pin carries
+  (see [incident-pin](./incident-pin.md)) on a tinted square, beside the
+  category in plain words. Then the title, then two chips: the severity, as a
+  word on the accent, and the status, as a word with a dot beside it. Neither
+  chip is red; red means SOS only (see [design-system](../design-system.md)).
+- **The address card** splits the stored address at its first comma: the
+  street part is the card's first line, and the borough the ingest appends is
+  title-cased on the line under it ("W 42 St & 7 Ave" over "Manhattan"). An
+  incident with no address reads "Location unavailable" and shows no second
+  line.
+- The address card carries a "Go" link when there is an address, which opens
+  Google Maps directions in a new tab with the address text as the
+  destination. It is omitted entirely when there is no address, rather than
+  shown pointing nowhere.
+- **The tiles** are a pair: the reported time on the left as a relative label,
+  and the distance on the right. The distance tile is specified in
+  [distance-to-incident](../location/distance-to-incident.md).
+- **The updates** are listed newest first, down a vertical rule with a dot per
+  entry. The newest entry's dot is the accent and every older one is muted, so
+  the latest word on the incident is the one the eye lands on. Each entry is
+  its relative time over its message. With none, the section reads "No updates
+  yet."
+- The section headings ("Details", "Updates") are small uppercase labels.
+  They are still headings, so a screen reader can jump between them.
 - Any status can be opened by id, so a link to an incident that has since
   resolved still works and shows its status.
-- A back link returns to the feed with the previous category still selected.
 - An id that is not a well-formed cuid, or matches no incident, shows the
   not-found page (404, never 403).
 - The incident's alerts are not read and never reach the browser.
@@ -132,7 +168,12 @@ sent to the landing page.
 | Select a card | `/incident_feed/<id>` with its details and timeline |
 | `/incident_feed/<well-formed id, no such incident>` | 404 page |
 | `/incident_feed/not-a-cuid` | 404 page |
-| `/incident_feed/<id of a RESOLVED incident>` | The detail view, status "RESOLVED" |
+| `/incident_feed/<id of a RESOLVED incident>` | The detail view, status "Resolved" |
+| An incident with three updates | The detail view lists them newest first, the newest with an accent dot |
+| An incident with no updates | The Updates section reads "No updates yet." |
+| Address "W 42 ST & 7 AVE, MANHATTAN" | The card reads "W 42 ST & 7 AVE" over "Manhattan" |
+| An incident with no address | "Location unavailable", no second line, and no "Go" link |
+| Press "Go" on the address card | Google Maps directions open in a new tab for that address |
 | Database stopped | "Couldn't load the incident feed" with "Try again"; header, filter and nav still work |
 | Signed out | Redirected to `/` |
 
@@ -153,8 +194,20 @@ sent to the landing page.
     retry card.
   - Keyboard only: Tab reaches each category chip, "Clear" and each card, and
     Enter follows them; every stop shows a visible outline.
+  - Open an incident with updates: confirm the newest is at the top with the
+    accent dot, and that the back control returns to the filter you came from.
+  - Keyboard only on the detail view: Tab reaches the back control and "Go",
+    each with a visible outline; confirm the back control is announced as
+    "Back to feed" and not as an arrow, and that the distance tile is not a
+    stop.
 
 ## Constraints & decisions
+- `listRecentIncidents` selects `status` even though a feed card does not
+  print it, because the home map's popups do (see
+  [incident-map](incident-map.md)) and both screens read the one query. The
+  query's field set is asserted in
+  `tests/integration/incident-feed.test.ts`, so adding a field is a
+  deliberate change and not a drift.
 - Incidents are public safety data with no owning user, so these queries are
   not scoped by the current user; every signed-in user sees the same feed.
   The user is still required, so the pages are not open to the internet.
@@ -174,6 +227,19 @@ sent to the landing page.
   SOS only (see [design-system](../design-system.md)).
 - The detail view omits alerts because they are per-user notification
   records, not incident content.
+- Updates are listed newest first even though `getIncidentDetail` returns them
+  oldest first. The query's order is the one a timeline wants and the one the
+  JSON API in [nearby-and-detail](nearby-and-detail.md) serves; the page
+  reverses a list that is at most a handful of entries rather than the two
+  callers disagreeing about the query.
+- The detail view draws the category glyph from the same table the map's pins
+  use, via the shared `CategoryGlyph` component, so the glyph on a pin and the
+  glyph on the page that pin opens cannot drift apart. See
+  [incident-pin](./incident-pin.md).
+- The "Go" link sends Google Maps the address as text, while the map's
+  facility popups send coordinates. The address is what a user would have
+  typed and survives a bad geocode; a facility has a name but not always an
+  address, so it has to use its point.
 - The relative label is computed from the client clock and may differ from
   the server-rendered text at a boundary; hydration warnings are suppressed
   on that one element and nothing else.
@@ -184,6 +250,8 @@ sent to the landing page.
   Radius search from the user's location is
   [nearby-and-detail](nearby-and-detail.md).
 - Dispatch audio on the detail view: no audio is stored or played; no spec yet.
+- How far away an incident is, and the permission it needs: see
+  [distance-to-incident](../location/distance-to-incident.md).
 - User-submitted incident reports and community flagging; no spec yet.
 - The map and the severity-ordered list on the home page — see
   [incident-map](incident-map.md).

@@ -14,6 +14,7 @@
     "@azure/storage-blob": "^12.26.0",
     "@azure/storage-queue": "^12.25.0",
     "@project/log": "workspace:*",
+    "openai": "^7.69.0",
     "pg": "^8.13.0",
     "web-push": "^3.6.7"
   },

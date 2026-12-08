@@ -19,11 +19,8 @@ const SEVERITY_STYLE: Record<string, string> = {
 // the report itself; below that the two timestamps read as the same moment.
 const UPDATE_GAP_MS = 60_000;
 
-// PLACEHOLDER. There is no summary field on Incident yet, so this marks every
-// card regardless of whether anything was summarised. When the AI summary
-// lands, gate it on that field being non-null and show the summary in the card
-// body in place of the description.
-function AiSummaryChip() {
+function AiSummaryChip({ summary }: { summary: string | null}) {
+  if(!summary) return null;
   return (
     <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#F2F2F7] px-3 py-1.5 text-[12.5px] font-semibold text-[#3A3A3C]">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -135,9 +132,9 @@ export async function IncidentFeedList({
                   </div>
                 </div>
 
-                {incident.description && (
+                {(incident.aiSummary ?? incident.description) && (
                   <p className="mt-3 line-clamp-3 text-[14.5px] leading-[1.55] text-[#3A3A3C]">
-                    {incident.description}
+                    {incident.aiSummary ?? incident.description}
                   </p>
                 )}
 
@@ -167,7 +164,7 @@ export async function IncidentFeedList({
                     </>
                   )}
 
-                  <AiSummaryChip />
+                  <AiSummaryChip summary={incident.aiSummary} />
 
                   <svg
                     width="16"

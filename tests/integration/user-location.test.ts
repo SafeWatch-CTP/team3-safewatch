@@ -20,7 +20,10 @@ vi.mock("../../packages/redis/src/index.ts", () => ({
     store.locations.set(userId, { latitude, longitude });
     return 1;
   },
-  getUserLocation: async (userId: string) => store.locations.get(userId) ?? null,
+  getUserLocation: async (userId: string) => {
+    if (store.fail) throw new Error("upstash: connection refused at https://secret.upstash.io");
+    return store.locations.get(userId) ?? null;
+  },
   getIncidentIdsInRadius: async () => [],
 }));
 
@@ -130,5 +133,37 @@ describe("user location", () => {
     expect(response.status).toBe(500);
     expect(payload).toEqual({ error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });
     expect(JSON.stringify(payload)).not.toContain("upstash");
+  });
+});
+
+// The home map's pin reads the saved point on the server:
+// docs/specs/location/location-on-map.md.
+describe("the saved location the map pins", () => {
+  let getSavedLocation: (userId: string) => Promise<{ latitude: number; longitude: number } | null>;
+
+  beforeAll(async () => {
+    getSavedLocation = (await import("../../packages/domain/src/queries/location")).getSavedLocation;
+  });
+
+  beforeEach(() => {
+    store.locations.clear();
+    store.fail = false;
+  });
+
+  it("returns the point this user saved, and only theirs", async () => {
+    store.locations.set("pin-user", { latitude: 40.7128, longitude: -74.006 });
+    store.locations.set("other-user", { latitude: 34.05, longitude: -118.24 });
+
+    expect(await getSavedLocation("pin-user")).toEqual({ latitude: 40.7128, longitude: -74.006 });
+  });
+
+  it("returns null when the user has saved nothing, so the map draws no pin", async () => {
+    expect(await getSavedLocation("pin-user")).toBeNull();
+  });
+
+  it("returns null rather than throwing when the store is unreachable", async () => {
+    store.fail = true;
+
+    await expect(getSavedLocation("pin-user")).resolves.toBeNull();
   });
 });

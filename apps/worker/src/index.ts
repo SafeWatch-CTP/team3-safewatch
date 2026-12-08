@@ -5,6 +5,7 @@
 import { queueClient, decodeJobMessage, type JobMessage } from "@project/services";
 import { log } from "@project/log";
 import { startIngestLoop } from "./ingest/run";
+import { startSummaryLoop } from "./summaries";
 
 const POLL_MS = 2000;
 
@@ -18,6 +19,7 @@ async function main() {
   log.info({ queue: q.name, pollMs: POLL_MS }, "worker started — waiting for jobs (Ctrl+C to stop)");
 
   startIngestLoop();
+  startSummaryLoop();
 
   while (true) {
     const batch = await q.receiveMessages({ numberOfMessages: 10 });
