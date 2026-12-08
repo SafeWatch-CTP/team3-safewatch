@@ -1,13 +1,16 @@
-import { prisma, IncidentCategory, IncidentSeverity } from "@project/db";
+import { prisma, IncidentCategory, IncidentSeverity, type Incident } from "@project/db";
 import { indexIncident } from "@project/redis";
 import { log } from "@project/log";
 import type { IngestRecord } from "./ingest/types";
 
 /**
  * Saves a public-feed record keyed by externalId: creates it (and indexes its
- * coordinates) or updates the status of the existing row.
+ * coordinates) or updates the status of the existing row. A created row is
+ * returned so the round can push it to nearby users; an update never is.
  */
-export async function upsertIncident(rec: IngestRecord): Promise<"created" | "updated"> {
+export type UpsertOutcome = { outcome: "created"; incident: Incident } | { outcome: "updated" };
+
+export async function upsertIncident(rec: IngestRecord): Promise<UpsertOutcome> {
     const existing = await prisma.incident.findUnique({ where: { externalId: rec.externalId } });
     if (existing) {
         if (existing.status !== rec.status) {
@@ -16,7 +19,7 @@ export async function upsertIncident(rec: IngestRecord): Promise<"created" | "up
                 data: { status: rec.status, resolvedAt: rec.status === "RESOLVED" ? new Date() : null },
             });
         }
-        return "updated";
+        return { outcome: "updated" };
     }
     const created = await prisma.incident.create({
         data: { ...rec, resolvedAt: rec.status === "RESOLVED" ? new Date() : null },
@@ -26,7 +29,7 @@ export async function upsertIncident(rec: IngestRecord): Promise<"created" | "up
     } catch (err) {
         log.warn({ err: String(err), id: created.id }, "incident saved but coordinate indexing failed");
     }
-    return "created";
+    return { outcome: "created", incident: created };
 }
 
 /** Resolves a source's still-active incidents that the source no longer reports. */

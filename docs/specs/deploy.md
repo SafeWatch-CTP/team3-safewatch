@@ -17,7 +17,7 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - On main, `.github/workflows/deploy.yml` builds the image, runs the
   migrate job on it, and only if that succeeds starts a new Azure Container
   Apps revision from the same image. The app runs in single-revision mode with a readiness probe on
-  `GET /api/health` (503 when the database or the facility or address-lookup configuration is unhealthy): the platform
+  `GET /api/health` (503 when the database or the facility, address-lookup or Web Push configuration is unhealthy): the platform
   moves traffic to the new revision only once that probe passes, and the
   old revision serves until then. A revision that never becomes ready never
   takes traffic.
@@ -41,7 +41,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   local fixture in sample mode and validates the configured Overpass URL
   without contacting the provider. `SAFETY_FACILITIES_OVERPASS_URL`
   selects the deployed facility provider and is a non-secret environment
-  variable. The probe cannot prove migrations ran against the app’s database;
+  variable. The `WEB_PUSH_*` variables stay unset in production until the
+  worker is deployed ([ADR-0017](../adr/0017-web-push-notifications.md));
+  when they are set, `WEB_PUSH_PRIVATE_KEY` is a secret. The probe cannot prove migrations ran against the app’s database;
   `.env.example` documents every variable; readiness and liveness probes
   point at /api/health.
 - `PG_POOL_MAX=1` in production — a B1ms or shared Postgres has few connections to spare.

@@ -13,11 +13,13 @@
   "dependencies": {
     "@azure/storage-blob": "^12.26.0",
     "@azure/storage-queue": "^12.25.0",
+    "@project/log": "workspace:*",
     "pg": "^8.13.0",
-    "@project/log": "workspace:*"
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
-    "vitest": "^4.0.0",
-    "@types/pg": "^8.11.0"
+    "@types/pg": "^8.11.0",
+    "@types/web-push": "^3.6.4",
+    "vitest": "^4.0.0"
   }
 }

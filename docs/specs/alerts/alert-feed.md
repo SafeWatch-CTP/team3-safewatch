@@ -9,20 +9,31 @@ away from their phone needs one screen that answers "what did I miss, and
 when" — the bell in the bottom nav leads there.
 
 ## Where it lives
-- `apps/web/app/alerts/page.tsx` — the route and its identity check
+- `apps/web/app/alerts/page.tsx` — the route, its identity check and the
+  feed query
+- `packages/domain/src/queries/alerts.ts` — `listAlertFeed(userId, now)`, the
+  user-scoped query
 - `apps/web/app/alerts/alerts-panel.tsx` — window selection and paging
 - `apps/web/app/alerts/alerts-feed.tsx` — the row card
 - `apps/web/app/alerts/relative-time.ts` — `relativeTime`, pure
 - `apps/web/app/alerts/relative-time-label.tsx` — the client component that
   keeps each row's "8m ago" current
 - `apps/web/app/alerts/alert-type-icon.tsx` — one glyph per emergency type
-- `apps/web/app/alerts/sample-alerts.ts` — `sampleAlerts(now)`, the
-  placeholder rows this screen reads until the user-scoped query exists
+- `apps/web/app/alerts/alert-feed-item.ts` — `AlertFeedItem`, the one shape
+  every component reads
 - `apps/web/app/globals.css` — the `--color-alert-*` severity tokens
 - `apps/web/components/bottom-nav.tsx` — the bell that links here
 
 ## Behavior
-- `/alerts` renders the alerts that reached the current user, newest first.
+- `/alerts` renders the alerts that reached the current user, newest first:
+  the `AlertLog` rows whose `userId` is theirs, each with its parent `Alert`.
+  Logs addressed to emergency contacts or to other users are never read.
+- The query returns the last **7 days** (the widest window), at most **200**
+  rows.
+- A row's type is its incident's category (`UNCATEGORIZED` reads `OTHER`); an
+  alert with no incident is `SOS`. Arrival time is `AlertLog.sentAt`.
+- The page also carries the push-notification control
+  ([nearby-incident-push](nearby-incident-push.md)) above the feed.
 - The acting user comes from the identity seam (see [auth](../auth.md)). A
   visitor with no session, or one whose session has expired, is redirected to
   `/` where signing in happens — the screen is never served signed-out, and no
@@ -54,6 +65,8 @@ when" — the bell in the bottom nav leads there.
 | State / input | Behavior |
 |---|---|
 | No session | Redirected to `/`; a cookieless request answers `307` |
+| Another user has alerts; this user has none | "No alerts in the last 24 hours." |
+| A nearby push for a `FIRE` incident reached this user 8 minutes ago | One row, pill `FIRE`, `8m ago` |
 | Default window, 5 alerts within 24h | 5 rows, newest first, no paging button |
 | Default window, 9 alerts within 24h | 5 rows and a button offering 4 more |
 | That button is pressed | The remaining 4 append; the button disappears |
@@ -67,6 +80,8 @@ when" — the bell in the bottom nav leads there.
 
 ## Verify
 - `pnpm typecheck` and `pnpm test` pass.
+- `tests/integration/alert-feed-query.test.ts`: ownership, the 7-day cut and
+  the type mapping.
 - `curl -s -o /dev/null -w "%{http_code}" localhost:3000/alerts` with no
   session cookie returns `307`, with `pnpm dev` running.
 - `grep -rE '\[#[0-9a-fA-F]{3,8}\]' apps/web/app apps/web/components` returns
@@ -75,19 +90,22 @@ when" — the bell in the bottom nav leads there.
 - **Keyboard pass.** Tab through `/alerts` from the top: the window switch's
   two buttons, the paging button, then the nav. Every stop shows a visible
   outline, and the rows themselves take no focus because nothing on them acts.
-- **Window drill.** With the 24-hour window selected, switch to 7 days and
-  back: the list grows and shrinks, and paging returns to 5 each time.
+- **Window drill.** With alerts on both sides of the 24-hour cut (the
+  [nearby-incident-push](nearby-incident-push.md) drill makes them), switch
+  to 7 days and back: the list grows and shrinks, and paging returns to 5
+  each time.
 - **Clock drill.** Load `/alerts` and watch the console through hydration:
   no mismatch warning. Leave the page open past a minute boundary and the
   newest row's label advances on its own without a reload.
 
 ## Constraints & decisions
-- **The rows are placeholder data.** `sample-alerts.ts` holds a fixed set; no
-  database is read and no route is called. Every component is written against
-  the `AlertFeedItem` type alone, so the user-scoped query replaces one import
-  in `page.tsx` without touching the screen. Until then this spec describes a
-  shell, and the ownership rule it will have to satisfy — a user sees only
-  `AlertLog` rows whose `userId` is their own — is not yet enforced by code.
+- **The page reads the database directly**, through `listAlertFeed` in
+  `packages/domain`, not through a route: it is a server component, and no
+  other client needs the feed yet. Every component is written against the
+  `AlertFeedItem` type alone, and the query's return type is checked against
+  it in `page.tsx`.
+- **The query is capped at 200 rows.** The browser filters and pages within
+  them. A user with more than 200 alerts in seven days sees the newest 200.
 - **The relative label is rendered twice from one instant, then corrected.**
   `page.tsx` takes a single `new Date()` and passes it to the window filter
   and to every row. Because the label is a pure function of the row's
@@ -99,14 +117,11 @@ when" — the bell in the bottom nav leads there.
   is what the server instant alone cannot do: a page left open overnight would
   otherwise still claim every alert arrived minutes ago. A visitor without
   JavaScript keeps the label as rendered.
-- **The placeholder rows are dated from that same instant.** `sampleAlerts()`
-  takes `now` and offsets from it, so both windows always hold rows. The
-  earlier version hung off a fixed `FEED_NOW`, which froze time to keep the
-  two renders in agreement; that is `RelativeTime`'s job now, and a fixed date
-  puts every sample row outside both windows within a week.
-- **Windowing and paging happen in the browser**, over an array already sent
-  to the client. That is honest for a fixed set and wrong for a real feed,
-  which pages server-side. [nearby-and-detail](../incidents/nearby-and-detail.md)
+- **The query's seven days count from that same instant**, so the server's
+  cut and the window filter agree.
+- **Windowing and paging happen in the browser**, over the capped array
+  already sent to the client. A feed that outgrows the cap pages
+  server-side instead. [nearby-and-detail](../incidents/nearby-and-detail.md)
   deliberately has no pagination at all, so a cursor here is a new pattern and
   a decision, not a default.
 - **Severity uses four `--color-alert-*` tokens**, which is the one standing
@@ -122,15 +137,15 @@ when" — the bell in the bottom nav leads there.
   change to this spec.
 
 ## Out of scope
-- `GET /api/v1/alerts` and the user-scoped query behind it — no spec yet; this
-  screen reads placeholder rows until one exists.
+- `GET /api/v1/alerts` — no spec yet. The page reads the user-scoped query
+  directly.
 - The short "Your alerts" strip on the home page, which reuses this feed's row
   — no spec yet.
 - Marking an alert read or dismissing one. `AlertLog.readAt` exists and is
   never written.
-- Delivering alerts over SMS, push or in-app. Raising one is
-  [trigger-sos](trigger-sos.md); moving a delivery log past `PENDING` is worker
-  behavior with no spec yet.
+- Delivering alerts. A push about a new incident nearby is
+  [nearby-incident-push](nearby-incident-push.md); raising an SOS is
+  [trigger-sos](trigger-sos.md), and its SMS delivery has no spec yet.
 - An alert detail view.
 - Deriving an alert's title and body from CAD codes rather than storing them
   as written — no spec yet.

@@ -32,6 +32,7 @@ model User {
     sessions Session[]
     emergencyContacts EmergencyContact[] //User's emergency contacts
     alertLogs AlertLog[] //History of panic alerts fired by user
+    pushSubscriptions PushSubscription[] //One per browser the user turned push on in
 
     //Timestamps
     createdAt DateTime @default(now()) //Automatically records the date/time a record was first created

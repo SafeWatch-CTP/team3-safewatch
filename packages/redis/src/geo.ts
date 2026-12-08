@@ -59,6 +59,25 @@ export async function getUserLocation(userId: string) {
 }
 
 
+// Saved locations for many users in one request. Users with no saved
+// location are absent from the map. One GEOPOS per user, pipelined: a single
+// multi-member GEOPOS can't be used because the client drops missing members
+// from its answer, so positions would no longer line up with the ids.
+export async function getUserLocations(userIds: string[]) {
+  const locations = new Map<string, { latitude: number; longitude: number }>();
+  if (userIds.length === 0) return locations;
+
+  const pipeline = redis.pipeline();
+  for (const userId of userIds) pipeline.geopos<string>(LOCATION_KEY, userId);
+  const answers = await pipeline.exec<{ lng: number; lat: number }[][]>();
+
+  answers.forEach((positions, index) => {
+    const position = positions?.[0];
+    if (position) locations.set(userIds[index], { latitude: position.lat, longitude: position.lng });
+  });
+  return locations;
+}
+
  // This function searches for users within a specified radius (meters) of a location
 
 export async function getUsersInRadius(

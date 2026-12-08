@@ -17,7 +17,7 @@
 
 import {AlertTypeIcon} from './alert-type-icon';
 import {RelativeTime} from './relative-time-label';
-import type {AlertFeedItem, AlertSeverity, AlertType} from './sample-alerts';
+import type {AlertFeedItem, AlertSeverity, AlertType} from './alert-feed-item';
 
 /**
  * One color per severity, from the `--color-alert-*` tokens in globals.css.

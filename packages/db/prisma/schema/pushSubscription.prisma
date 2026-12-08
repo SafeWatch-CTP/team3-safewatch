@@ -1,0 +1,19 @@
+// One browser's Web Push subscription: docs/specs/alerts/nearby-incident-push.md
+// A user may have several (one per browser). The endpoint is the push
+// service's address for that browser, so it is unique: a browser delivers to
+// at most one user, whoever subscribed it last.
+model PushSubscription {
+    id String @id @default(cuid())
+
+    userId String
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    endpoint String @unique
+    p256dh String //Browser's public key for payload encryption (base64url)
+    auth String //Browser's auth secret for payload encryption (base64url)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    @@index([userId])
+}
