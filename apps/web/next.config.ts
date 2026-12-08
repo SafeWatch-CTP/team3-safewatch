@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   // PGlite ships WASM; let Node load it directly instead of bundling.
   serverExternalPackages: ["@electric-sql/pglite", "pglite-prisma-adapter", "@microsoft/opentelemetry", "@prisma/instrumentation"],
 
+  // Next's dev-only "N" badge sits bottom-left, on top of the nav's SOS
+  // button. Build and runtime errors still show their overlay.
+  devIndicators: false,
+
   // The Prisma client lives in packages/db/src/generated/prisma and finds its
   // query engine by looking next to its own file. `next build` bundles it
   // into .next/, where that file isn't, so every query fails in production
