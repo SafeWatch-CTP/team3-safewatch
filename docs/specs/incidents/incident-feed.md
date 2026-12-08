@@ -66,10 +66,10 @@ sent to the landing page.
 - The category is shown as a coloured disc carrying that category's icon, in
   the same tint and strong colour its filter chip uses, so a chip and the
   cards it selects read as one colour.
-- Each card carries an "AI summary" chip in its footer. It is a placeholder:
-  `Incident` has no summary field yet, so the chip is shown on every card and
-  marks nothing. When that field exists the chip is gated on it, and the
-  summary replaces the description in the card body.
+- A card whose incident has a generated summary shows that summary in the card
+  body in place of the description, and carries an "AI summary" chip in its
+  footer. A card without one shows the description and no chip. See
+  [ai-incident-summary.md](ai-incident-summary.md).
 - Above the cards, a bar states the count of what is listed and the order
   ("3 incidents · Newest first"), with "Clear" — a link back to the
   unfiltered feed. It is always shown in the accent colour; with nothing

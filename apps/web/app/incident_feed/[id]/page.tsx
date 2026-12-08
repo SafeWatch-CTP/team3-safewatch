@@ -137,6 +137,22 @@ export default async function IncidentDetailPage({
           </section>
         )}
 
+        {incident.aiBrief && (
+          <section aria-labelledby="incident-ai-brief" className="mt-7">
+            <h2 id="incident-ai-brief" className={sectionLabel}>AI brief</h2>
+            <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-fg/85">
+              {incident.aiBrief}
+            </p>
+            {/* The brief reflects the reports as of this time, and is not
+                regenerated when a later update arrives. */}
+            {incident.aiBriefAt && (
+              <p className="mt-1.5 text-xs text-muted">
+                Written <RelativeTime iso={incident.aiBriefAt.toISOString()} />
+              </p>
+            )}
+          </section>
+        )}
+
         <section aria-labelledby="incident-timeline" className="mt-7">
           <h2 id="incident-timeline" className={sectionLabel}>Updates</h2>
           {updates.length === 0 ? (

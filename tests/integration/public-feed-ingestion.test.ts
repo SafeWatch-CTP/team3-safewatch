@@ -26,6 +26,7 @@ describe("public feed ingestion", () => {
       id,
       event: "Flood Warning",
       headline: "Flood Warning issued",
+      description: "* WHAT...Minor flooding of the Hudson.\n* WHERE...Sullivan County.",
       severity,
       sent: "2026-10-29T15:13:00-04:00",
       affectedZones: [zoneUrl],
@@ -61,12 +62,23 @@ describe("public feed ingestion", () => {
     indexIncident.mockClear();
   });
 
+  it("falls back to the headline for an alert with no description", async () => {
+    const [rec] = await fetchNwsRecords(
+      nwsGet([alert("a9", "Severe", { description: undefined })]),
+    );
+
+    expect(rec.description).toBe("Flood Warning issued");
+  });
+
   it("maps an NWS alert: severity, category, zone-centre pin, sent time", async () => {
     const [rec] = await fetchNwsRecords(nwsGet([alert("a1", "Severe")]));
     expect(rec).toMatchObject({
       externalId: "nws:a1",
       source: "nws",
       title: "Flood Warning",
+      // The headline is only the issue and expiry times, so the alert's own
+      // description wins when it has one.
+      description: "* WHAT...Minor flooding of the Hudson.\n* WHERE...Sullivan County.",
       category: "SEVERE_WEATHER",
       severity: "HIGH",
       latitude: 41.5,

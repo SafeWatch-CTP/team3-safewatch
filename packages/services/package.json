@@ -13,11 +13,12 @@
   "dependencies": {
     "@azure/storage-blob": "^12.26.0",
     "@azure/storage-queue": "^12.25.0",
-    "pg": "^8.13.0",
-    "@project/log": "workspace:*"
+    "@project/log": "workspace:*",
+    "openai": "^7.69.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {
-    "vitest": "^4.0.0",
-    "@types/pg": "^8.11.0"
+    "@types/pg": "^8.11.0",
+    "vitest": "^4.0.0"
   }
 }
