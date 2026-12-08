@@ -227,19 +227,37 @@ describe("nearby incident push", () => {
   });
 
   it("sends with bounded concurrency, not one at a time and not all at once", async () => {
-    for (let n = 0; n < 12; n++) await user(`u${n}`, NEXT_DOOR);
+    const USERS = 12;
+    for (let n = 0; n < USERS; n++) await user(`u${n}`, NEXT_DOOR);
+    // Each send is held open until a full batch is waiting (or the last
+    // stragglers arrive), so the peak doesn't depend on how fast the database
+    // is. A full batch is released only after a pause, so an unbounded pool
+    // has time to start more and push the peak past the limit. Serial
+    // delivery never fills a batch and times out.
     let inFlight = 0;
     let peak = 0;
+    let started = 0;
+    let waiting: Array<() => void> = [];
     send.mockImplementation(async () => {
+      started++;
       peak = Math.max(peak, ++inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+        const releaseAll = () => {
+          const release = waiting;
+          waiting = [];
+          release.forEach((go) => go());
+        };
+        if (started === USERS) releaseAll();
+        else if (waiting.length === DELIVERY_CONCURRENCY) setTimeout(releaseAll, 100);
+      });
       inFlight--;
       return { ok: true };
     });
 
     await round([record("14")]);
 
-    expect(send).toHaveBeenCalledTimes(12);
+    expect(send).toHaveBeenCalledTimes(USERS);
     expect(peak).toBe(DELIVERY_CONCURRENCY);
   });
 
