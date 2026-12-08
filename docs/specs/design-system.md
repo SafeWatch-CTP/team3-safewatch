@@ -255,8 +255,8 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   At 1280px the nav is a rail and the home map fills the space beside it.
   Repeat on a real phone.
 - **Desktop keyboard pass.** At 1280px, Tab from the top of home: the
-  map screen's skip link, location bar, controls and pins, then the rail's
-  tabs and SOS. Every stop shows an outline. The nav comes after the
+  map's skip link, pins and controls, the location bar and Logout, then the
+  rail's tabs and SOS. Every stop shows an outline. The nav comes after the
   page content in Tab order at every width; Shift+Tab from the top reaches it
   first.
 - **Reduced-motion pass.** Turn on Reduce Motion in the OS, open the SOS dial
