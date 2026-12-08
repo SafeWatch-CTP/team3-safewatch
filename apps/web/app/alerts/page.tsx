@@ -37,7 +37,7 @@ export default async function AlertsPage() {
     const now = new Date();
 
     return (
-        <main className="px-2 pt-2 pb-6 space-y-6">
+        <main className="px-2 pt-2 pb-6 space-y-6 md:mx-auto md:max-w-3xl">
             <AlertsPanel alerts={sampleAlerts(now)} now={now} />
         </main>
     );

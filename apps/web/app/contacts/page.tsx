@@ -43,7 +43,7 @@ export default async function ContactsPage() {
     const contacts = await listEmergencyContacts(userId);
 
     return(
-        <main className= "px-2 pt-2 space-y-6">
+        <main className= "px-2 pt-2 space-y-6 md:mx-auto md:max-w-3xl">
             <ContactsToggle contacts = {contacts} />
         </main>
     );

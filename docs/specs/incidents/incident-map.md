@@ -70,6 +70,11 @@ doesn't lose anything.
   loads, a box the same size as the map says "Loading map…". The heading,
   summary, severity key and skip link are rendered on the server and don't
   wait for the map.
+- Below 1024px the map sits above the feed, 320px tall (384px from 768px).
+  From 1024px the map is on the left (three fifths) and the feed on the
+  right; see "The page shell" in [design-system](../design-system.md). The map's loading box
+  and the skeleton follow the same layout, and the map's help text says "the
+  incident list", not "below", so it is true at every width.
 - Tiles come from OpenStreetMap, and the map shows the OpenStreetMap
   attribution.
 - Scrolling with the mouse wheel over the map scrolls the page; it doesn't
@@ -151,7 +156,7 @@ link styles and focus handling are not relied on for this.
 | Press Escape in the popup | Popup closes; focus is back on the same pin |
 | Activate "Show in list" | The page scrolls to that card, and the card has focus |
 | Select a home-page incident card | Opens `/incident_feed/<id>` with that incident's details |
-| Tile server unreachable | Status message: tiles couldn't load and the list below has the same information |
+| Tile server unreachable | Status message: tiles couldn't load and the incident and facility lists remain available |
 | JavaScript still loading | "Loading map…" placeholder; heading, key and skip link are already there |
 | Incidents still loading (Slow 4G) | Skeleton for the map and three cards; location picker already usable |
 | Database stopped after sign-in | "Couldn't load the incident feed" card with "Try again"; the rest of the page still works |

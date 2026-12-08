@@ -13,12 +13,15 @@ looks fine in isolation, because the next screen will invent a different one.
 - `apps/web/app/globals.css` — the token block. Tailwind v4 generates every
   `bg-*`, `text-*`, `border-*`, `ring-*` and `outline-*` utility from the
   `--color-*` entries inside `@theme inline`. There is no `tailwind.config`.
-- `apps/web/app/layout.tsx` — the page shell: width, gutters, nav clearance,
-  and the page background gradient.
+- `apps/web/app/layout.tsx` — the page shell: width, gutters, nav clearance
+  at each breakpoint, and the page background gradient.
 - `apps/web/components/icon.tsx` — renders a monochrome PNG as a CSS mask so
   the glyph takes `currentColor`.
-- `apps/web/components/bottom-nav.tsx` — the nav dock: the gradient, the top
-  edge highlight, and the active-tab backing.
+- `apps/web/components/bottom-nav.tsx` — the primary nav: a dock along the
+  bottom on phones, a rail down the left side from 768px. The gradient, the
+  top edge highlight, and the active-tab backing.
+- `apps/web/components/bottom-sheet.tsx` — the sheet, pinned to the bottom on
+  phones and centered from 768px.
 
 ## The tokens
 
@@ -107,7 +110,8 @@ looks fine in isolation, because the next screen will invent a different one.
 - **Blue means interactive.** A saturated blue element does something. An
   identity mark or a label is tinted, outlined, or neutral, so a row never has
   two equally loud elements of which only one is tappable.
-- **The nav dock is opaque, and a gradient rather than a flat fill.**
+- **The nav is opaque, and a gradient rather than a flat fill**, as a dock
+  or as a rail.
   `accent-deep` down to `nav-deep`, with a 1px white inset shadow for the top
   edge highlight. The highlight is an inset shadow rather than a `border-t` so
   it follows the full rounded edge. The dock stays opaque: it is the one
@@ -130,6 +134,45 @@ looks fine in isolation, because the next screen will invent a different one.
   nobody can see, and every layer desaturates what sits on it — the contacts
   list's relationship hues read as washed out until its rows went opaque. The
   panel is the glass; what sits in the panel is `surface`.
+
+## The page shell
+
+The shell has two layouts, switched at Tailwind's `md` breakpoint (768px).
+The home screen and the incident feed add a wider arrangement at `lg`
+(1024px).
+
+| Width | Nav | Content |
+|---|---|---|
+| Under 768px (phone) | A dock along the bottom, centered, at most 369px wide | One column, `max-w-phone` (393px), centered, 16px gutters, 96px of clearance above the dock |
+| 768px and up (tablet, desktop) | A rail down the left edge, 96px wide, 12px in from the top, bottom and left. Tabs are stacked; SOS sits at the foot | Starts 36px right of the rail, with a 32px right gutter. Capped at `max-w-6xl` (1152px), centered in the space beside the rail |
+| 1024px and up | The same rail | Home: the map and the incident list side by side. Incident feed: cards in two columns |
+
+- **One nav, two placements.** The dock and the rail are the same
+  `<nav aria-label="Primary">`, with the same links in the same order:
+  Home, Feed, Alerts, Contacts, SOS. Only CSS moves it, so Tab order is
+  the same at every width. On the phone, SOS sits visually in the middle of
+  the dock but is reached last by Tab. That predates this layout and is not
+  repeated on the rail, where SOS is last both on screen and in Tab order.
+- **The page behind the phone column is white.** From 768px there is no
+  column to frame, so the gradient covers the whole viewport.
+- **Reading screens cap at `max-w-3xl` (768px)** from 768px up: alerts,
+  contacts and incident detail. A row of text stretched to 1152px is too long
+  to read. Home and the incident feed use the full content width.
+- **Home.** Below 1024px the map and the list stack, map first. The map is
+  320px tall, or 384px from 768px. From 1024px the map takes the left three
+  fifths and the list the right two, and the map is `min(70dvh, 40rem)`
+  tall. The map column scrolls with the page rather than sticking: the
+  emergency-services panel under the map grows when it is turned on, and a
+  stuck column taller than the viewport would hide its lower part. The
+  loading skeleton has the same arrangement, so nothing jumps when the data
+  arrives.
+- **Bottom sheets** pin to the bottom edge on phones. From 768px they open
+  as a dialog centered in the viewport, `max-w-lg`, with all corners
+  rounded.
+- **No horizontal scrolling from 360px up, on any screen.** A fixed-width
+  element wider than 328px (360px minus the gutters) is a defect.
+- **Breakpoints are Tailwind's defaults** (`md`, `lg`). There are no custom
+  breakpoint tokens; `--container-phone` is the one width token.
 
 ## Interaction standards
 
@@ -179,6 +222,16 @@ looks fine in isolation, because the next screen will invent a different one.
 - **Keyboard pass.** Tab through `/contacts` from the top: title, tabs, Edit,
   every row, every call button, the nav, SOS. Every stop shows a visible
   outline. A stop that shows nothing is the defect this drill exists to catch.
+- **Width pass.** In the browser's responsive mode at 360px, 768px and
+  1280px wide, open home, incident feed, an incident's detail, alerts,
+  contacts and sign-up. None scrolls sideways, and no control is clipped.
+  At 1280px the home map and list sit side by side and the nav is a rail.
+  Repeat on a real phone.
+- **Desktop keyboard pass.** At 1280px, Tab from the top of home: the
+  header and location picker, the map's skip link and pins, the incident cards, then the
+  rail's tabs and SOS. Every stop shows an outline. The nav comes after the
+  page content in Tab order at every width; Shift+Tab from the top reaches it
+  first.
 - **Reduced-motion pass.** Turn on Reduce Motion in the OS, open the SOS dial
   and the edit sheet. Neither animates.
 - **Contrast.** Body and supporting text clear 4.5:1 against the surface

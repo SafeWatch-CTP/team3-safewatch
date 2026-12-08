@@ -36,7 +36,7 @@ export default async function IncidentDetailPage({
   const backHref = category ? `/incident_feed?category=${category}` : "/incident_feed";
 
   return (
-    <main className="space-y-5 px-2 pt-2 pb-6">
+    <main className="space-y-5 px-2 pt-2 pb-6 md:mx-auto md:max-w-3xl">
       <div className="-mx-2 min-h-[calc(100dvh-10.5rem)] space-y-5 rounded-3xl border border-white/70 bg-panel/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(47,85,232,0.15)] backdrop-blur-2xl backdrop-saturate-125">
         <Link
           href={backHref}

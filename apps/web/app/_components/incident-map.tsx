@@ -5,6 +5,7 @@
 // this file rather than incident-map-leaflet.tsx directly.
 import dynamic from "next/dynamic";
 import type { IncidentMapProps } from "./incident-map-leaflet";
+import { MAP_HEIGHT_CLASS } from "./incident-map-model";
 
 const IncidentMapLeaflet = dynamic(
   () => import("./incident-map-leaflet").then((module) => module.IncidentMapLeaflet),
@@ -12,7 +13,7 @@ const IncidentMapLeaflet = dynamic(
     ssr: false,
     // Same box as the map, so nothing shifts when it arrives.
     loading: () => (
-      <div className="flex h-80 w-full items-center justify-center rounded-lg border border-border bg-panel text-sm text-muted">
+      <div className={`flex ${MAP_HEIGHT_CLASS} w-full items-center justify-center rounded-lg border border-border bg-panel text-sm text-muted`}>
         Loading map…
       </div>
     ),

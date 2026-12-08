@@ -3,7 +3,7 @@
 // SectionErrorBoundary (retry card). States: docs/specs/incidents/incident-map.md.
 import { listRecentIncidents } from "@project/domain";
 import { IncidentMapSection } from "./incident-map-section";
-import { incidentAnchorId } from "./incident-map-model";
+import { MAP_HEIGHT_CLASS, incidentAnchorId } from "./incident-map-model";
 import { RefreshButton } from "./refresh-button";
 
 export async function IncidentFeed({ listId }: { listId: string }) {
@@ -23,7 +23,11 @@ export async function IncidentFeed({ listId }: { listId: string }) {
   );
 
   return (
-    <>
+    // Stacked on phones and tablets; from lg the map takes three fifths on the
+    // left and the list two (docs/specs/design-system.md, "The page shell").
+    // Not sticky: the services panel under the map can outgrow the viewport.
+    // DOM order is unchanged, so Tab order is too.
+    <div className={FEED_GRID_CLASS}>
       <IncidentMapSection incidents={mapIncidents} listId={listId} />
 
       {/* tabIndex -1: the skip link moves focus here. */}
@@ -73,22 +77,25 @@ export async function IncidentFeed({ listId }: { listId: string }) {
           )}
         </div>
       </section>
-    </>
+    </div>
   );
 }
+
+const FEED_GRID_CLASS =
+  "space-y-8 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8 lg:space-y-0";
 
 // Same footprint as the map and three feed cards, so nothing jumps when the
 // data arrives.
 export function IncidentFeedSkeleton() {
   return (
-    <div aria-busy="true" className="space-y-8">
+    <div aria-busy="true" className={FEED_GRID_CLASS}>
       <p role="status" className="sr-only">
         Loading incidents…
       </p>
       <div aria-hidden="true" className="space-y-3">
         <div className="h-6 w-40 animate-pulse rounded bg-panel" />
         <div className="h-4 w-72 max-w-full animate-pulse rounded bg-panel" />
-        <div className="h-80 animate-pulse rounded-lg bg-panel" />
+        <div className={`${MAP_HEIGHT_CLASS} animate-pulse rounded-lg bg-panel`} />
       </div>
       <div aria-hidden="true" className="space-y-3 rounded-lg border border-border bg-panel p-6">
         <div className="mb-4 h-6 w-48 animate-pulse rounded bg-surface" />

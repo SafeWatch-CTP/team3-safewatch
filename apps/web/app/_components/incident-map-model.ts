@@ -85,6 +85,11 @@ export function mapSummary(count: number): string {
     : `${count} active incidents are pinned on this map.`;
 }
 
+// The map's height at each width; the loading box and the skeleton use it too
+// so nothing shifts. Taller beside the list from lg
+// (docs/specs/design-system.md, "The page shell").
+export const MAP_HEIGHT_CLASS = "h-80 md:h-96 lg:h-[min(70dvh,40rem)]";
+
 export const DEFAULT_CENTER: [number, number] = [40.7128, -74.006]; // New York City
 export const DEFAULT_ZOOM = 11;
 export const MAX_FIT_ZOOM = 15;

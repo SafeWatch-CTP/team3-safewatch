@@ -10,6 +10,7 @@ import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { SafetyFacility, SafetyFacilitySource } from "@project/services";
 import {
   FACILITY_PIN,
+  MAP_HEIGHT_CLASS,
   MAX_FIT_ZOOM,
   SEVERITY_PIN,
   categoryLabel,
@@ -334,7 +335,7 @@ export function IncidentMapLeaflet({ incidents, labelledBy, describedBy }: Incid
       <MapContainer
         {...viewProps}
         scrollWheelZoom={false}
-        className="incident-map isolate h-80 w-full rounded-lg border border-border"
+        className={`incident-map isolate ${MAP_HEIGHT_CLASS} w-full rounded-lg border border-border`}
       >
         <MapKeyboardAndName labelledBy={labelledBy} describedBy={describedBy} />
         <FacilityViewport facilityState={visible} />
