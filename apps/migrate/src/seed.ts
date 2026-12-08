@@ -12,7 +12,7 @@ import { loadDispatchCalls, type DispatchCall } from "./dispatch-csv";
 // GitHub account owns its own rows and will not see this user's.
 const DEMO_USER_ID = "demo-user";
 
-const CALLS_CSV = fileURLToPath(new URL("./data/nyc-dispatch-calls.csv", import.meta.url));
+const CALLS_CSV = fileURLToPath(new URL("./data/ny-dispatch-calls.csv", import.meta.url));
 
 // Marks every row this script owns, so re-seeding can replace them without
 // touching anything the live ingest workers wrote.
@@ -53,7 +53,7 @@ async function seedDispatchCalls() {
         status,
         latitude: call.latitude,
         longitude: call.longitude,
-        address: `${call.address}, ${call.borough.replace(/_/g, " ")}`,
+        address: `${call.address}, ${call.locality.replace(/_/g, " ")}`,
         createdAt,
         resolvedAt: status === "RESOLVED" ? new Date(now - (call.minutesAgo - 15) * MINUTE) : null,
         updates: {

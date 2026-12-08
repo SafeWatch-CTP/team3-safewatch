@@ -1,9 +1,11 @@
 /**
  * FAKE CAD DISPATCH FEED (local demo data)
  *
- * Reads apps/migrate/src/data/nyc-dispatch-calls.csv — hand-authored NYC
- * dispatch calls used to fill a development database with incidents that
- * have real prose in them. Nothing here runs in production.
+ * Reads apps/migrate/src/data/ny-dispatch-calls.csv — hand-authored New York
+ * State dispatch calls, every NYC borough plus Long Island, the Hudson
+ * Valley, the Capital Region, Central and Western New York and the North
+ * Country, used to fill a development database with incidents that have real
+ * prose in them. Nothing here runs in production.
  *
  * The split is deliberate: the CAD code decides category and severity
  * through the table below, so those are deterministic and testable, while
@@ -35,26 +37,71 @@ export type DispatchCode = {
 
 /** The one place a CAD code becomes a category and a severity. */
 export const DISPATCH_CODES: Record<string, DispatchCode> = {
+  // Crime
   "10-10": { label: "Suspicious person or activity", category: "CRIME", severity: "LOW" },
+  "10-11": { label: "Criminal mischief", category: "CRIME", severity: "LOW" },
   "10-13": { label: "Officer needs assistance", category: "CRIME", severity: "CRITICAL" },
   "10-20": { label: "Burglary, past", category: "CRIME", severity: "MEDIUM" },
   "10-21": { label: "Burglary in progress", category: "CRIME", severity: "HIGH" },
   "10-24": { label: "Assault, past", category: "CRIME", severity: "MEDIUM" },
+  "10-26": { label: "Fraud or scam, past", category: "CRIME", severity: "LOW" },
+  "10-27": { label: "Trespassing", category: "CRIME", severity: "LOW" },
+  "10-28": { label: "Harassment", category: "CRIME", severity: "LOW" },
   "10-30": { label: "Robbery in progress", category: "CRIME", severity: "HIGH" },
   "10-32": { label: "Robbery, past", category: "CRIME", severity: "MEDIUM" },
   "10-34": { label: "Assault in progress", category: "CRIME", severity: "HIGH" },
+  "10-37": { label: "Suspicious vehicle", category: "CRIME", severity: "LOW" },
   "10-39": { label: "Larceny, past", category: "CRIME", severity: "LOW" },
   "10-50": { label: "Disorderly group", category: "CRIME", severity: "LOW" },
   "10-52": { label: "Dispute", category: "CRIME", severity: "LOW" },
   "10-59": { label: "Commercial alarm", category: "CRIME", severity: "LOW" },
+  "10-62": { label: "Larceny from a vehicle", category: "CRIME", severity: "LOW" },
+  "10-70": { label: "Larceny in progress", category: "CRIME", severity: "LOW" },
+  DOMESTIC: { label: "Domestic dispute in progress", category: "CRIME", severity: "HIGH" },
+  GLA: { label: "Stolen vehicle", category: "CRIME", severity: "MEDIUM" },
   SHOTS: { label: "Shots fired", category: "CRIME", severity: "CRITICAL" },
+  STAB: { label: "Stabbing", category: "CRIME", severity: "CRITICAL" },
   WEAPON: { label: "Weapon displayed", category: "CRIME", severity: "HIGH" },
+
+  // Traffic
+  "10-51": { label: "Disabled vehicle in the roadway", category: "TRAFFIC_HAZARD", severity: "LOW" },
   "10-53": { label: "Vehicle accident", category: "TRAFFIC_HAZARD", severity: "MEDIUM" },
   "10-53I": { label: "Vehicle accident with injuries", category: "TRAFFIC_HAZARD", severity: "HIGH" },
+  "10-53M": { label: "Multiple vehicle accident", category: "TRAFFIC_HAZARD", severity: "HIGH" },
+  DWI: { label: "Intoxicated driver reported", category: "TRAFFIC_HAZARD", severity: "HIGH" },
+  TREE: { label: "Roadway blocked by a downed tree", category: "TRAFFIC_HAZARD", severity: "MEDIUM" },
+
+  // Medical
   "10-54": { label: "Ambulance case", category: "MEDICAL", severity: "MEDIUM" },
   "10-54U": { label: "Ambulance case, unconscious", category: "MEDICAL", severity: "CRITICAL" },
+  EDP: { label: "Person in mental health crisis", category: "MEDICAL", severity: "HIGH" },
+  OD: { label: "Suspected overdose", category: "MEDICAL", severity: "CRITICAL" },
+
+  // Fire
+  "10-74": { label: "Fire alarm activation", category: "FIRE", severity: "LOW" },
   "10-75": { label: "Structural fire", category: "FIRE", severity: "HIGH" },
+  "10-75I": { label: "Structural fire with occupants inside", category: "FIRE", severity: "CRITICAL" },
+  "10-76": { label: "Vehicle fire", category: "FIRE", severity: "MEDIUM" },
+  "10-77": { label: "Brush fire", category: "FIRE", severity: "MEDIUM" },
+  "10-78": { label: "Odor of gas", category: "FIRE", severity: "HIGH" },
+
+  // Severe weather
+  FLOOD: { label: "Flooding", category: "SEVERE_WEATHER", severity: "HIGH" },
+  ICE: { label: "Ice accumulation", category: "SEVERE_WEATHER", severity: "MEDIUM" },
+  SNOW: { label: "Heavy snow and low visibility", category: "SEVERE_WEATHER", severity: "HIGH" },
+  WIND: { label: "High wind damage", category: "SEVERE_WEATHER", severity: "MEDIUM" },
+
+  // Civil unrest
   "10-85": { label: "Large disorderly group", category: "CIVIL_UNREST", severity: "MEDIUM" },
+  "10-86": { label: "Crowd control at a planned event", category: "CIVIL_UNREST", severity: "LOW" },
+
+  // Other
+  "10-66": { label: "Missing person", category: "OTHER", severity: "MEDIUM" },
+  "10-66C": { label: "Missing child", category: "OTHER", severity: "CRITICAL" },
+  "10-67": { label: "Dangerous animal", category: "OTHER", severity: "LOW" },
+  "10-80": { label: "Water main break", category: "OTHER", severity: "MEDIUM" },
+  COLLAPSE: { label: "Partial structural collapse", category: "OTHER", severity: "HIGH" },
+  WIRES: { label: "Downed power lines", category: "OTHER", severity: "HIGH" },
 };
 
 export type DispatchUpdate = {
@@ -74,7 +121,7 @@ export type DispatchCall = {
   latitude: number;
   longitude: number;
   address: string;
-  borough: string;
+  locality: string;
   transcript: string;
   updates: DispatchUpdate[];
 };
@@ -165,7 +212,7 @@ const COLUMNS = [
   "latitude",
   "longitude",
   "address",
-  "borough",
+  "locality",
   "transcript",
   "updates",
 ] as const;
@@ -214,7 +261,7 @@ export function loadDispatchCalls(csv: string): DispatchCall[] {
       latitude,
       longitude,
       address: cell("address"),
-      borough: cell("borough"),
+      locality: cell("locality"),
       transcript: cell("transcript"),
       updates: parseUpdates(cell("updates")),
     };

@@ -10,11 +10,11 @@ import {
 
 const FIXTURE = path.resolve(
   import.meta.dirname,
-  "../../apps/migrate/src/data/nyc-dispatch-calls.csv"
+  "../../apps/migrate/src/data/ny-dispatch-calls.csv"
 );
 
 const HEADER =
-  "externalId,code,minutesAgo,latitude,longitude,address,borough,transcript,updates";
+  "externalId,code,minutesAgo,latitude,longitude,address,locality,transcript,updates";
 
 function csv(...rows: string[]) {
   return [HEADER, ...rows].join("\n");
@@ -112,7 +112,7 @@ describe("loadDispatchCalls", () => {
   });
 
   it("rejects a header whose columns are out of order", () => {
-    const swapped = "code,externalId,minutesAgo,latitude,longitude,address,borough,transcript,updates";
+    const swapped = "code,externalId,minutesAgo,latitude,longitude,address,locality,transcript,updates";
 
     expect(() => loadDispatchCalls(`${swapped}\nX-4,10-30,5,40.8,-73.9,A,QUEENS,T,`)).toThrow(
       /column 0 should be "externalId"/
@@ -120,7 +120,7 @@ describe("loadDispatchCalls", () => {
   });
 });
 
-describe("the checked-in NYC fixture", () => {
+describe("the checked-in New York fixture", () => {
   const calls = loadDispatchCalls(readFileSync(FIXTURE, "utf8"));
 
   it("parses every row", () => {
@@ -129,6 +129,18 @@ describe("the checked-in NYC fixture", () => {
 
   it("gives every call a unique externalId, so re-seeding cannot collide", () => {
     expect(new Set(calls.map((c) => c.externalId)).size).toBe(calls.length);
+  });
+
+  it("covers all five boroughs and reaches beyond the city", () => {
+    const localities = new Set(calls.map((c) => c.locality));
+
+    for (const borough of ["MANHATTAN", "BROOKLYN", "QUEENS", "BRONX", "STATEN_ISLAND"]) {
+      expect(localities.has(borough)).toBe(true);
+    }
+
+    // The point of the rest of the state: a map centred anywhere in New York
+    // should have something on it, not only the city.
+    expect(localities.size).toBeGreaterThan(20);
   });
 
   it("puts every call inside the New York State bounding box", () => {
