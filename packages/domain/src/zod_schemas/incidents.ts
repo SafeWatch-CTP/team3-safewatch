@@ -152,3 +152,17 @@ export const UpdateIncidentStatusSchema = z.object({
 });
 
 export type UpdateIncidentStatusInput = z.infer<typeof UpdateIncidentStatusSchema>;
+
+export const CreateSelfReportSchema = z.object({
+    title: z.string().trim().min(1).max(100),
+    category: z.nativeEnum(IncidentCategory),
+    // LOW | MEDIUM | HIGH only. Critical belongs to verified agency feeds.
+    severity: z.enum([IncidentSeverity.LOW, IncidentSeverity.MEDIUM, IncidentSeverity.HIGH]),
+    description: z.string().trim().max(200).optional(),
+    address: z.string().trim().max(100).optional(),
+    latitude: z.coerce.number().min(-90).max(90),
+    longitude: z.coerce.number().min(-180).max(180),
+
+});
+
+export type CreateSelfReportInput = z.infer<typeof CreateSelfReportSchema>;

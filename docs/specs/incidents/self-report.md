@@ -1,10 +1,10 @@
 ---
 type: feature
 ---
-# A signed-in user can report an incident themselves, and it appears on the map and in the feed marked as a community report
+# A signed-in user can report an incident themselves, and it appears on the map and in the feed
 
 ## Why
-Every incident comes from NWS or 311; a person standing in front of a hazard the city hasn't logged has no way to put it on the map; a report from a neighbor is useful even unverified, as long as a reader can tell it apart from city data.
+Every incident comes from NWS or 311; a person standing in front of a hazard the city hasn't logged has no way to put it on the map; a report from a neighbor is useful even unverified, and the row carries the `source` value a later card or pin can tell it apart by.
 
 ## Where it lives
 - packages/db/prisma/schema/incident.prisma: the nullable reporter relation on Incident.
@@ -20,7 +20,6 @@ Every incident comes from NWS or 311; a person standing in front of a hazard the
 - Validation failure: 400 VALIDATION_ERROR with the first zod issue's message, and nothing written.
 - The system sets, never the client: source, status = ACTIVE, createdAt, the reporter id. externalId stays null — it's the city-feed dedupe key. verifiedAt stays null, which is what makes it a community report rather than a confirmed one.
 - The row is written and its coordinates indexed in Redis. Copy the worker's posture at incidents.ts:24-28: the index failing is logged, not fatal, because Postgres is the source of truth. Say that explicitly, because the alternative (failing the request) is a defensible choice someone will otherwise "fix".
-- The badge: a report shows "Community report" in the feed card and on the pin, keyed off source.
 Visibility: other users see it on the feed's next 60-second refresh, not instantly (incident-feed.md).
 
 ## Examples
@@ -40,8 +39,7 @@ Visibility: other users see it on the feed's next 60-second refresh, not instant
   `curl -i -X POST localhost:3000/api/v1/incidents -H 'content-type: application/json' -d '{"title":"x","category":"OTHER","severity":"LOW","latitude":40.7,"longitude":-74}'` returns 401 and `{ "error": { "code": "UNAUTHORIZED", … } }`, and no row is written.
 - Manual check with `pnpm dev` running, two browsers signed in as different users:
   - Report a hazard in the first browser and confirm the response is 201 and the card appears immediately in its own feed.
-  - Without touching the second browser, wait up to 60 seconds and confirm the pin and the feed card appear there, carrying the "Community report" badge.
-  - Confirm a city-fed incident in the same feed does not carry the badge.
+  - Without touching the second browser, wait up to 60 seconds and confirm the pin and the feed card appear there.
   - Keyboard only: Tab reaches the Report button, every field in the form and the submit control, Enter follows them, and every stop shows a visible outline.
   - Submit with an empty title and confirm the form reports it without clearing the other fields.
   - Stop the database and submit: the form shows the error state and the page does not crash.
@@ -64,6 +62,7 @@ answer.
 - Incidents are public data with no owning user, so reads are not scoped to the reporter: every signed-in user sees every report. Only the write is attributed.
 
 ## Out of scope
+- Any visible marker that tells a report apart from city data in the feed or on the pin. The row carries `source`, so the distinction is in the data; showing it to a reader has no spec yet.
 - Moderation, flagging and takedown of a report; no spec yet.
 - Photo or file attachments on a report; no spec yet.
 - Notifying nearby users when a report lands — see [alert-feed](../alerts/alert-feed.md).

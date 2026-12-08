@@ -22,6 +22,9 @@ model User {
 
     password String? //Stores hashed password for legacy registrations
     name String?
+    // Stable pseudonym shown on a community report when name is null.
+    // Assigned by a database default because PrismaAdapter creates users, not our code.
+    anonymousHandle String @unique @default(dbgenerated("('AnonymousUser'::text || nextval('anonymous_handle_seq'::regclass))"))
     emailVerified DateTime?
     image String?
     
@@ -40,6 +43,9 @@ model User {
     //Verification flags
     isEmailVerified Boolean @default(false)
     isPhoneVerified Boolean @default(false)
+    
+    // Back relation: community reports this user filed
+    reportedIncidents Incident[]
 
 
 }

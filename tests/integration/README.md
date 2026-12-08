@@ -18,6 +18,7 @@ End-to-end tests against a real Postgres engine running in-process via PGlite
 | `nearby-emergency-services.test.ts` | Nearby facility route — saved-location scoping, session requirement, provider errors |
 | `profile-access.test.ts` | Where a user lands depending on whether a phone number is on file |
 | `route-auth.test.ts` | Protected routes with no session — 401 in the standard error shape, and no rows written |
+| `self-report.test.ts` | `POST /api/v1/incidents` — attribution to the session user, a body-supplied id ignored, coordinate and severity rejection, the signed-out path, a failed coordinate index |
 | `session-schema.test.ts` | The `Session` table's shape and its foreign key to `User` |
 | `smoke.test.ts` | The PGlite door connects and applies migrations |
 | `sos-trigger.test.ts` | `POST /api/v1/alerts` — one EMERGENCY alert plus one pending SMS log per contact, and nothing written on rejection |

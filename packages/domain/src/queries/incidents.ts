@@ -21,16 +21,25 @@
  *      - One incident with its timeline for the Feed tab's detail page. Unlike
  *        getIncidentById it leaves out the alerts, which are per-user records.
  *
+ * 6. createSelfReport(userId, input)
+ *      - Writes one community report filed by a signed-in user and indexes its
+ *        coordinates, for POST /api/v1/incidents.
+ *
  */
 
 import { prisma, IncidentStatus, IncidentSeverity, IncidentCategory } from "@project/db";
-import { getIncidentIdsInRadius} from "@project/redis";
+import { getIncidentIdsInRadius, indexIncident } from "@project/redis";
+import { log } from "@project/log";
 import {
+  CreateSelfReportInput,
   ListActiveIncidentsInput,
   ListNearbyIncidentsInput,
   ListRecentIncidentsInput,
 } from "../zod_schemas/incidents";
 
+
+// Marks an incident as filed by a user, not ingested from a public feed
+export const USER_REPORT_SOURCE = "USER_REPORT";
 
 export const incidentSeverityOrder: Record<IncidentSeverity, number> = {
   CRITICAL: 4,
@@ -215,4 +224,55 @@ export async function getIncidentDetail(id: string) {
       },
     },
   });
+}
+
+/** Writes a community report and indexes its coordinates.
+ * The reporter comes from the session, never the body. See
+ * docs/specs/incidents/self-report.md.
+ */
+
+export async function createSelfReport(userId: string, input: CreateSelfReportInput) {
+  // Fields are listed rather than spread so a later schema addition cannot
+  // reach a column without someone deciding it should.
+  const incident = await prisma.incident.create({
+    data: {
+      title: input.title,
+      category: input.category,
+      severity: input.severity,
+      description: input.description,
+      address: input.address,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      // Set here, never from the body: source marks the row as filed by a
+      // user rather than ingested, and the reporter is the session user.
+      // status and createdAt take their schema defaults; externalId,
+      // verifiedAt and ttlExpiresAt stay null.
+      source: USER_REPORT_SOURCE,
+      reporterId: userId,
+      status: IncidentStatus.ACTIVE,
+    },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      severity: true,
+      status: true,
+      description: true,
+      address: true,
+      latitude: true,
+      longitude: true,
+      source: true,
+      createdAt: true,
+    },
+  });
+
+  // Postgres is the source of truth and the feed reads it directly, so a failed
+  // index degrades radius search until the next write rather than the request.
+  try {
+    await indexIncident(incident.id, incident.latitude, incident.longitude);
+  } catch (err) {
+    log.warn({ err: String(err), id: incident.id }, "report saved but coordinate indexing failed");
+  }
+
+  return incident;
 }

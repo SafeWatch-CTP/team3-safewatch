@@ -68,6 +68,12 @@ model Incident {
     aiBrief String? @db.Text //Two to four sentences, detail view only
     aiBriefAt DateTime? //Last brief attempt; shown to the reader beside the brief
 
+    // The user who filed the report (Null for every 311, NWS, and DEMO_CAD row. Null again if the account is deleted)
+    reporterId String?
+    reporter User? @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
+    @@index([reporterId])
+
     //Spatial index: creates spatial lookup map for incident coordinates to optimize db lookup
     @@index([latitude, longitude])
     @@index([status, createdAt]) //Pre-sorted index: ensures most recent/active incidents are displayed first
