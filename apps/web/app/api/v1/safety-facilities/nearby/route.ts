@@ -1,12 +1,12 @@
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
-import { findManhattanSafetyFacilities } from "@project/services";
+import { findCitySafetyFacilities } from "@project/services";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     await currentUserId();
-    return Response.json(await findManhattanSafetyFacilities());
+    return Response.json(await findCitySafetyFacilities());
   } catch (error) {
     console.error("safety-facilities-nearby-error", error);
 

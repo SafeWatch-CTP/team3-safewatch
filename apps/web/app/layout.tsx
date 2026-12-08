@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // The page behind the app is white so the phone-width column reads as the
     // app; the column's own background is the gradient on <body>.
     <html lang="en" className={`bg-white ${jetbrains.variable} ${sora.variable}`}>
-      <body className="mx-auto max-w-phone min-h-dvh px-4 pt-10 pb-24 font-sans text-fg antialiased bg-linear-to-b from-tint via-bg to-bg font-normal">
+     <body className="mx-auto max-w-phone min-h-dvh px-4 pt-10 pb-24 font-sans text-fg antialiased bg-white font-normal">
         {children}
         <BottomNav />
       </body>
