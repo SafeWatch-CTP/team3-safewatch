@@ -173,8 +173,8 @@ describe("summary round", () => {
             expect(row.aiBriefAt).toBeInstanceOf(Date);
         });
 
-        it("claims an incident with no reports but a description of 200 characters", async () => {
-            await createIncident({ status: "ACTIVE", description: "x".repeat(200) });
+        it("claims an incident with no reports but a description of 120 characters", async () => {
+            await createIncident({ status: "ACTIVE", description: "x".repeat(120) });
             briefIncident.mockResolvedValue({ ok: true, text: "A brief." });
 
             await runSummaryRound();
@@ -183,7 +183,7 @@ describe("summary round", () => {
         });
 
         it("skips an incident with no reports and a short description", async () => {
-            await createIncident({ status: "ACTIVE", description: "x".repeat(199) });
+            await createIncident({ status: "ACTIVE", description: "x".repeat(119) });
 
             await runSummaryRound();
 

@@ -8,6 +8,7 @@ import { mapSummary, type MapIncident } from "./incident-map-model";
 import type { Coordinates } from "./device-location";
 import { LocationPicker } from "./location-picker";
 import { LogoutButton } from "./logout-button";
+import { ReportFab } from "./report-fab";
 
 // The frame itself, shared by the screen and its loading skeleton.
 const FRAME =
@@ -61,6 +62,12 @@ export function MapScreen({
         <div className="pointer-events-auto shrink-0">
           <LogoutButton />
         </div>
+      </div>
+
+      {/* Sits above the bottom navigation, clear of the SOS dial in its
+          centre, with a gap above it so the label clears the bar. */}
+      <div className="absolute bottom-28 right-1.5 z-[1000]">
+        <ReportFab />
       </div>
 
       {/* Opens itself once a session, over everything else on the screen. */}
