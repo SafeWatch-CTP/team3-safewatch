@@ -14,7 +14,7 @@ looks fine in isolation, because the next screen will invent a different one.
   `bg-*`, `text-*`, `border-*`, `ring-*` and `outline-*` utility from the
   `--color-*` entries inside `@theme inline`. There is no `tailwind.config`.
 - `apps/web/app/layout.tsx` — the page shell: width, gutters, nav clearance,
-  and the page background gradient.
+  and the page's flat white ground.
 - `apps/web/components/icon.tsx` — renders a monochrome PNG as a CSS mask so
   the glyph takes `currentColor`.
 - `apps/web/components/bottom-nav.tsx` — the nav dock: the gradient, the top
@@ -24,7 +24,7 @@ looks fine in isolation, because the next screen will invent a different one.
 
 | Token | Value | Used for |
 |---|---|---|
-| `--color-bg` | `#eef0ff` | page |
+| `--color-bg` | `#ffffff` | page |
 | `--color-surface` | `#ffffff` | rows, fields, chips |
 | `--color-panel` | `#e9edff` | the frosted panel a screen's content sits in |
 | `--color-dial` | `#c7d3ed` | the SOS dial, a step deeper than `panel` |
@@ -49,6 +49,9 @@ looks fine in isolation, because the next screen will invent a different one.
 | `--color-alert-critical` | `#ff9f6b` | alert-feed severity — pale orange |
 | `--color-alert-warning` | `#ffd98e` | alert-feed severity — pale gold |
 | `--color-alert-info` | `#8ecbff` | alert-feed severity — pale sky |
+| `--color-map-blurb-surface` | `oklch(0.99 0.002 260)` | a map popup's ground |
+| `--color-map-blurb-soft` | `oklch(0.96 0.007 260)` | a map popup's address row and close button |
+| `--color-map-blurb-edge` | `oklch(0.9 0.012 260)` | a map popup's border and footer rule |
 
 ## The contract
 
@@ -123,6 +126,18 @@ looks fine in isolation, because the next screen will invent a different one.
 - **Shadows carry the hue of the surface they fall on** — blue-cast on the
   blue-tinted panel, navy on the nav. A neutral gray shadow reads as dirt on a
   tinted ground.
+- **The page ground is flat white, and the surfaces carry the structure.**
+  `--color-bg` is `#ffffff` and `<body>` paints no gradient. The tinted
+  gradient the shell used to carry made every white card above it a second
+  rectangle to explain, and it fought the map, which is the home screen and
+  has a ground of its own. With the tint gone, a block is told apart from the
+  page by its hairline `border` and its radius, not by sitting on a different
+  color. A screen that wants to group things reaches for a bordered
+  `surface` card, not a tint behind it.
+- **A shadow on the white ground is navy-cast, not gray.** The same rule as
+  below: shadows take the hue of what they fall on, and the app's neutral is
+  the body navy, so a card's shadow is `rgba(15,23,42,…)` at a low alpha. A
+  literal gray still reads as dirt, white ground or not.
 - **Glass needs something behind it.** `backdrop-blur` on a flat background
   renders as a washed-out rectangle. A translucent surface either sits over
   scrolling content or over a painted wash; otherwise it is opaque.
@@ -160,10 +175,20 @@ looks fine in isolation, because the next screen will invent a different one.
   mode means raw values on `:root` plus a `prefers-color-scheme` override,
   with the theme block pointing at them through `var()` — `inline` exists for
   exactly that indirection, and the structure is already in place.
-- **Icons are PNG masks, not SVG.** `/public/icons/*.png` are 24px white
-  glyphs; `Icon` masks them so they take `currentColor`. They are raster, so
-  they soften on high-density screens. Replacing them with vectors is a
-  pending improvement, not a contract.
+- **Two icon sources, and which to reach for.** The app's own `Icon` masks a
+  24px white PNG from `/public/icons/` so the glyph takes `currentColor`; it
+  is raster, so it softens on high-density screens. `lucide-react` provides
+  inline SVG for marks the PNG set does not have — the arrows, clock,
+  crosshair and map pins on the incident screens. The incident category
+  glyphs are a third case: their artwork is held as node data in
+  `incident-map-model.ts`, because a map pin is a markup string for Leaflet's
+  `divIcon` and no React icon component can become one without shipping
+  `react-dom/server` to the browser. **No component imports
+  `react-dom/server`**; that is the one firm part of this boundary.
+  Replacing the PNG set with vectors throughout is a pending improvement, not
+  a contract; until then a screen uses one source or the other rather than
+  both for the same idea. Which icon system the app standardizes on is a
+  direction worth an ADR, and does not have one yet.
 - **Touch targets are not yet guaranteed 44px.** Call buttons are 40px and tab
   pills ~36px. Known, deliberate, and not yet fixed.
 - **Tab-like controls use `aria-pressed`, not the tablist pattern.** The
@@ -177,6 +202,15 @@ looks fine in isolation, because the next screen will invent a different one.
 
 - `pnpm build` passes, and `grep -rE '\[#[0-9a-fA-F]{3,8}\]' apps/web/app
   apps/web/components` returns nothing — no component carries a raw hex.
+  **This check currently fails**, in the Feed tab only:
+  `incident_feed/incident-card.tsx`, `incident_feed/incident-feed-list.tsx`,
+  `incident_feed/categories/CategoryButton.tsx`,
+  `incident_feed/feed-refresh.tsx` and `incident_feed/page.tsx` carry raw hex
+  for severity fills, chip colors and card shadows, including hues outside
+  the palette ceiling above. It is a known debt, not a licence: a new
+  component still takes tokens, and the Feed tab's own restyle is what owes
+  this cleanup. Everything else in `apps/web/app`, the incident detail view
+  and the map popups included, passes.
 - **Keyboard pass.** Tab through `/contacts` from the top: title, tabs, Edit,
   every row, every call button, the nav, SOS. Every stop shows a visible
   outline. A stop that shows nothing is the defect this drill exists to catch.

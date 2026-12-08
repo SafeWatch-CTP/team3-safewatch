@@ -34,6 +34,8 @@ doesn't lose anything.
 - `apps/web/app/api/v1/safety-facilities/nearby/route.ts`: authenticated
   facility lookup for New York City
 - `apps/web/app/globals.css`: pin, focus-ring and popup styles
+- `docs/specs/incidents/incident-pin.md`: the pin itself, its colors, its
+  category glyphs and its severity badge
 - `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` returns
   `latitude` and `longitude` on each item
 - `docs/specs/location/nearby-emergency-services.md`: facility lookup,
@@ -47,7 +49,9 @@ doesn't lose anything.
   map layer described in
   [nearby-emergency-services](../location/nearby-emergency-services.md).
 - The page sends the client only the fields the map uses: `id`, `title`,
-  `severity`, `category`, `address`, `latitude` and `longitude`.
+  `status`, `severity`, `category`, `address`, `latitude`, `longitude` and
+  `createdAt`. `description` is not among them: it is the one field a popup
+  deliberately leaves to the detail page.
 
 **The screen**
 - The map is the home screen. It fills the viewport, behind a floating
@@ -103,17 +107,15 @@ doesn't lose anything.
   the start, so screen readers announce the message when it appears.
 
 **Pins**
-- Each pin is a circle colored by severity, with the severity's first letter
-  (C, H, M, L) printed in white. Because of the letter, severity doesn't
-  depend on color alone. The full-screen map has no visible severity key
-  yet; see [severity-ring](./severity-ring.md), which replaces this
-  treatment.
-- Every pin color has at least 4.5:1 contrast with its white letter, and
-  each pin has a white border so it stands out from the map tiles.
+- An incident pin is a circle colored by severity, carrying its category's
+  glyph on its face and the severity's letter on a small badge. The pin's
+  own design, its colors, its glyph table and its accessible name are
+  [incident-pin](./incident-pin.md); this spec covers only how pins behave on
+  the map.
 - Each pin is a button whose accessible name is
   "<Severity> severity: <title>", for example
-  "Critical severity: Building fire". The letter is hidden from assistive
-  technology so the name isn't read twice.
+  "Critical severity: Building fire". The glyph and the badge are hidden from
+  assistive technology so the name isn't read twice.
 - Pins are added in feed order, so pressing Tab moves through the pins in
   the same order as the list.
 - Emergency-service pins follow incident pins in keyboard order and use a
@@ -130,28 +132,52 @@ doesn't lose anything.
   anchored to the corner, so it never covers the middle of the map.
 
 **Popup**
-- Activating a pin opens a compact popup: the title as a heading in the
-  accent, then the severity and the category in plain words ("Severe
-  weather", not `SEVERE_WEATHER`) on one line of small print, the address
-  on the next, and a "Full report" link. Incident and facility popups share
-  this shape, so a popup is read the same way whichever pin opened it.
-- The address line is omitted when the incident has no address, and also
+- Activating a pin opens a compact card, 240 to 280px wide, on a near-white
+  ground with its own hairline border and a round close button in the corner.
+  Incident and facility popups share this shape, so a popup is read the same
+  way whichever pin opened it.
+- An incident popup is, in order: a square tile carrying the same category
+  glyph the pin does, beside the category in plain words ("Severe weather",
+  not `SEVERE_WEATHER`) as an eyebrow; the title as its heading; one line of
+  small print giving the status and when it was reported; the address in a
+  tinted row behind a map-pin mark; then a footer rule, with the severity on
+  a tinted pill at the left and "Full report" at the right.
+- The status is the incident's own, in plain words ("Investigating", not
+  `INVESTIGATING`). A popup only ever appears for an incident in the feed, so
+  in practice it reads "Active" or "Investigating".
+- The reported time is relative while it is recent and a date once it is not:
+  "just now" under a minute, "N min ago" under an hour, "N hrs ago" under a
+  day, then a short date ("Mar 4"). It is wrapped in a `<time>` element
+  carrying the exact timestamp, so the precise value is available even though
+  the text is approximate. It is computed from the browser clock when the
+  popup renders and is not updated while the popup stays open.
+- The address row is omitted when the incident has no address, and also
   when the title already contains it. Ingested titles often end in the very
   cross street the address repeats, and printing the place twice in a
   four-line popup is noise. The comparison ignores case and punctuation and
   the borough the address appends; a fragment under five characters is not
   treated as a match, because short ones match by accident.
+- "Full report" carries an arrow mark and is the popup's only action. It is
+  not underlined until hovered, which is a known deviation: inside a card
+  this small the footer rule and the arrow are what mark it as the action,
+  and a permanent underline read as a second rule.
 - "Full report" opens that incident's detail page in the Feed tab
   (`/incident_feed/<id>`), which carries its description and its timeline of
   updates. It is a normal link, so it can be opened in a new tab.
 - When the popup opens, focus moves to its title. When the popup closes and
   focus was inside it (or nowhere), focus goes back to the pin that opened
   it.
-- A facility popup is compact: the facility's name as its heading in the
-  accent, then one line giving its type and, when there is one, its address.
-  "Get directions" opens Google Maps in a new tab with the facility
-  coordinates as the destination and, when the user saved a location, that
-  location as the origin.
+- A facility popup takes the same shape with the parts it has: a tile
+  carrying the facility type's letter rather than a glyph, the facility's
+  name as its heading, its type on the small-print line, and the address row.
+  A facility with no address shows the row reading "Address unavailable",
+  rather than dropping it, because a facility popup without an address row
+  would otherwise read as an incident popup.
+- A facility popup's footer holds "Directions" alone, at the right. It opens
+  Google Maps in a new tab with the facility coordinates as the destination
+  and, when the user saved a location, that location as the origin. Its
+  visible text is short, so its accessible name is the full
+  "Get directions (opens Google Maps in a new tab)".
 
 **Keyboard**
 
@@ -176,7 +202,7 @@ link styles and focus handling are not relied on for this.
 
 | State / input | Behavior |
 |---|---|
-| Three active incidents: CRITICAL, HIGH and LOW | Three incident pins in feed order: red "C", orange "H", blue "L"; the view fits all three |
+| Three active incidents: CRITICAL, HIGH and LOW | Three incident pins in feed order, their category glyphs on red, orange and blue circles with "C", "H" and "L" badges; the view fits all three |
 | City facilities are returned | Facility pins appear with separate type letters; the view fits the facilities |
 | Facility layer switched on | The pill reads as pressed and the key opens above it; switching the layer off removes both |
 | Key closed, layer left on | The key goes; the pins, the pill and the warning on the pins stay |
@@ -185,6 +211,10 @@ link styles and focus handling are not relied on for this.
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
 | Tab to a pin, press Space | Popup opens; screen reader says the title heading |
+| An ACTIVE incident reported 20 minutes ago | Its popup's small print reads "Active · Reported 20 min ago" |
+| An INVESTIGATING incident reported three days ago | "Investigating · Reported <short date>" |
+| An incident reported seconds ago | "Reported just now" |
+| A facility with no address | Its popup still shows the address row, reading "Address unavailable" |
 | Press Escape in the popup | Popup closes; focus is back on the same pin |
 | Activate "Full report" | Opens `/incident_feed/<id>` with that incident's description and timeline |
 | Title "Assault in progress - Roosevelt Ave & Main St", address "Roosevelt Ave & Main St, QUEENS" | The popup shows the place once: no address line |
@@ -201,7 +231,11 @@ link styles and focus handling are not relied on for this.
 - `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity and
   facility styles (distinct colors and letters, 4.5:1 contrast with white),
   pin names, category labels, directions URLs, initial view, and the popup's
-  address de-duplication.
+  address de-duplication. The pin's own drills are in
+  [incident-pin](./incident-pin.md).
+- The popup's status wording and its reported-time wording have no unit test:
+  both are local helpers in the Leaflet component, which the unit tests
+  cannot import. The manual drill below covers them.
 - `pnpm vitest run packages/services/tests/openstreetmap.test.ts
   tests/integration/nearby-emergency-services.test.ts`: provider response
   parsing, result bounds, user scoping and provider failures.
@@ -213,6 +247,9 @@ link styles and focus handling are not relied on for this.
   - **Screen reader (NVDA or VoiceOver):** Tab to a pin and confirm it's read
     as "Critical severity: <title>, button". Open it and confirm the title
     is read as a heading. Press Escape and confirm focus is back on the pin.
+  - Open a popup on a freshly seeded incident and one seeded days ago:
+    confirm the first reads "Reported just now" or "N min ago" and the second
+    a short date, and that both name the status in plain words.
   - Narrow the window to about 400px: no horizontal scrolling, and the map
     still pans.
   - Block `tile.openstreetmap.org` in devtools (request blocking) and reload:
@@ -228,8 +265,12 @@ link styles and focus handling are not relied on for this.
   `/api/v1/incidents/nearby` around the user's location is a behavior change
   to this spec.
 - The Feed tab is the text alternative for the map, reached by the skip
-  link. Information shown only on the map would break that, so popups show
-  only data the feed card also has (its address, category and severity).
+  link. Information shown only on the map would break that, so a popup shows
+  only data a feed card also shows: its address, category, severity and
+  reported time. Status is the one field a popup carries that a feed card
+  does not print, and the detail page the popup links to carries it, so the
+  text alternative is still complete one link away. A field that appears
+  nowhere but the map would break this rule.
 - The map is a fixed, full-viewport layer rather than a child of the page
   column, because the app shell's padding lives on `<body>`. Fixed
   positioning escapes it without this screen hardcoding the shell's values;
@@ -251,6 +292,12 @@ link styles and focus handling are not relied on for this.
   Text sizes use rem.
 
 ## Out of scope
+- The pin's own design: its severity colors, its category glyphs, its
+  severity badge and its hit area are [incident-pin](./incident-pin.md).
+- A distance in the popup. The detail page measures one incident against the
+  device position (see
+  [distance-to-incident](../location/distance-to-incident.md)); doing it for
+  every pin on the map has no spec.
 - The user's own location pin, and the recentre when a location is saved:
   see [location-on-map](../location/location-on-map.md).
 - Live pin updates (pg_notify/SSE): no spec yet. Pins reflect the page load.

@@ -6,14 +6,15 @@
 import "leaflet/dist/leaflet.css";
 import L, { type FitBoundsOptions, type Marker as LeafletMarker, type PopupEvent } from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, MapPin, Navigation } from "lucide-react";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { SafetyFacility, SafetyFacilitySource } from "@project/services";
 import {
   FACILITY_ORDER,
   FACILITY_PIN,
   MAX_FIT_ZOOM,
-  SEVERITY_ORDER,
   SEVERITY_PIN,
+  categoryGlyphSvg,
   categoryLabel,
   facilityBounds,
   facilityPinName,
@@ -25,6 +26,7 @@ import {
   userPinName,
   type MapIncident,
 } from "./incident-map-model";
+import { CategoryGlyph } from "./category-glyph";
 import { getDeviceLocation, type Coordinates } from "./device-location";
 
 // OSMF tile usage policy: light use only, attribution required. Production
@@ -68,12 +70,38 @@ function escapeHtml(text: string): string {
 // Leaflet makes the icon element itself the button (role="button",
 // tabindex="0"), so the name has to be text inside it. The letter is hidden
 // so the name isn't read as "C Critical severity: …".
+// The pin's glyph shows what kind of incident it is; its color still shows
+// severity. The glyph table lives in incident-map-model.ts, so the pins, the
+// popups and the detail page cannot disagree about a category's artwork.
+// Built once per category: the markup is identical for every pin of a kind.
+const glyphSvgCache = new Map<string, string>();
+
+function categoryIconSvg(category: MapIncident["category"]): string {
+  let svg = glyphSvgCache.get(category);
+  if (!svg) {
+    svg = categoryGlyphSvg(category);
+    glyphSvgCache.set(category, svg);
+  }
+  return svg;
+}
+
+// The severity letter, back as a corner badge. The pin's icon now says what
+// kind of incident it is, so severity needs its own mark rather than colour
+// alone. Use the model's explicit letter so the badge matches the map key.
+function severityLetter(severity: MapIncident["severity"]): string {
+  return SEVERITY_PIN[severity].letter;
+}
+
 function pinIcon(incident: MapIncident): L.DivIcon {
-  const { letter, color } = SEVERITY_PIN[incident.severity];
+  const { color } = SEVERITY_PIN[incident.severity];
+  const svg = categoryIconSvg(incident.category);
   return L.divIcon({
     className: "incident-pin",
+    // .incident-pin__dot already centres its child (flex), so the icon needs
+    // no inline layout here — only its colour.
     html:
-      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${letter}</span>` +
+      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${svg}</span>` +
+      `<span class="incident-pin__badge" aria-hidden="true">${escapeHtml(severityLetter(incident.severity))}</span>` +
       `<span class="incident-pin__name">${escapeHtml(pinName(incident))}</span>`,
     iconSize: [PIN_SIZE, PIN_SIZE],
     iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
@@ -191,35 +219,74 @@ function MapKeyboardAndName({ labelledBy, describedBy }: { labelledBy: string; d
   return null;
 }
 
+// "INVESTIGATING" -> "Investigating", the same shape categoryLabel gives a
+// category. Every caller is typed, so there is no missing-status case.
+function statusLabel(status: MapIncident["status"]): string {
+  const words = status.toLowerCase().replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// Server components preserve Date objects, but a JSON/API caller sends text.
+// Accept both so opening a popup never throws on a serialized date.
+function incidentDate(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// Relative for recent reports, then a short date for older ones. Supplying
+// `now` keeps this helper deterministic in tests; the popup uses the clock.
+function reportedTime(createdAt: Date, now = new Date()): string {
+  const elapsedMinutes = Math.max(0, Math.floor((now.getTime() - createdAt.getTime()) / 60_000));
+  if (elapsedMinutes < 1) return "just now";
+  if (elapsedMinutes < 60) return `${elapsedMinutes} min ago`;
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) return `${elapsedHours} hr${elapsedHours === 1 ? "" : "s"} ago`;
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(createdAt);
+}
+
 function PopupBody({ incident, isOpen }: { incident: MapIncident; isOpen: boolean }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const address = popupAddress(incident.title, incident.address);
+  const reportedAt = incidentDate(incident.createdAt);
 
-  // Popup content stays mounted between opens, so focus follows the open
-  // state rather than mounting.
   useEffect(() => {
     if (isOpen) titleRef.current?.focus({ preventScroll: true });
   }, [isOpen]);
 
   return (
-    <div className="space-y-1 text-sm">
-      <h3
-        ref={titleRef}
-        tabIndex={-1}
-        className="incident-popup__title text-[0.9375rem] font-semibold leading-snug text-accent-deep"
-      >
-        {incident.title}
-      </h3>
-      <p className="text-xs text-muted">
-        {SEVERITY_PIN[incident.severity].label} severity · {categoryLabel(incident.category)}
-      </p>
-      {address && <p className="text-xs text-muted">{address}</p>}
-      <a
-        href={`/incident_feed/${incident.id}`}
-        className="inline-block pt-1 text-xs font-medium text-accent underline"
-      >
-        Full report
-      </a>
+    <div className="map-blurb">
+      <div className="map-blurb__header">
+        <span className="map-blurb__icon" aria-hidden="true">
+          <CategoryGlyph category={incident.category} size={20} />
+        </span>
+        <div className="map-blurb__heading">
+          <p className="map-blurb__eyebrow">{categoryLabel(incident.category)}</p>
+          <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">
+            {incident.title}
+          </h3>
+          <p className="map-blurb__subtitle">
+            {statusLabel(incident.status)}
+            {reportedAt && (
+              <>
+                {" · "}<time dateTime={reportedAt.toISOString()}>Reported {reportedTime(reportedAt)}</time>
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+      {address && (
+        <div className="map-blurb__address">
+          <MapPin size={14} aria-hidden="true" />
+          <p>{address}</p>
+        </div>
+      )}
+      <div className="map-blurb__footer">
+        <span className="map-blurb__severity">{SEVERITY_PIN[incident.severity].label} severity</span>
+        <a href={`/incident_feed/${incident.id}`} className="map-blurb__link">
+          Full report <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
+      </div>
     </div>
   );
 }
@@ -236,7 +303,7 @@ function FacilityPopupBody({
   isOpen: boolean;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const label = FACILITY_PIN[facility.kind].label;
+  const { label, letter } = FACILITY_PIN[facility.kind];
   const title = facility.name ?? label;
 
   useEffect(() => {
@@ -244,27 +311,30 @@ function FacilityPopupBody({
   }, [isOpen]);
 
   return (
-    <div className="space-y-1 text-sm">
-      <h3
-        ref={titleRef}
-        tabIndex={-1}
-        className="incident-popup__title text-[0.9375rem] font-semibold leading-snug text-accent-deep"
-      >
-        {title}
-      </h3>
-      <p className="text-xs text-muted">
-        {label}
-        {facility.address ? ` · ${facility.address}` : ""}
-      </p>
+    <div className="map-blurb">
+      <div className="map-blurb__header">
+        <span className="map-blurb__icon map-blurb__facility" aria-hidden="true">{letter}</span>
+        <div className="map-blurb__heading">
+          <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">{title}</h3>
+          <p className="map-blurb__subtitle">{label}</p>
+        </div>
+      </div>
+      <div className="map-blurb__address">
+        <MapPin size={14} aria-hidden="true" />
+        <p>{facility.address || "Address unavailable"}</p>
+      </div>
       {source === "overpass" && (
-        <a
-          href={googleMapsDirectionsUrl(origin, facility)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block pt-1 text-xs font-medium text-accent underline"
-        >
-          Get directions (opens Google Maps)
-        </a>
+        <div className="map-blurb__footer map-blurb__footer--end">
+          <a
+            href={googleMapsDirectionsUrl(origin, facility)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Get directions (opens Google Maps in a new tab)"
+            className="map-blurb__link"
+          >
+            <Navigation size={14} aria-hidden="true" /> Directions
+          </a>
+        </div>
       )}
     </div>
   );
@@ -712,7 +782,7 @@ export function IncidentMapLeaflet({
               },
             }}
           >
-            <Popup>
+            <Popup className="map-blurb-popup" minWidth={240} maxWidth={280}>
               <PopupBody incident={incident} isOpen={openId === incident.id} />
             </Popup>
           </Marker>
@@ -734,7 +804,7 @@ export function IncidentMapLeaflet({
                   },
                 }}
               >
-                <Popup>
+                <Popup className="map-blurb-popup" minWidth={240} maxWidth={280}>
                   <FacilityPopupBody
                     facility={facility}
                     origin={origin}

@@ -81,16 +81,29 @@ async function MapHome({ userId }: { userId: string }) {
 
   // Only what the map draws crosses to the client.
   const mapIncidents = incidents.map(
-    ({ id, title, severity, category, address, latitude, longitude }) => ({
-      id,
-      title,
-      severity,
-      category,
-      address,
-      latitude,
-      longitude,
-    })
-  );
+  ({
+    id,
+    title,
+    status,
+    severity,
+    category,
+    address,
+    latitude,
+    longitude,
+    createdAt,
+  }) => ({
+    id,
+    title,
+    status,
+    severity,
+    category,
+    address,
+    latitude,
+    longitude,
+    createdAt,
+  })
+);
+
 
   return (
     <MapScreen

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { IncidentCategory } from "@project/db";
 import {
+  CATEGORY_GLYPH,
+  categoryGlyph,
+  categoryGlyphSvg,
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
   FACILITY_ORDER,
@@ -97,6 +101,67 @@ describe("pinName", () => {
     expect(pinName({ severity: "CRITICAL", title: "Building fire" })).toBe(
       "Critical severity: Building fire"
     );
+  });
+});
+
+describe("category glyphs", () => {
+  it("cover every category in the schema, so no pin falls back by accident", () => {
+    expect(Object.keys(CATEGORY_GLYPH).sort()).toEqual(Object.values(IncidentCategory).sort());
+  });
+
+  it("gives every category at least one drawable node", () => {
+    for (const [category, nodes] of Object.entries(CATEGORY_GLYPH)) {
+      expect(nodes.length, category).toBeGreaterThan(0);
+      for (const [tag, attrs] of nodes) {
+        expect(["path", "circle"]).toContain(tag);
+        if (tag === "path") expect(attrs).toHaveProperty("d");
+        else expect(attrs).toMatchObject({ cx: expect.any(String), r: expect.any(String) });
+      }
+    }
+  });
+
+  it("tells the categories apart: no two share the same artwork", () => {
+    // OTHER and UNCATEGORIZED are the one deliberate pair, both the question
+    // mark, because neither says anything about what happened.
+    const drawn = Object.entries(CATEGORY_GLYPH).map(
+      ([category, nodes]) => [category, JSON.stringify(nodes)] as const
+    );
+    const byArtwork = new Map<string, string[]>();
+    for (const [category, art] of drawn) {
+      byArtwork.set(art, [...(byArtwork.get(art) ?? []), category]);
+    }
+    const shared = [...byArtwork.values()].filter((group) => group.length > 1);
+    expect(shared).toEqual([["OTHER", "UNCATEGORIZED"]]);
+  });
+
+  it("falls back to the question mark for a category it has never heard of", () => {
+    expect(categoryGlyph("TIME_TRAVEL")).toEqual(CATEGORY_GLYPH.UNCATEGORIZED);
+  });
+
+  it("builds pin markup that carries the category's own nodes", () => {
+    const svg = categoryGlyphSvg("FIRE");
+    const [tag, attrs] = CATEGORY_GLYPH.FIRE[0];
+    if (tag !== "path") throw new Error("the fire glyph should be drawn as a path");
+    expect(svg).toContain(attrs.d);
+    expect(svg).toContain('aria-hidden="true"');
+    expect(svg).toContain('viewBox="0 0 24 24"');
+    // The pin draws it on the severity fill, so the stroke has to be white.
+    expect(svg).toContain('stroke="#fff"');
+  });
+
+  it("builds markup for a multi-node glyph, circles included", () => {
+    const svg = categoryGlyphSvg("TRAFFIC_HAZARD");
+    expect(svg.match(/<path /g)).toHaveLength(2);
+    expect(svg.match(/<circle /g)).toHaveLength(2);
+  });
+
+  it("closes every tag it opens, so Leaflet is handed valid markup", () => {
+    for (const category of Object.keys(CATEGORY_GLYPH)) {
+      const svg = categoryGlyphSvg(category);
+      expect(svg.startsWith("<svg ")).toBe(true);
+      expect(svg.endsWith("</svg>")).toBe(true);
+      expect(svg).not.toContain("undefined");
+    }
   });
 });
 
