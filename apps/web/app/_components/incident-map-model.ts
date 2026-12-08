@@ -6,7 +6,15 @@ import type { SafetyFacility, SafetyFacilityKind } from "@project/services";
 
 export type MapIncident = Pick<
   IncidentListItem,
-  "id" | "title" | "severity" | "category" | "address" | "latitude" | "longitude"
+  | "id"
+  | "title"
+  | "status"
+  | "severity"
+  | "category"
+  | "address"
+  | "latitude"
+  | "longitude"
+  | "createdAt"
 >;
 
 type Severity = IncidentListItem["severity"];
@@ -23,6 +31,118 @@ export const SEVERITY_PIN: Record<Severity, { label: string; letter: string; col
 
 export const SEVERITY_ORDER = Object.keys(SEVERITY_PIN) as Severity[];
 
+// Category glyphs as SVG nodes on a 24x24 grid, one entry per
+// IncidentCategory in the database schema. The artwork is Lucide's
+// (ISC licence, (c) Lucide Icons and Contributors): shield-exclamation-point,
+// flame, heart-pulse, cloud-lightning, car, users and circle-question-mark.
+//
+// It is inlined as data rather than imported as a React component because a
+// pin is handed to Leaflet's divIcon as a markup string, and turning a React
+// element into a string in the browser means shipping react-dom/server to it.
+// One table serves the pins, the map popups and the incident detail page, so
+// the glyph for a category cannot differ between them.
+export type GlyphNode =
+  | ["path", { d: string }]
+  | ["circle", { cx: string; cy: string; r: string }];
+
+type Category = IncidentListItem["category"];
+
+export const CATEGORY_GLYPH: Record<Category, GlyphNode[]> = {
+  CRIME: [
+    [
+      "path",
+      {
+        d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+      },
+    ],
+    ["path", { d: "M12 8v4" }],
+    ["path", { d: "M12 16h.01" }],
+  ],
+  FIRE: [
+    [
+      "path",
+      {
+        d: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
+      },
+    ],
+  ],
+  MEDICAL: [
+    [
+      "path",
+      {
+        d: "M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5",
+      },
+    ],
+    ["path", { d: "M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" }],
+  ],
+  SEVERE_WEATHER: [
+    ["path", { d: "M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973" }],
+    ["path", { d: "m13 12-3 5h4l-3 5" }],
+  ],
+  TRAFFIC_HAZARD: [
+    [
+      "path",
+      {
+        d: "M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2",
+      },
+    ],
+    ["circle", { cx: "7", cy: "17", r: "2" }],
+    ["path", { d: "M9 17h6" }],
+    ["circle", { cx: "17", cy: "17", r: "2" }],
+  ],
+  CIVIL_UNREST: [
+    ["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" }],
+    ["path", { d: "M16 3.128a4 4 0 0 1 0 7.744" }],
+    ["path", { d: "M22 21v-2a4 4 0 0 0-3-3.87" }],
+    ["circle", { cx: "9", cy: "7", r: "4" }],
+  ],
+  OTHER: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["path", { d: "M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" }],
+    ["path", { d: "M12 17h.01" }],
+  ],
+  UNCATEGORIZED: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["path", { d: "M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" }],
+    ["path", { d: "M12 17h.01" }],
+  ],
+};
+
+// A category the schema has gained and this table has not falls back to the
+// question mark, so a pin is never blank and never prints a raw enum value.
+export function categoryGlyph(category: string): GlyphNode[] {
+  return CATEGORY_GLYPH[category as Category] ?? CATEGORY_GLYPH.UNCATEGORIZED;
+}
+
+// The shared attributes of every glyph, whether it is built as a string for a
+// pin or rendered as React in a popup, so the two cannot drift apart.
+export const GLYPH_SVG_ATTRS = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2.25,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+// The glyph as markup, for Leaflet's divIcon. Every value interpolated here is
+// from the table above, never from an incident, so there is nothing to escape.
+export function categoryGlyphSvg(category: string, size = 16, color = "#fff"): string {
+  const nodes = categoryGlyph(category)
+    .map(([tag, attrs]) =>
+      tag === "circle"
+        ? `<circle cx="${attrs.cx}" cy="${attrs.cy}" r="${attrs.r}"/>`
+        : `<path d="${attrs.d}"/>`
+    )
+    .join("");
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"` +
+    ` viewBox="${GLYPH_SVG_ATTRS.viewBox}" fill="none" stroke="${color}"` +
+    ` stroke-width="${GLYPH_SVG_ATTRS.strokeWidth}" stroke-linecap="round"` +
+    ` stroke-linejoin="round" aria-hidden="true">${nodes}</svg>`
+  );
+}
+
 export const FACILITY_PIN: Record<
   SafetyFacilityKind,
   { label: string; letter: string; color: string }
@@ -33,6 +153,14 @@ export const FACILITY_PIN: Record<
 };
 
 export const FACILITY_ORDER = Object.keys(FACILITY_PIN) as SafetyFacilityKind[];
+
+// The user's own point. A letterless dot, so it can't be mistaken for a
+// severity or facility pin even before its colour is read.
+export const USER_PIN = { label: "Your location", color: "#2563eb" };
+
+export function userPinName(): string {
+  return USER_PIN.label;
+}
 
 export function facilityPinName(facility: Pick<SafetyFacility, "kind" | "name">): string {
   const label = FACILITY_PIN[facility.kind].label;
@@ -74,8 +202,18 @@ export function categoryLabel(category: MapIncident["category"]): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function incidentAnchorId(id: string): string {
-  return `incident-${id}`;
+// Ingested titles often end in the very cross street the address repeats:
+// "Assault in progress - Roosevelt Ave & Main St" beside "Roosevelt Ave &
+// Main St, QUEENS". The address line is dropped when the title already
+// carries it, rather than printing the place twice.
+export function popupAddress(title: string, address: string | null): string | null {
+  if (!address) return null;
+  const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // The borough or city is appended after a comma; the street part is what a
+  // title repeats. Short fragments are ignored: they match by accident.
+  const street = words(address.split(",")[0] ?? "");
+  if (street.length >= 5 && words(title).includes(street)) return null;
+  return address;
 }
 
 export function mapSummary(count: number): string {
@@ -88,13 +226,29 @@ export function mapSummary(count: number): string {
 export const DEFAULT_CENTER: [number, number] = [40.7128, -74.006]; // New York City
 export const DEFAULT_ZOOM = 11;
 export const MAX_FIT_ZOOM = 15;
+// Neighbourhood scale: close enough that the saved pin is unmistakable, wide
+// enough to keep nearby incidents in frame. A save goes closer (RECENTER_ZOOM)
+// because it is a deliberate action, not an arrival.
+export const SAVED_LOCATION_ZOOM = 13;
 
 export type InitialView =
   | { kind: "center"; center: [number, number]; zoom: number }
   | { kind: "bounds"; bounds: [[number, number], [number, number]] };
 
-// Fit every pin; with nothing to show, fall back to the city.
-export function initialView(incidents: Pick<MapIncident, "latitude" | "longitude">[]): InitialView {
+// A saved location wins: fitting every pin can span the whole state, and at
+// that zoom the user's own pin is a speck. Otherwise fit every pin, and with
+// nothing to show fall back to the city.
+export function initialView(
+  incidents: Pick<MapIncident, "latitude" | "longitude">[],
+  savedLocation: { latitude: number; longitude: number } | null = null
+): InitialView {
+  if (savedLocation) {
+    return {
+      kind: "center",
+      center: [savedLocation.latitude, savedLocation.longitude],
+      zoom: SAVED_LOCATION_ZOOM,
+    };
+  }
   if (incidents.length === 0) {
     return { kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM };
   }

@@ -13,7 +13,7 @@ export {
 export { stagePayload, onStage } from "./notify";
 export {
   clearSafetyFacilitiesCache,
-  findManhattanSafetyFacilities,
+  findCitySafetyFacilities,
   getSafetyFacilitiesSource,
   safetyFacilitiesHealth,
   type NearbySafetyFacilities,
@@ -22,6 +22,16 @@ export {
   type SafetyFacilityKind,
   type SafetyFacilitySource,
 } from "./openstreetmap";
+export {
+  geocoderHealth,
+  resetGeocoder,
+  searchAddresses,
+  type GeocodeNear,
+  type GeocodeResult,
+  type GeocodeResults,
+  type GeocodeSource,
+  type GeocoderHealth,
+} from "./geocode";
 export {
   summarizeIncident,
   briefIncident,

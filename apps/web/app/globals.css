@@ -7,7 +7,7 @@
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
   --font-display: var(--font-sora), sans-serif;
 
-  --color-bg: #eef0ff;
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
   --color-border: #dfe4ff;
   --color-fg: #0f172a;
@@ -17,6 +17,9 @@
      tint for fills, panel for glass. Red belongs to SOS alone. */
   --color-accent-deep: #1d317f;
   --color-accent: #3658e7;
+  /* A fifth depth, for a mark on accent-deep: 6.5:1 together, where the
+     base accent manages only 2.4:1 and reads as a smudge. Map chrome only. */
+  --color-accent-light: #93c5fd;
   --color-accent-strong: #263b98;
   --color-tint: #e2e8ff;
   --color-panel: #e9edff;
@@ -127,6 +130,71 @@
   line-height: 1;
 }
 
+@keyframes coachmark-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.96);
+  }
+}
+
+dialog[open].coachmark {
+  animation: coachmark-in 160ms ease-out;
+}
+
+/* The user's own point: a letterless dot, so it reads as "you are here" and
+   not as another lettered pin. 22px dot + 4px border centred in the 34px
+   icon box Leaflet positions. */
+.user-pin__dot {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 2px;
+  border: 4px solid #fff;
+  border-radius: 9999px;
+  animation: user-pin-pulse 2s ease-out infinite;
+}
+
+/* The pulse is a box-shadow spread rather than a pseudo-element: a shadow
+   always paints outside and behind the dot, so the ring can never cover it.
+   The reduced-motion block above collapses this to a still dot. */
+@keyframes user-pin-pulse {
+  0% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 0 0 0 rgb(37 99 235 / 0.5);
+  }
+  70% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 0 0 20px rgb(37 99 235 / 0);
+  }
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 0 0 0 rgb(37 99 235 / 0);
+  }
+}
+
+/* Leaflet gives every <p> in a popup a 1.3em margin and scales the popup's
+   own font up, which is what makes a compact popup tall and airy. The
+   component owns its spacing; the right margin keeps the close button clear
+   of a wrapping title. */
+.incident-map .leaflet-popup-content {
+  margin: 0.75rem 1.75rem 0.75rem 0.875rem;
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.incident-map .leaflet-popup-content p {
+  margin: 0;
+}
+
+/* The app's panel radius, rather than Leaflet's 12px. */
+.incident-map .leaflet-popup-content-wrapper {
+  border-radius: 1rem;
+}
+
 /* The pin's accessible name: read by screen readers, not shown. */
 .incident-pin__name {
   position: absolute;
@@ -136,3 +204,191 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The pin element is Leaflet's marker icon, which Leaflet moves with a
+   transform. position: relative makes it the badge's containing block
+   explicitly instead of relying on the transform doing it. */
+.incident-pin {
+  position: relative;
+}
+
+/* Severity as a letter again: the pin's icon now carries the *kind* of
+   incident, so without this the color would be the only severity cue.
+   White ground, dark glyph, dark ring — the same edge treatment the dot
+   already uses, so it reads on any tile. pointer-events: none keeps the
+   click landing on the pin itself. */
+.incident-pin__badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #fff;
+  border-radius: 9999px;
+  background-color: #fff;
+  color: var(--color-fg, #0f172a);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+/* Map blurb popup styles.
+   Paste at the end of globals.css. If you'd rather not stack a second @theme
+   block down here, move the three --color-map-blurb-* lines up into the
+   existing one at the top of the file. */
+
+@theme inline {
+  --color-map-blurb-surface: oklch(0.99 0.002 260);
+  --color-map-blurb-soft: oklch(0.96 0.007 260);
+  --color-map-blurb-edge: oklch(0.9 0.012 260);
+}
+
+:root {
+  --shadow-map-blurb: 0 8px 24px color-mix(in oklab, var(--color-fg) 18%, transparent);
+}
+
+/* popup shell */
+.incident-map .map-blurb-popup .leaflet-popup-content-wrapper {
+  background: var(--color-map-blurb-surface);
+  color: var(--color-fg);
+  border: 1px solid var(--color-map-blurb-edge);
+  border-radius: 8px;
+  padding: 0;
+  box-shadow: var(--shadow-map-blurb);
+}
+
+.incident-map .map-blurb-popup .leaflet-popup-content {
+  margin: 0;
+  font-family: var(--font-sora), sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.incident-map .map-blurb-popup .leaflet-popup-tip {
+  background: var(--color-map-blurb-surface);
+}
+
+/* close button */
+.incident-map .map-blurb-popup a.leaflet-popup-close-button {
+  top: 9px;
+  right: 9px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-map-blurb-soft);
+  color: var(--color-muted);
+  font-size: 20px;
+  line-height: 24px;
+}
+
+/* card body */
+.map-blurb { padding: 14px; letter-spacing: 0; }
+
+.map-blurb__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-right: 24px;
+}
+
+/* icon tile */
+.map-blurb__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--color-accent-deep);
+  color: var(--color-surface);
+}
+
+/* facility markers use a letter instead of an icon */
+.map-blurb__facility { border-radius: 50%; font-size: 14px; font-weight: 700; }
+
+.map-blurb__heading { min-width: 0; flex: 1; }
+
+.map-blurb__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--color-fg);
+  overflow-wrap: anywhere;
+}
+
+/* category label */
+.incident-map .map-blurb__eyebrow {
+  margin-bottom: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+/* status + reported time */
+.incident-map .map-blurb__subtitle {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+/* address */
+.map-blurb__address {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--color-map-blurb-soft);
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.map-blurb__address svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--color-accent-deep);
+}
+
+.map-blurb__address p { min-width: 0; overflow-wrap: anywhere; }
+
+/* footer: severity pill left, report link right */
+.map-blurb__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-map-blurb-edge);
+}
+
+.map-blurb__footer--end { justify-content: flex-end; }
+
+.map-blurb__severity {
+  padding: 3px 7px;
+  border-radius: 9999px;
+  background: var(--color-tint);
+  color: var(--color-accent-deep);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.incident-map .map-blurb__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--color-accent-deep);
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.incident-map .map-blurb__link:hover { text-decoration: underline; }

@@ -145,6 +145,7 @@ export const RECENT_INCIDENTS_LIMIT = 50;
 export type RecentIncident = {
   id: string;
   title: string;
+  status: IncidentStatus;
   description: string | null;
   severity: IncidentSeverity;
   category: IncidentCategory;
@@ -170,6 +171,7 @@ export async function listRecentIncidents(
     select: {
       id: true,
       title: true,
+      status: true,
       description: true,
       severity: true,
       category: true,
@@ -199,6 +201,8 @@ export async function getIncidentDetail(id: string) {
       severity: true,
       status: true,
       address: true,
+      latitude: true,
+      longitude: true,
       description: true,
       aiSummary: true,
       aiSummaryAt: true,

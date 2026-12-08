@@ -10,9 +10,22 @@ export class DeviceLocationError extends Error {
   }
 }
 
+export type DevicePosition = {
+  coordinates: Coordinates;
+  // The browser's estimate of how far off the point may be, in metres; null
+  // if it reported none.
+  accuracyMeters: number | null;
+};
+
 // Shared by the location picker, the SOS button and the map. Call it only from
 // a user action: browsers penalize permission prompts on page load.
-export function getDeviceLocation(timeoutMs = 10_000): Promise<Coordinates> {
+export async function getDeviceLocation(timeoutMs = 10_000): Promise<Coordinates> {
+  return (await getDevicePosition(timeoutMs)).coordinates;
+}
+
+// The same lookup, with the accuracy the browser reported, for callers that
+// warn about an imprecise fix (the location picker).
+export function getDevicePosition(timeoutMs = 10_000): Promise<DevicePosition> {
   return new Promise((resolve, reject) => {
     // Geolocation needs a secure context (localhost or HTTPS).
     if (typeof navigator === "undefined" || !navigator.geolocation || !window.isSecureContext) {
@@ -21,8 +34,14 @@ export function getDeviceLocation(timeoutMs = 10_000): Promise<Coordinates> {
     }
 
     navigator.geolocation.getCurrentPosition(
-      (position) =>
-        resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+      ({ coords }) =>
+        resolve({
+          coordinates: { latitude: coords.latitude, longitude: coords.longitude },
+          accuracyMeters:
+            typeof coords.accuracy === "number" && Number.isFinite(coords.accuracy) && coords.accuracy >= 0
+              ? coords.accuracy
+              : null,
+        }),
       (error) => {
         const reason: DeviceLocationFailure =
           error.code === error.PERMISSION_DENIED

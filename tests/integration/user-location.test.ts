@@ -20,7 +20,10 @@ vi.mock("../../packages/redis/src/index.ts", () => ({
     store.locations.set(userId, { latitude, longitude });
     return 1;
   },
-  getUserLocation: async (userId: string) => store.locations.get(userId) ?? null,
+  getUserLocation: async (userId: string) => {
+    if (store.fail) throw new Error("upstash: connection refused at https://secret.upstash.io");
+    return store.locations.get(userId) ?? null;
+  },
   getIncidentIdsInRadius: async () => [],
 }));
 
@@ -75,10 +78,21 @@ describe("user location", () => {
   });
 
   it("accepts the inclusive boundaries", async () => {
-    const response = await put({ latitude: 90, longitude: -180 });
+    const response = await put({ latitude: 85.05, longitude: -180 });
 
     expect(response.status).toBe(200);
-    expect(store.locations.get("location-user")).toEqual({ latitude: 90, longitude: -180 });
+    expect(store.locations.get("location-user")).toEqual({ latitude: 85.05, longitude: -180 });
+  });
+
+  // The real store (Redis GEOADD) rejects these, which used to surface as a 500.
+  it.each([90, -85.06])("rejects latitude %s, beyond the geo index's range, with 400", async (latitude) => {
+    const response = await put({ latitude, longitude: 0 });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "VALIDATION_ERROR", message: "Latitude must be between -85.05 and 85.05." },
+    });
+    expect(store.locations.size).toBe(0);
   });
 
   it("replaces the previous location", async () => {
@@ -119,5 +133,37 @@ describe("user location", () => {
     expect(response.status).toBe(500);
     expect(payload).toEqual({ error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });
     expect(JSON.stringify(payload)).not.toContain("upstash");
+  });
+});
+
+// The home map's pin reads the saved point on the server:
+// docs/specs/location/location-on-map.md.
+describe("the saved location the map pins", () => {
+  let getSavedLocation: (userId: string) => Promise<{ latitude: number; longitude: number } | null>;
+
+  beforeAll(async () => {
+    getSavedLocation = (await import("../../packages/domain/src/queries/location")).getSavedLocation;
+  });
+
+  beforeEach(() => {
+    store.locations.clear();
+    store.fail = false;
+  });
+
+  it("returns the point this user saved, and only theirs", async () => {
+    store.locations.set("pin-user", { latitude: 40.7128, longitude: -74.006 });
+    store.locations.set("other-user", { latitude: 34.05, longitude: -118.24 });
+
+    expect(await getSavedLocation("pin-user")).toEqual({ latitude: 40.7128, longitude: -74.006 });
+  });
+
+  it("returns null when the user has saved nothing, so the map draws no pin", async () => {
+    expect(await getSavedLocation("pin-user")).toBeNull();
+  });
+
+  it("returns null rather than throwing when the store is unreachable", async () => {
+    store.fail = true;
+
+    await expect(getSavedLocation("pin-user")).resolves.toBeNull();
   });
 });
