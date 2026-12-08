@@ -166,8 +166,16 @@ export async function runSummaryRound() {
 
 export function startSummaryLoop() {
     const tick = async () => {
-        await runSummaryRound();
-        setTimeout(tick, SUMMARY_INTERVAL_MS);
+        // The next round is scheduled in finally: a round that throws (a lost
+        // database, say) must not take the loop down with it, and an unhandled
+        // rejection here would end the worker process and its job polling too.
+        try {
+            await runSummaryRound();
+        } catch (err) {
+            log.error({ err: String(err) }, "summary round failed - will retry");
+        } finally {
+            setTimeout(tick, SUMMARY_INTERVAL_MS);
+        }
     };
     void tick();
 }

@@ -8,12 +8,16 @@ vi.mock("../../packages/services/src/index", () => ({ summarizeIncident, briefIn
 describe("summary round", () => { 
     let prisma: any;
     let runSummaryRound: any;
+    let startSummaryLoop: any;
+    let SUMMARY_INTERVAL_MS: number;
 
     beforeAll(async () => {
         process.env.PGLITE_DATA_DIR = "memory://";
         delete process.env.DATABASE_URL;
         prisma = (await import("@project/db")).prisma;
-        ({ runSummaryRound } = await import("../../apps/worker/src/summaries"));
+        ({ runSummaryRound, startSummaryLoop, SUMMARY_INTERVAL_MS } = await import(
+            "../../apps/worker/src/summaries"
+        ));
     });
 
     beforeEach(async () => {
@@ -277,6 +281,28 @@ describe("summary round", () => {
 
             expect(briefIncident).not.toHaveBeenCalled();
         });
+    });
+
+    // A throwing round (a lost database, not a rejected model call) must not
+    // end the loop: without the next round there is no retry for anything.
+    it("schedules the next round after one throws", async () => {
+        await prisma.incident.create({
+            data: { title: "Gas Leak", severity: "HIGH", latitude: 40.7, longitude: -74.0 },
+        });
+        summarizeIncident.mockRejectedValue(new Error("database is gone"));
+        const scheduled = vi.spyOn(globalThis, "setTimeout");
+
+        try {
+            startSummaryLoop();
+
+            await vi.waitFor(() =>
+                expect(scheduled).toHaveBeenCalledWith(expect.any(Function), SUMMARY_INTERVAL_MS),
+            );
+        } finally {
+            // the loop is endless; drop the pending round so the run can exit
+            for (const call of scheduled.mock.results) clearTimeout(call.value as any);
+            scheduled.mockRestore();
+        }
     });
 
 });
