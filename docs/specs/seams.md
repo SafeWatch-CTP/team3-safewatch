@@ -26,6 +26,7 @@ production behavior diverge, controlled by configuration, not code branches.
 | Redis (geo index) | **None** — exception, see ADR-0012; tests use an in-memory fake | Upstash Redis | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` |
 | Nearby emergency facilities | Bundled NYC demo fixture | Configured Overpass endpoint | `SAFETY_FACILITIES_OVERPASS_URL` |
 | Address lookup (geocoding) | Bundled NYC demo fixture | Configured Photon endpoint | `GEOCODER_PHOTON_URL` |
+| Web Push | Off: the control says push isn't set up, the worker sends nothing | Browser push services, signed with our VAPID keys | `WEB_PUSH_PUBLIC_KEY` + `WEB_PUSH_PRIVATE_KEY` + `WEB_PUSH_SUBJECT` |
 
 ## Design intent
 
@@ -53,6 +54,8 @@ production behavior diverge, controlled by configuration, not code branches.
   fixture with a configured Overpass provider in deployment.
 - [ADR-0016](../adr/0016-address-lookup-provider.md) — local address
   fixture with a configured Photon provider in deployment.
+- [ADR-0017](../adr/0017-web-push-notifications.md) — Web Push off by
+  default, on with a VAPID key pair.
 
 ## Adding a new seam
 

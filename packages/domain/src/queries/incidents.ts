@@ -7,8 +7,10 @@
  *     - Finds the active incidents near the user so the app can show them as pins on the map.
  *     - Redis finds which incidents are close by, then Postgres gives us their details.
  * 
- * 2. getIncidentById(id)
+ * 2. getIncidentById(id, userId)
  *      - Looks up one incident by its ID, for the detail view when a user taps a pin.
+ *      - Its alerts are only the ones that reached this user: an alert is a
+ *        per-user record (a nearby push carries that user's distance).
  * 
  * 3. listActiveIncidents(input)
  *      - Lists active incidents across the whole city, most severe first, for the home page
@@ -97,10 +99,10 @@ export async function listNearbyIncidents(
   );
 }
 
-export async function getIncidentById(id: string) {
+export async function getIncidentById(id: string, userId: string) {
     return prisma.incident.findUnique({
         where : { id },
-        include : { alerts : true, updates: true },
+        include : { alerts : { where: { logs: { some: { userId } } } }, updates: true },
     });
 }
 

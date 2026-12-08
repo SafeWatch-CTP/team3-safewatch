@@ -15,10 +15,12 @@
     "@azure/storage-queue": "^12.25.0",
     "@project/log": "workspace:*",
     "openai": "^7.69.0",
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/pg": "^8.11.0",
+    "@types/web-push": "^3.6.4",
     "vitest": "^4.0.0"
   }
 }

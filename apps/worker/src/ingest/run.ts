@@ -1,22 +1,29 @@
 // Polling loop for public feeds: docs/specs/incidents/public-feed-ingestion.md
+import type { Incident } from "@project/db";
 import { log } from "@project/log";
 import { upsertIncident, resolveMissing } from "../incidents";
+import { notifyNearbyUsers, type NearbyPushSummary } from "../nearby-push";
 import { fetchNwsRecords } from "./nws";
 import { fetch311Records } from "./nyc311";
 import type { IngestRecord } from "./types";
 
 export const INGEST_INTERVAL_MS = 5 * 60_000;
 
-async function save(records: IngestRecord[]) {
-  let created = 0;
+// Saves the records and appends the ones that were new to `created`.
+async function save(records: IngestRecord[], created: Incident[]) {
+  let count = 0;
   for (const rec of records) {
     try {
-      if ((await upsertIncident(rec)) === "created") created++;
+      const result = await upsertIncident(rec);
+      if (result.outcome === "created") {
+        created.push(result.incident);
+        count++;
+      }
     } catch (err) {
       log.error({ err: String(err), externalId: rec.externalId }, "ingest: record failed to save — skipped");
     }
   }
-  return created;
+  return count;
 }
 
 export interface IngestSources {
@@ -24,10 +31,17 @@ export interface IngestSources {
   nyc311: () => Promise<IngestRecord[]>;
 }
 
-export async function runIngestRound(sources: IngestSources = { nws: fetchNwsRecords, nyc311: fetch311Records }) {
+/** Receives the incidents a round created: docs/specs/alerts/nearby-incident-push.md */
+export type NotifyCreated = (incidents: Incident[]) => Promise<NearbyPushSummary>;
+
+export async function runIngestRound(
+  sources: IngestSources = { nws: fetchNwsRecords, nyc311: fetch311Records },
+  notify: NotifyCreated = notifyNearbyUsers
+) {
+  const createdThisRound: Incident[] = [];
   try {
     const records = await sources.nws();
-    const created = await save(records);
+    const created = await save(records, createdThisRound);
     const resolved = await resolveMissing("nws", records.map((r) => r.externalId));
     log.info({ source: "nws", fetched: records.length, created, resolved }, "ingest round done");
   } catch (err) {
@@ -35,10 +49,19 @@ export async function runIngestRound(sources: IngestSources = { nws: fetchNwsRec
   }
   try {
     const records = await sources.nyc311();
-    const created = await save(records);
+    const created = await save(records, createdThisRound);
     log.info({ source: "nyc311", fetched: records.length, created }, "ingest round done");
   } catch (err) {
     log.error({ err: String(err), source: "nyc311" }, "ingest round failed — will retry");
+  }
+
+  if (createdThisRound.length === 0) return;
+  try {
+    const summary = await notify(createdThisRound);
+    log.info({ incidents: createdThisRound.length, ...summary }, "nearby push done");
+  } catch (err) {
+    // The incidents are saved; only their pushes are lost.
+    log.error({ err: String(err) }, "nearby push failed — incidents kept");
   }
 }
 
