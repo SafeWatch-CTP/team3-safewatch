@@ -20,6 +20,7 @@ import { DeviceLocationError, getDeviceLocation } from "./device-location";
 import { VoiceNoteButton } from "./voice-note-button";
 import { SEVERITY_LABELS } from "../incident_feed/labels";
 import { postSelfReport } from "./report-request";
+import { postVoiceNote } from "./transcribe-request";
 
 type Category = CreateSelfReportInput["category"];
 type Severity = CreateSelfReportInput["severity"];
@@ -114,8 +115,8 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
   const [severity, setSeverity] = useState<Severity>("LOW");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  // The recording is held but not offered back: there is no playback control
-  // and nothing transcribes it yet, so it is dropped when the sheet closes.
+  // The recording is held so a second hold replaces it; there is no playback
+  // control. What it produced lives in `description`, which the person edits.
   const [audio, setAudio] = useState<Blob | null>(null);
   const [status, setStatus] = useState<"idle" | "locating" | "saving">("idle");
   const [error, setError] = useState("");
@@ -133,12 +134,24 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
 
   const busy = status !== "idle";
 
-  function receiveAudio(blob: Blob) {
+  async function receiveAudio(blob: Blob) {
     setAudio(blob);
     setError("");
-    // Transcription has no endpoint yet, so the recording is a prompt for the
-    // person rather than text for the machine. See voice-report.md.
-    setNotice("Recording captured. Type what you said so it reaches the feed.");
+    setNotice("Transcribing what you said…");
+
+    const result = await postVoiceNote(blob);
+    if (!alive.current) return;
+
+    if (!result.ok) {
+      setNotice("");
+      setError(result.message);
+      return;
+    }
+
+    // Never overwrites what the person typed: it fills an empty field and
+    // appends on its own line otherwise. Spec: voice-transcription.md
+    setDescription((current) => (current.trim() ? `${current.trimEnd()}\n${result.text}` : result.text));
+    setNotice("Transcribed. Check it reads right before you send it.");
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
