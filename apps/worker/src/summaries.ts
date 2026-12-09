@@ -7,7 +7,7 @@ import { log } from "@project/log";
 
 export const SUMMARY_INTERVAL_MS = 5 * 60_000;
 const BATCH_SIZE = 20;
-const MIN_BRIEF_DESCRIPTION_CHARS = 200;
+const MIN_BRIEF_DESCRIPTION_CHARS = 120;
 
 // A 401 or a 429 ends the whole round, briefs included: the brief phase would
 // only put the same rejected key in front of the same gateway.

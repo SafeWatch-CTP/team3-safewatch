@@ -13,6 +13,7 @@
   "dependencies": {
     "zod": "^3.24.0",
     "@project/db": "workspace:*",
+    "@project/log": "workspace:*",
     "@project/redis": "workspace:*"
   },
   "devDependencies": {

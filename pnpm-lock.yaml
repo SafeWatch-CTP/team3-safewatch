@@ -261,6 +261,9 @@ importers:
       '@project/db':
         specifier: workspace:*
         version: link:../db
+      '@project/log':
+        specifier: workspace:*
+        version: link:../log
       '@project/redis':
         specifier: workspace:*
         version: link:../redis

@@ -67,7 +67,8 @@ detail view for a reader who wants the fuller picture.
 **What counts a summary** One sentence, at most 200 characters, plain text with no markdown. The service trims surrounding whitespace and truncates at the limit. A response that is empty after trimming is treated as a failure and the field stays null.
 
 **Detailed brief** An incident with enough source material also carries `aiBrief`: two to four sentences connecting what the reports say, including a likely cause where the source text supports one. 
-- A brief is generated only for an `ACTIVE` or `INVESTIGATING` incident with at least one `IncidentUpdate`, or a description of at least 200 characters.  An incident with neither has no brief. The job does not ask for a brief that it cannot ground.
+- A brief is generated only for an `ACTIVE` or `INVESTIGATING` incident with at least one `IncidentUpdate`, or a description of at least 120 characters.  An incident with neither has no brief. The job does not ask for a brief that it cannot ground.
+  The threshold is 120 rather than the summary's 200 because a community report's description is capped at 200 by `CreateSelfReportSchema` (see [self-report](self-report.md)); a gate at 200 would make a hand-written report eligible only at exactly the maximum length.
 - Its input is the incident's title, category, severity, description and the text of every `IncidentUpdate`, oldest first. The claim selects the eligible ids, then one query reads those rows with their reports.
 - A cause is stated only as the source states or supports it, and it is marked as such in the sentence ("reports describe...", "the alert attributes this to.."). The brief names no cause the source text does not contain, and gives no instructions or advice; official guidance is shown from the source's own text, never paraphrased.
 - At most 600 characters. Over that is a failure, not a truncation: a cut-off brief can end mid-clause and change meaning.
