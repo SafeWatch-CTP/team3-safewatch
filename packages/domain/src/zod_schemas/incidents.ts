@@ -1,5 +1,5 @@
 import {z} from "zod";
-import { IncidentCategory, IncidentSeverity, IncidentStatus} from "@project/db"; // Enums needed
+import { IncidentCategory, IncidentSeverity, IncidentStatus, MarkAnswer} from "@project/db"; // Enums needed
 /**
  * INCIDENTS ZOD SCHEMAS (Public / Area-Wide Incident Domain)
  *
@@ -166,3 +166,19 @@ export const CreateSelfReportSchema = z.object({
 });
 
 export type CreateSelfReportInput = z.infer<typeof CreateSelfReportSchema>;
+
+// A Still there / Not there answer: docs/specs/incidents/still-there.md.
+// The position is optional here because the reporter's own Not there needs
+// none; markIncident decides when it is required. Half a position is never
+// meaningful, so the two coordinates come together or not at all.
+export const MarkIncidentSchema = z
+    .object({
+        answer: z.nativeEnum(MarkAnswer),
+        latitude: z.number().min(-90).max(90).optional(),
+        longitude: z.number().min(-180).max(180).optional(),
+    })
+    .refine((v) => (v.latitude === undefined) === (v.longitude === undefined), {
+        message: "Send both latitude and longitude, or neither.",
+    });
+
+export type MarkIncidentInput = z.infer<typeof MarkIncidentSchema>;

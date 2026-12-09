@@ -35,6 +35,8 @@ already open and close them.
   resident report, and passes in whether the viewer is its reporter.
 - `apps/web/app/incident_feed/still-there-buttons.tsx`: the two buttons, the
   position request, the counts line and the live status message.
+- `apps/web/app/incident_feed/mark-request.ts`: the browser's `PUT` and
+  `DELETE`, the wording of the counts line and of each result.
 - `apps/worker/src/expiry.ts`: `startExpiryLoop`, the pass that expires
   unconfirmed resident reports. It is started from `apps/worker/src/index.ts`.
 
@@ -148,8 +150,10 @@ already open and close them.
 - `pnpm vitest run tests/integration/report-expiry.test.ts`: the expiry rows,
   calling the worker's pass directly with a fixed clock.
 - `pnpm vitest run tests/unit/geo.test.ts`: `milesBetween` at the 0.5 mi
-  boundary, plus the distance tile's existing cases now importing it from
-  domain.
+  boundary. The distance tile's existing cases now import it from domain.
+- `pnpm vitest run tests/unit/mark-request.test.ts`: the request shapes (no
+  position on the reporter's own Not there, no body on `DELETE`), refusal
+  messages, and the counts and result wording.
 - Signed-out curl check with `pnpm dev` running:
   `curl -i -X PUT localhost:3000/api/v1/incidents/x/mark -H 'content-type: application/json' -d '{"answer":"NOT_THERE","latitude":40.7,"longitude":-74}'`
   returns 401 and `{ "error": { "code": "UNAUTHORIZED", … } }`.

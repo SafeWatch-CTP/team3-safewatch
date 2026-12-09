@@ -24,7 +24,7 @@ Every incident comes from NWS or 311; a person standing in front of a hazard the
 - Signed out: 401 UNAUTHORIZED. Mirror the shape in contacts/route.ts exactly.
 - Valid report: 201 with the created incident.
 - Validation failure: 400 VALIDATION_ERROR with the first zod issue's message, and nothing written.
-- The system sets, never the client: source, status = ACTIVE, createdAt, the reporter id. externalId stays null — it's the city-feed dedupe key. verifiedAt stays null, which is what makes it a community report rather than a confirmed one.
+- The system sets, never the client: source, status = ACTIVE, createdAt, ttlExpiresAt, the reporter id. externalId stays null — it's the city-feed dedupe key. verifiedAt stays null, which is what makes it a community report rather than a confirmed one.
 - The row is written and its coordinates indexed in Redis. Copy the worker's posture at incidents.ts:24-28: the index failing is logged, not fatal, because Postgres is the source of truth. Say that explicitly, because the alternative (failing the request) is a defensible choice someone will otherwise "fix".
 - The form is reached from a round control on the home map, above the bottom navigation and clear of the SOS dial in its centre. The home page renders the map only for a signed-in user, so a caller who can see the control holds a session. The sheet is a `<dialog>` opened with showModal(), which is what gives it Escape to close and keyboard focus kept inside.
 - The control is a disc carrying a megaphone, with the word "Report" under it, in the bottom navigation's own dark blue gradient so the two read as one set of controls. It is deliberately not red: red is the app's emergency colour and belongs to the SOS dial, and a report is not an emergency call.
@@ -68,7 +68,7 @@ Visibility: other users see it on the feed's next 60-second refresh, not instant
 - Reports carry `source` `USER_REPORT`. The seed's demo reports use a different source value, because the seed deletes by source and must never remove a report made by hand in the browser.
 - `externalId` stays null on a report. It is the public feeds' deduplication key, and a unique constraint shared with user input would let one report block another.
 - `verifiedAt` stays null. It means a public service agency confirmed the event, and nothing about a community report has been confirmed.
-- `ttlExpiresAt` stays null. No code reads that column, so setting it would look like expiry while changing nothing.
+- `ttlExpiresAt` is set to two hours after filing. The worker expires the report then unless someone nearby says it's still there; see [still-there](still-there.md).
 - The form offers `LOW`, `MEDIUM` and `HIGH`. `CRITICAL` belongs to verified agency feeds, so one unverified report cannot outrank a confirmed structural fire with occupants inside.
 - A report is written to Postgres and then indexed in Redis. A failed index is logged and the request still succeeds, because Postgres is the source of truth and the feed reads it directly; only radius search is degraded until the next write. This matches the ingest worker's posture and the dependency accepted in [ADR-0012](../../adr 0012-upstash-redis-cloud-dependency.md).
 - Reports are not deduplicated. Ten people reporting one pothole produce ten incidents; clustering is a map concern with no spec yet.
@@ -87,7 +87,7 @@ answer.
 - Notifying nearby users when a report lands — see [alert-feed](../alerts/alert-feed.md).
 - A generated title or summary from the reporter's text; no spec yet, despite the forward reference in `apps/migrate/src/dispatch-csv.ts`.
 - Clustering or deduplicating reports of the same hazard; no spec yet.
-- Editing the status of a report as it develops, and who may resolve one; no spec yet.
+- Closing a report, by its reporter, by people nearby, or by expiry; see [still-there](still-there.md). Editing a report's other fields as it develops; no spec yet.
 - The feed and detail views a report appears in — see [incident-feed](incident-feed.md).
 - The map and its pins — see [incident-map](incident-map.md).
 - The JSON nearby and detail APIs — see [nearby-and-detail](nearby-and-detail.md).

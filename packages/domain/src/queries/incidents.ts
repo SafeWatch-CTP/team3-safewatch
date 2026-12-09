@@ -25,7 +25,8 @@
  *
  * 6. createSelfReport(userId, input)
  *      - Writes one community report filed by a signed-in user and indexes its
- *        coordinates, for POST /api/v1/incidents.
+ *        coordinates, for POST /api/v1/incidents. It expires REPORT_TTL_MS
+ *        after filing unless someone nearby says it's still there.
  *
  */
 
@@ -38,6 +39,7 @@ import {
   ListNearbyIncidentsInput,
   ListRecentIncidentsInput,
 } from "../zod_schemas/incidents";
+import { REPORT_TTL_MS } from "./incident-marks";
 
 
 // Marks an incident as filed by a user, not ingested from a public feed
@@ -220,6 +222,12 @@ export async function getIncidentDetail(id: string) {
       aiBrief: true,
       aiBriefAt: true,
       createdAt: true,
+      // Still there / Not there (docs/specs/incidents/still-there.md). The
+      // page turns reporterId into "is this the viewer?" and never sends it on.
+      source: true,
+      reporterId: true,
+      lastConfirmedAt: true,
+      ttlExpiresAt: true,
       updates: {
         select: { id: true, message: true, createdAt: true },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -234,6 +242,10 @@ export async function getIncidentDetail(id: string) {
  */
 
 export async function createSelfReport(userId: string, input: CreateSelfReportInput) {
+  // One instant for filing and expiry, so the report lives exactly
+  // REPORT_TTL_MS rather than that minus the database's clock skew.
+  const now = new Date();
+
   // Fields are listed rather than spread so a later schema addition cannot
   // reach a column without someone deciding it should.
   const incident = await prisma.incident.create({
@@ -247,11 +259,14 @@ export async function createSelfReport(userId: string, input: CreateSelfReportIn
       longitude: input.longitude,
       // Set here, never from the body: source marks the row as filed by a
       // user rather than ingested, and the reporter is the session user.
-      // status and createdAt take their schema defaults; externalId,
-      // verifiedAt and ttlExpiresAt stay null.
+      // externalId and verifiedAt stay null. The worker expires the report
+      // at ttlExpiresAt unless a Still there pushes it later
+      // (docs/specs/incidents/still-there.md).
       source: USER_REPORT_SOURCE,
       reporterId: userId,
       status: IncidentStatus.ACTIVE,
+      createdAt: now,
+      ttlExpiresAt: new Date(now.getTime() + REPORT_TTL_MS),
     },
     select: {
       id: true,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { distanceLabel, milesBetween } from "../../apps/web/app/incident_feed/distance";
+import { milesBetween } from "../../packages/domain/src/geo";
+import { distanceLabel } from "../../apps/web/app/incident_feed/distance";
 
 // Landmarks with distances that can be checked against a map.
 const TIMES_SQUARE = { lat: 40.758, lng: -73.9855 };

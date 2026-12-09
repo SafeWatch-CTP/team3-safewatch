@@ -1,20 +1,7 @@
-// Straight-line distance between two points, and the wording for it. Pure, so
-// the unit tests cover it without a browser or a geolocation stub.
+// The wording for a straight-line distance. Pure, so the unit tests cover it
+// without a browser or a geolocation stub. The distance itself is
+// milesBetween in @project/domain/src/geo.
 // Behavior: docs/specs/location/distance-to-incident.md.
-
-const EARTH_RADIUS_MILES = 3958.8;
-
-const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
-
-/** Great-circle miles between two points. */
-export function milesBetween(aLat: number, aLng: number, bLat: number, bLng: number): number {
-  const deltaLat = toRadians(bLat - aLat);
-  const deltaLng = toRadians(bLng - aLng);
-  const haversine =
-    Math.sin(deltaLat / 2) ** 2 +
-    Math.cos(toRadians(aLat)) * Math.cos(toRadians(bLat)) * Math.sin(deltaLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_MILES * Math.asin(Math.sqrt(haversine));
-}
 
 /**
  * Under a tenth of a mile the exact figure says more than it knows, so it

@@ -48,6 +48,9 @@ model User {
     // Back relation: community reports this user filed
     reportedIncidents Incident[]
 
+    // Back relation: this user's Still there / Not there answers
+    incidentMarks IncidentMark[]
+
 
 }
 

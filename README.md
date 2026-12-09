@@ -32,6 +32,10 @@ minute while the server wakes up)
   ([report](docs/specs/incidents/self-report.md),
   [voice](docs/specs/incidents/voice-report.md),
   [transcription](docs/specs/incidents/voice-transcription.md)).
+- **Still there / Not there.** People near a resident's report can confirm
+  it or say it's gone. Three "Not there" answers, or the reporter's own,
+  close it, and a report nobody confirms for two hours expires
+  ([spec](docs/specs/incidents/still-there.md)).
 - **Nearby-incident push notifications.** Turn them on and you get a push
   when a new incident is reported within 1 mile of your saved location. Past
   alerts are listed on the Alerts tab

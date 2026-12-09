@@ -7,6 +7,7 @@ export {
   IncidentStatus,
   IncidentSeverity,
   IncidentCategory,
+  MarkAnswer,
   Relationship,
   AlertSeverity,
   AlertLifecycleStatus,
