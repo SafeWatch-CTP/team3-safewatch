@@ -1,120 +1,121 @@
-# Starter Skeleton — C12 Fall 2026
+# SafeWatch
 
-Use this template, its your app now.
+A live safety map for New York City residents. It shows police, fire, 311
+and weather incidents near you as they're reported, so you can avoid them.
 
-(And when it *is* your app — named, with a feature or two shipped — replace
-this file: `cp README.template.md README.md`, fill in the placeholders, land
-it as a PR. This page is the starter's README, not your project's. See
-[README.template.md](README.template.md).)
+**Live:** <https://safewatch.icysand-4ab7687b.canadacentral.azurecontainerapps.io/>
+(sign in with GitHub; the first load after a quiet spell can take up to a
+minute while the server wakes up)
 
-The layers of a real web application exists in this repo — a page, an API,
-a database, tests, CI. All of it minimal. **You will work in
-layers we haven't studied yet. That's not a gap in the plan; that's the job.**
-Each week of class goes deep on one layer that's already here under your feet.
+## What it does
 
-## Get running (no Docker, no installs beyond Node)
+- **Incident map.** The home screen is a full-screen street map of active
+  incidents. Each pin shows what happened and how serious it is
+  ([spec](docs/specs/incidents/incident-map.md),
+  [pins](docs/specs/incidents/incident-pin.md)).
+- **Nearby emergency services.** Police stations, fire stations and
+  emergency departments can be shown on the map
+  ([spec](docs/specs/location/nearby-emergency-services.md)).
+- **Your location.** Set it from your device or by typing an address. The
+  map pins it and centers on it
+  ([spec](docs/specs/location/user-location.md),
+  [map pin](docs/specs/location/location-on-map.md)).
+- **Incident feed.** Recent incidents newest first, filterable by category.
+  Each one opens a detail page showing how far away it is
+  ([feed](docs/specs/incidents/incident-feed.md),
+  [detail](docs/specs/incidents/nearby-and-detail.md),
+  [distance](docs/specs/location/distance-to-incident.md)).
+- **AI summaries.** Each incident gets a one-sentence plain-language summary
+  ([spec](docs/specs/incidents/ai-incident-summary.md)).
+- **Report an incident.** Signed-in users can file a report, optionally by
+  holding a button to record a voice note that becomes editable text
+  ([report](docs/specs/incidents/self-report.md),
+  [voice](docs/specs/incidents/voice-report.md),
+  [transcription](docs/specs/incidents/voice-transcription.md)).
+- **Nearby-incident push notifications.** Turn them on and you get a push
+  when a new incident is reported within 1 mile of your saved location. Past
+  alerts are listed on the Alerts tab
+  ([push](docs/specs/alerts/nearby-incident-push.md),
+  [alerts](docs/specs/alerts/alert-feed.md)).
+- **SOS and emergency contacts.** The SOS button calls 911 (EMS, police,
+  fire) or opens your saved emergency contacts
+  ([contacts](docs/specs/contacts/emergency-contact-form.md)).
+- **Automatic incident ingestion.** The background worker pulls New York
+  weather alerts and NYC 311 reports every 5 minutes
+  ([spec](docs/specs/incidents/public-feed-ingestion.md)).
+
+It works on phones, tablets and desktops. Phones get a bottom nav bar;
+wider screens get a side rail
+([page shell](docs/specs/design-system.md#the-page-shell)).
+
+**Not built yet:** texting your emergency contacts from SOS. The API
+records one SMS alert per contact
+([spec](docs/specs/alerts/trigger-sos.md)), but nothing sends them yet and
+the SOS button doesn't call it.
+
+## Run it locally
+
+No Docker and no cloud account needed. Everything installs from npm.
 
 ```bash
 pnpm install
-pnpm prisma:generate     # builds the typed database client (empty schema — example branches add models)
-pnpm dev                 # starts web + YOUR OWN Postgres server + Azurite
+pnpm prisma:generate     # typed DB client
+pnpm dev                 # web + worker + your own Postgres + Azurite
+pnpm db:seed             # demo data (run while dev is running)
 ```
 
-`pnpm dev` starts **four processes**: the Next.js app, the background worker,
-a real PostgreSQL server that npm installed for you (data in `.pgdata/`,
-migrations auto-apply on boot), and Azurite (local Azure blob + queue storage,
-data in `.azurite/`).
+Check it worked: `http://localhost:3000/api/health` should return
 
-Check it worked: `http://localhost:3000/api/health`
-says `{"status":"ok","db":"ok","safetyFacilities":{"source":"sample","status":"ok"}}`.
-
-## The map
-
-```
-browser ──fetch────▶ apps/web/app/api/health/route.ts
-                ───▶ packages/db ──▶ YOUR Postgres server (:5433)
-                ───▶ packages/services (queue + storage + notify + facilities)
-                    apps/worker
-                    polls queue, processes jobs
+```json
+{"status":"ok","db":"ok","safetyFacilities":{"source":"sample","status":"ok"},"geocoder":{"source":"sample","status":"ok"},"push":{"source":"off","status":"ok"}}
 ```
 
-Every cloud dependency follows the same pattern — a **seam**: local stand-in by
-default, real Azure when an env var says so. See `docs/specs/seams.md`.
+Signing in needs a GitHub OAuth app (`AUTH_SECRET`, `GITHUB_ID`,
+`GITHUB_SECRET`). Saving locations needs Upstash Redis
+(`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Copy what you need
+from [`.env.example`](.env.example) into `apps/web/.env.local`.
+Facilities, geocoding, push, AI summaries and voice transcription fall back
+to local stand-ins when their variables are unset.
 
-## The monorepo layout
+Before pushing, run `pnpm test && pnpm typecheck && pnpm build`. All
+commands are in `package.json`.
 
-```
-apps/                           # deployable processes
-├── web/                        #   Next.js app (the UI)
-├── worker/                     #   background worker
-├── db-server/                  #   dev-only Postgres host (replaced by Azure in Week 10)
-└── migrate/                    #   migration CLI + seed script
+## How it's built
 
-packages/                       # shared libraries
-├── db/                         #   Prisma schema + client + apply-migrations
-├── services/                   #   external adapters (Azure, OpenStreetMap)
-├── domain/                     #   Zod schemas + queries (web-only)
-├── log/                        #   pino logger
-└── auth/                       #   GitHub OAuth + database-backed sessions
-```
+A pnpm/Turborepo monorepo in TypeScript:
 
-**Apps** are deployable. **Packages** are shared — no app imports from another app.
-Every package has a README explaining its role.
+- **Web app:** Next.js with Leaflet maps.
+- **Worker:** ingests the public feeds, writes AI summaries and sends push
+  notifications.
+- **Data:** Postgres via Prisma holds users, incidents, alerts and contacts.
+  Upstash Redis keeps the geo index used for "near me" lookups.
 
-**Example branches** add their own models, API routes, workers, and feature specs
-under `docs/specs/<domain>/`.
+Locally, Postgres and Azure Storage run as npm-installed stand-ins. In
+production, the app runs on Azure Container Apps against a managed Azure
+Postgres, and the same code just reads a different `DATABASE_URL`.
 
-## Rules of the road
+The docs are organized by the question you're asking:
 
-- Work on a branch; open a PR; your pod reviews it with the checklist. Every PR gets
-  a green check or a red X from CI — red means fix it before asking for review.
-- **No AI-generated code gets merged unread.** You own every line in your PR.
-- Stuck 15 minutes? Pod thread → stand-up → TA → office hours. In that order.
+- [`docs/specs/`](docs/specs/): how each feature behaves.
+- [`docs/adr/`](docs/adr/): decisions and why they were made.
+- [`docs/postmortems/`](docs/postmortems/): bug history.
+- [`docs/runbooks/`](docs/runbooks/): operational procedures.
 
-## Commands
+Start at [`docs/README.md`](docs/README.md).
 
-| Command | What it does |
-|---|---|
-| `pnpm dev` | Start all four processes: web + worker + Postgres + Azurite |
-| `pnpm dev:web` | Next.js app only |
-| `pnpm worker` | Background worker only |
-| `pnpm db:dev` | Dev Postgres server only |
-| `pnpm azurite` | Azure storage emulator only |
-| `pnpm test` | Run all unit tests (what CI runs) |
-| `pnpm test:integration` | Run integration tests against PGlite |
-| `pnpm typecheck` | TypeScript, strict, for every package |
-| `pnpm db:migrate` | Apply migrations over the wire |
-| `pnpm db:reset` | Nuke local DB, re-migrate |
-| `pnpm prisma:generate` | Regenerate the Prisma client |
+## Team
 
-## OpenCode agents
+- Alexander Chalif — [@achalif](https://github.com/achalif)
+- Zihao Chen — [@Lenfried](https://github.com/Lenfried)
+- Yewon Cho — [@yewon041](https://github.com/yewon041)
+- Xiomara Estevez — [@XiomaraCs](https://github.com/XiomaraCs)
 
-This repo ships with opencode agent files in `.opencode/`. The default agent is
-`mentor` — a teaching-mode agent that explains rather than edits. Switch to
-`build` when you want to execute a plan. The `@project` scope is a placeholder;
-replace it via search-and-replace across all `package.json` files.
+## Contributing
 
-## FAQ
+Workflow, ground rules and the documentation system are in
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Conventions for coding agents are in
+[`AGENTS.md`](AGENTS.md).
 
-**Why am I running my own database server?** Because databases ARE servers —
-one process owns the data files, everything else (the web app, the worker,
-`psql`) connects as a client. npm installed a real PostgreSQL for you
-(`apps/db-server/` runs it; data in `.pgdata/`; `db:reset` nukes it). In
-Week 10 you swap YOUR server for Azure's managed one by setting a single env
-var (`DATABASE_URL`) — same wire protocol, same driver, same code. Tests skip
-the server entirely and run PGlite (Postgres-in-WebAssembly) in memory —
-that's the third door in `packages/db/src/client.ts`.
+---
 
-**What's Azurite?** Microsoft's official storage emulator, running from npm —
-fake Azure Blob + Queue storage on your laptop (data in `.azurite/`). Attached
-images and job messages live in its blob / queue stores. In Week 10, one env var
-points the same code at real Azure Storage.
-
-**Why is there stuff in here we haven't learned?** Because that's what every
-codebase you'll ever be hired into looks like. Use AI to read it — then verify
-what it tells you by running the code. That habit is the whole course.
-
-**Where are the example apps?** This is the boilerplate `main` branch — empty
-schema, generic infrastructure. Switch to an `example/*` branch to see a
-working application built on the same skeleton. Each example branch has its
-own feature specs in `docs/specs/<domain>/`.
+<sub>Built on the CTP C12 full-stack starter: Next.js · Prisma · Postgres · Azure.</sub>
