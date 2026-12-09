@@ -128,7 +128,10 @@ export default async function IncidentDetailPage({
           <DistanceTile latitude={incident.latitude} longitude={incident.longitude} />
         </div>
 
-        {incident.description && (
+        {/* The brief restates the description, so showing both prints the same
+            event twice. The description stays on an incident with no brief,
+            which is where it is the only narrative there is. */}
+        {incident.description && !incident.aiBrief && (
           <section aria-labelledby="incident-description" className="mt-7">
             <h2 id="incident-description" className={sectionLabel}>Details</h2>
             <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-fg/85">

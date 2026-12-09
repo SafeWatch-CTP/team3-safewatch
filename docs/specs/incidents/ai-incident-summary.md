@@ -80,7 +80,8 @@ detail view for a reader who wants the fuller picture.
 - The feed reads `aiSummary` through `listRecentIncidents`; the detail view reads both fields through `getIncidentDetail`. Neither adds a query.
 - A card with a summary shows it in the card body in place of the description, and carries the "AI summary" chip in its footer.
 - A card whose `aiSummary` is null shows the description and no chip, so the chip appears only where a generated sentence exists. Because every incident is eventually summarized, this is a transient state.
-- The brief appears only on the detail view, under the heading "AI brief" with the incident's own reports visible on the same page so a reader can check against what it was built from. No card ever shows it. 
+- The brief appears only on the detail view, under the heading "AI brief" with the incident's own reports visible on the same page so a reader can check against what it was built from. No card ever shows it.
+- Where a brief exists the detail view does not also print the description under "Details": the brief restates it, and the two together print the same event twice. The description still shows on an incident with no brief, where it is the only narrative on the page. The timeline stays visible either way, so a reader can still check the brief against the reports.
 - An incident with neither summary nor description shows neither line. No placeholder, no spinner, no "Summary pending".
 - Signed-out access, an unknown id and a malformed id behave exactly as [incident-feed.md](incident-feed.md) states. This behavior adds no route and no new failure mode. 
 
