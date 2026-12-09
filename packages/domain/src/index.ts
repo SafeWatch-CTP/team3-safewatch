@@ -23,3 +23,4 @@ export * from "./queries/location";
 export * from "./zod_schemas/location";
 export * from "./queries/push";
 export * from "./zod_schemas/push";
+export * from "./zod_schemas/transcription";
