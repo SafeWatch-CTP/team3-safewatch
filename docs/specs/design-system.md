@@ -159,7 +159,7 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 | Width | Nav | Content |
 |---|---|---|
 | Under 768px (phone) | A dock along the bottom, centered, at most 369px wide | One column, `max-w-phone` (393px), centered, 16px gutters, 96px of clearance above the dock |
-| 768px and up (tablet, desktop) | A rail down the left edge, 96px wide, 12px in from the top, bottom and left. Tabs are stacked; SOS sits at the foot | Starts 36px right of the rail, with a 32px right gutter. Capped at `max-w-6xl` (1152px), centered in the space beside the rail |
+| 768px and up (tablet, desktop) | A rail down the left edge, 96px wide, 12px in from the top, bottom and left. Tabs are stacked; SOS sits at the foot. When the viewport is too short to fit them all, the rail scrolls rather than pushing SOS off-screen | Starts 36px right of the rail, with a 32px right gutter. Capped at `max-w-6xl` (1152px), centered in the space beside the rail |
 | 1024px and up | The same rail | Incident feed: cards in two columns |
 
 - **One nav, two placements.** The dock and the rail are the same

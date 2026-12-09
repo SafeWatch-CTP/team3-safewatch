@@ -22,9 +22,11 @@ export function BottomNav() {
         // A dock along the bottom on phones; from md a rail down the left
         // (docs/specs/design-system.md, "The page shell"). The grid placement
         // that puts SOS in the dock's middle is inert in the rail's flex column,
-        // so there SOS falls to the foot in DOM order.
-        <nav aria-label= "Primary" className= "fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[369px] md:top-3 md:left-3 md:translate-x-0 md:w-24 md:max-w-none md:py-4 rounded-[22px] bg-linear-to-b from-accent-deep to-nav-deep px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_8px_28px_rgba(16,48,127,0.45)]">
-            <ul className = "grid grid-cols-5 items-center md:flex md:h-full md:flex-col md:items-stretch md:gap-2">
+        // so there SOS falls to the foot in DOM order. In a viewport too short
+        // for the whole rail (a phone held landscape) the rail scrolls, so SOS
+        // is never pushed off the bottom of a fixed element.
+        <nav aria-label= "Primary" className= "fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[369px] md:top-3 md:left-3 md:translate-x-0 md:w-24 md:max-w-none md:py-4 md:overflow-y-auto md:overscroll-contain rounded-[22px] bg-linear-to-b from-accent-deep to-nav-deep px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_8px_28px_rgba(16,48,127,0.45)]">
+            <ul className = "grid grid-cols-5 items-center md:flex md:min-h-full md:flex-col md:items-stretch md:gap-2">
                 {icons.map((item, i) => {
                     const isActive = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
                     return (
