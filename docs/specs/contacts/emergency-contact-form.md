@@ -50,6 +50,10 @@ holding the form, pre-filled with that contact. Save sends `PUT` to
 row shows the new values. Closing the sheet — its close button, Escape, or
 tapping outside — discards any changes.
 
+**The sheet is capped at 85% of the viewport height and scrolls inside that
+cap.** Without the scroll it clips instead, which on a short window puts Save
+out of reach with no way to get to it.
+
 **While a request is in flight** the Save button is disabled and dimmed, so a
 second click cannot send the same contact twice.
 
