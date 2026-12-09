@@ -24,8 +24,8 @@ Someone standing in front of a hazard has one hand free and no patience for typi
 - Two presses never build two recorders, and one recording delivers exactly one blob however many times stop is called.
 - A recording that produced no data delivers nothing, so there is no zero-byte blob downstream.
 - The container is whichever of `audio/webm;codecs=opus`, `audio/mp4` or `audio/webm` the browser supports, in that order. The chosen type travels with the blob and is never renamed.
-- A finished recording is held in the form and never played back: there is no playback control, because nothing yet turns the audio into anything the reader can use. It is not sent anywhere either, so the audio is dropped when the sheet closes.
-- The form reports a capture only when one happened. A cancelled, denied or empty recording delivers nothing, so the "Recording captured" line never appears for a gesture that produced no audio.
+- A finished recording is held in the form and never played back: there is no playback control, because the words it produced are on screen in the description field, which is the reader-usable form of it. The blob itself is posted for transcription and then dropped; it is never stored. See [voice-transcription](voice-transcription.md).
+- The form reports a capture only when one happened. A cancelled, denied or empty recording delivers nothing, so no transcription is attempted and no status line appears for a gesture that produced no audio.
 - The screen covers the app: a microphone disc, an animated bar field, a live `mm:ss` timer and a Cancel control. There is no Stop control, because releasing the disc is what stops it.
 - The bar field is decorative. It animates on a fixed pattern and does not measure what the microphone hears; it is grey and still until the disc is held, and the app's reduced-motion rule stops it entirely.
 - The key that started a recording is watched on the document as well as on the disc, so a release still lands if focus has moved.
@@ -59,14 +59,13 @@ Someone standing in front of a hazard has one hand free and no patience for typi
 
 ## Constraints & decisions
 - The microphone lifecycle lives in a plain module, not a hook, so the ordering that matters (release during the permission prompt, cancel before the first chunk) is unit testable without a browser.
-- The recording is discarded rather than uploaded. Sending it needs somewhere to put it and a transcription seam, and neither has a spec; shipping the capture first keeps the dead end visible rather than inventing a storage decision.
-- There is no duration or size limit. Nothing consumes the audio yet, so a cap would be a guess at a constraint the transcriber has not stated. A limit belongs with the endpoint that receives it.
+- The recording is uploaded for transcription and then dropped, never stored. Capture shipped before transcription existed, which kept the dead end visible rather than inventing a storage decision; the endpoint that now receives it still stores nothing, so no blob container or retention decision was needed. See [voice-transcription](voice-transcription.md).
+- There is no duration or size limit in the recorder. The limit belongs with the endpoint that receives the audio, and [voice-transcription](voice-transcription.md) sets it: the form checks the blob against that one cap before sending.
 - The button is typed against `AudioRecorder`, a structural subset of `MediaRecorder`. The real one is cast at the single call site; the fake in the test satisfies the same subset, which is what lets the test exist at all.
 - Status is announced with `aria-live="polite"` on the label rather than a separate live region, so a screen reader hears the state change on the control the person is holding.
 
 ## Out of scope
-- Turning the recording into text. The `transcribeAudio` seam and a `/api/transcribe` endpoint have no spec yet; until one exists the person types the description themselves.
-  The screen carries an "AI transcription" chip ahead of that work, so what it advertises is not yet what it does. The chip is deliberate, not a stale label.
+- Turning the recording into text, which [voice-transcription](voice-transcription.md) owns: the endpoint, the gateway seam and what lands in the description field. This spec covers the capture only. The screen's "AI transcription" chip now names behavior that exists.
 - Rendering the recording view's four controls under test. The repo has no DOM test environment, so the view is covered by the manual drill rather than by `tests/unit`; adding one is a dependency decision, not an oversight.
 - Storing audio with the incident: no column, no blob container and no retention decision.
 - Photo and file attachments, which [self-report](self-report.md) also lists as out of scope.

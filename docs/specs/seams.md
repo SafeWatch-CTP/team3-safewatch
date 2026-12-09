@@ -27,6 +27,7 @@ production behavior diverge, controlled by configuration, not code branches.
 | Nearby emergency facilities | Bundled NYC demo fixture | Configured Overpass endpoint | `SAFETY_FACILITIES_OVERPASS_URL` |
 | Address lookup (geocoding) | Bundled NYC demo fixture | Configured Photon endpoint | `GEOCODER_PHOTON_URL` |
 | Web Push | Off: the control says push isn't set up, the worker sends nothing | Browser push services, signed with our VAPID keys | `WEB_PUSH_PUBLIC_KEY` + `WEB_PUSH_PRIVATE_KEY` + `WEB_PUSH_SUBJECT` |
+| AI gateway (summaries, voice note transcription) | Deterministic stand-ins: a summary built from the incident's own fields, a fixed transcript, no network call | An OpenAI-compatible gateway | `SUMMARY_API_KEY` + `SUMMARY_BASE_URL` + `SUMMARY_MODEL` + `TRANSCRIBE_MODEL` |
 
 ## Design intent
 
