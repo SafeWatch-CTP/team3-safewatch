@@ -65,6 +65,10 @@
 
   --container-phone: 393px;
   --animate-sheet-up: sheet-up 0.25s ease-out;
+  /* The voice recorder's exit, slightly quicker than its entrance: leaving
+     should feel lighter than arriving. */
+  --animate-sheet-down: sheet-down 0.2s ease-in forwards;
+  --animate-fade-out: fade-out 0.2s ease-in forwards;
   --animate-pop-in: pop-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
   --animate-jump-up: jump-up 0.45s cubic-bezier(0.34, 1.3, 0.64, 1) backwards;
   --animate-fade-in: fade-in 0.2s ease-out;
@@ -87,6 +91,16 @@
 @keyframes sheet-up {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+
+@keyframes sheet-down {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes pop-in {
