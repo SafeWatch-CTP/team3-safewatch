@@ -1,7 +1,9 @@
 // The full-bleed frame. The map is `fixed` rather than a child of the page
 // column because the app shell's padding lives on <body>; fixed positioning
 // escapes it without a child hardcoding the shell's own padding values.
-// left-1/2 + max-w-phone keeps the map inside the phone column on desktop.
+// Under md, left-1/2 + max-w-phone keeps the map inside the phone column; from
+// md it fills the viewport right of the nav rail (12px inset + 96px rail +
+// 12px gap): docs/specs/design-system.md, "The page shell".
 import { FacilitiesCoachmark } from "./facilities-coachmark";
 import { IncidentMapFullscreen } from "./incident-map-fullscreen";
 import { mapSummary, type MapIncident } from "./incident-map-model";
@@ -12,7 +14,7 @@ import { ReportFab } from "./report-fab";
 
 // The frame itself, shared by the screen and its loading skeleton.
 const FRAME =
-  "fixed inset-y-0 left-1/2 z-0 w-full max-w-phone -translate-x-1/2 overflow-hidden";
+  "fixed inset-y-0 left-1/2 z-0 w-full max-w-phone -translate-x-1/2 overflow-hidden md:left-30 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
 
 const HEADING_ID = "incident-map-heading";
 const HELP_ID = "incident-map-help";

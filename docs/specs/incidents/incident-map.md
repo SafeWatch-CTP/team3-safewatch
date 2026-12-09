@@ -86,6 +86,10 @@ doesn't lose anything.
 - The map's own zoom and locate controls replace Leaflet's, in the app's
   navy, down the right-hand side. The facility switch and key sit in the
   bottom-left corner. Both clear the nav dock.
+- Under 768px the frame is the phone column. From 768px it fills the
+  viewport to the right of the nav rail, and the facility stack and
+  attribution drop to the bottom edge, with no dock to clear; see "The page
+  shell" in [design-system](../design-system.md).
 - Tiles come from OpenStreetMap, and the map shows the OpenStreetMap
   attribution.
 - Scrolling with the mouse wheel over the map scrolls the page; it doesn't

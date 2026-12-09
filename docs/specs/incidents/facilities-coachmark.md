@@ -37,7 +37,9 @@ immediately; it does not come back for the rest of the session.
   police, fire and emergency departments near you."
 - A close button whose accessible name is "Close", placed top right.
 - It sits to the left of the P/F/E control with a pointer aimed at it, so the
-  control it describes is the one the eye lands on next.
+  control it describes is the one the eye lands on next. From 768px, where
+  the map is wide, it sits directly above the P/F/E switch in the bottom-left
+  corner with the pointer aimed down at it.
 
 **Dismissing it, and the map afterwards**
 - The close button, Escape, and a click or tap anywhere outside the dialog

@@ -59,7 +59,7 @@ export default async function IncidentDetailPage({
   const updates = [...incident.updates].reverse();
 
   return (
-    <main className="min-h-dvh bg-surface px-2 pt-2 pb-6">
+    <main className="min-h-dvh bg-surface px-2 pt-2 pb-6 md:mx-auto md:max-w-3xl">
       <div className="-mx-2 min-h-[calc(100dvh-10.5rem)] rounded-3xl border border-border bg-surface p-4 shadow-[0_8px_32px_rgba(15,23,42,0.07)]">
         {/* top bar */}
         <Link

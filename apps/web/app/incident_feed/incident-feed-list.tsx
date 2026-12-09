@@ -86,7 +86,8 @@ export async function IncidentFeedList({
     <div className="space-y-3">
       <FeedCountBar count={incidents.length} filtered={Boolean(category)} />
 
-      <ul className="space-y-3">
+      {/* Two columns of cards from lg: docs/specs/design-system.md, "The page shell". */}
+      <ul className={CARD_GRID_CLASS}>
         {incidents.map((incident) => {
           const art = categoryArt(incident.category);
           const severity = String(incident.severity).toUpperCase();
@@ -96,7 +97,7 @@ export async function IncidentFeedList({
             <li key={incident.id}>
               <Link
                 href={`/incident_feed/${incident.id}${query}`}
-                className="block rounded-[20px] border border-[#E8E8ED] bg-white p-4 shadow-[0_2px_8px_rgba(16,24,64,0.06)] transition hover:border-[#C9D2F5] hover:shadow-[0_6px_18px_rgba(59,91,219,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB]"
+                className="block rounded-[20px] border border-[#E8E8ED] bg-white p-4 lg:h-full shadow-[0_2px_8px_rgba(16,24,64,0.06)] transition hover:border-[#C9D2F5] hover:shadow-[0_6px_18px_rgba(59,91,219,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB]"
               >
                 <div className="flex gap-3">
                   <span
@@ -207,6 +208,8 @@ function FeedCountBar({ count, filtered }: { count: number; filtered: boolean })
   );
 }
 
+const CARD_GRID_CLASS = "space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0";
+
 // Same footprint as three cards, so nothing jumps when the list arrives.
 export function IncidentFeedListSkeleton() {
   return (
@@ -216,12 +219,14 @@ export function IncidentFeedListSkeleton() {
       </p>
       <div aria-hidden="true" className="space-y-3">
         <div className="-mx-3 h-[41px] border-y border-[#E4E7F4] bg-[#F6F7FD]" />
-        {[0, 1, 2].map((row) => (
-          <div
-            key={row}
-            className="h-[188px] animate-pulse rounded-[20px] border border-[#E8E8ED] bg-white/70 shadow-[0_2px_8px_rgba(16,24,64,0.06)]"
-          />
-        ))}
+        <div className={CARD_GRID_CLASS}>
+          {[0, 1, 2].map((row) => (
+            <div
+              key={row}
+              className="h-[188px] animate-pulse rounded-[20px] border border-[#E8E8ED] bg-white/70 shadow-[0_2px_8px_rgba(16,24,64,0.06)]"
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

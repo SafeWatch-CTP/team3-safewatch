@@ -750,14 +750,14 @@ export function IncidentMapLeaflet({
 
   // Full-bleed fills its frame and floats the facility panel over the map; in
   // page mode everything stacks as before. mb-24 keeps Leaflet's attribution
-  // clear of the nav dock.
+  // clear of the nav dock; from md the nav is a rail on the left instead.
   return (
     <div className="relative h-full w-full">
       <MapContainer
         {...viewProps}
         scrollWheelZoom={false}
         zoomControl={false}
-        className="incident-map isolate h-full w-full [&_.leaflet-bottom]:mb-24"
+        className="incident-map isolate h-full w-full [&_.leaflet-bottom]:mb-24 md:[&_.leaflet-bottom]:mb-0"
       >
         <MapControls />
         <MapKeyboardAndName labelledBy={labelledBy} describedBy={describedBy} />
@@ -838,8 +838,10 @@ export function IncidentMapLeaflet({
 
 
       {/* The bottom-left stack: what the layer has to say, its key, and the
-          switch that turns it on, clear of the nav dock. */}
-      <div className="absolute inset-x-3 bottom-28 z-10 space-y-2">
+          switch that turns it on, clear of the nav dock. The stack spans the
+          map's width but its children are w-fit, so only they take pointer
+          events; the map stays draggable and its pins clickable beside them. */}
+      <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10 space-y-2 md:bottom-3 [&>*]:pointer-events-auto">
         <FacilityStatus
           visible={visible}
           onRetry={() => setFacilityReload((current) => current + 1)}
@@ -855,7 +857,7 @@ export function IncidentMapLeaflet({
         {/* Present from the first render so the message is announced when it appears. */}
         <p
           role="status"
-          className="text-xs text-fg/80 [text-shadow:0_1px_2px_rgb(255_255_255_/_0.9)]"
+          className="w-fit text-xs text-fg/80 [text-shadow:0_1px_2px_rgb(255_255_255_/_0.9)]"
         >
           {tilesFailed
             ? "Map tiles couldn't load. The incident list in the Feed tab is still available."

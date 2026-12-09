@@ -40,7 +40,7 @@ export default async function AlertsPage() {
     const now = new Date();
 
     return (
-        <main className="px-2 pt-2 pb-6 space-y-6">
+        <main className="px-2 pt-2 pb-6 space-y-6 md:mx-auto md:max-w-3xl">
             {/* Read per request, so one built image serves any key pair.
                 Outside the feed's boundaries: a failed feed never hides it. */}
             <PushToggle publicKey={webPushPublicKey()} />
