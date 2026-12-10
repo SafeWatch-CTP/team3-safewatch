@@ -137,26 +137,52 @@ what it does, for when it fails partway.
      --secrets database-url="$DATABASE_URL" \
      --env-vars DATABASE_URL=secretref:database-url
    ```
-10. Run the deploy: `gh workflow run deploy.yml --ref main`. Expect it to
+10. Create the worker job. Nothing ingests city incidents without it
+    (ADR-0018). Its name must be `$APP-worker`, and the deploy points it at
+    each new image. Its secrets come from the app, so all three resources
+    reach the same database and the same Redis.
+    ```bash
+    DB=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='database-url'].value | [0]" -o tsv)
+    RURL=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='upstash-url'].value | [0]" -o tsv)
+    RTOK=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='upstash-token'].value | [0]" -o tsv)
+    az containerapp job create -n "$APP-worker" -g "$RG" --environment "$ENV" \
+      --trigger-type Schedule --cron-expression "*/5 * * * *" \
+      --replica-timeout 600 --replica-retry-limit 0 \
+      --parallelism 1 --replica-completion-count 1 --cpu 0.5 --memory 1Gi \
+      --image mcr.microsoft.com/k8se/quickstart-jobs:latest \
+      --command "/app/apps/worker/node_modules/.bin/tsx" \
+      --args "/app/apps/worker/src/once.ts" \
+      --secrets database-url="$DB" upstash-url="$RURL" upstash-token="$RTOK" \
+      --env-vars DATABASE_URL=secretref:database-url \
+        UPSTASH_REDIS_REST_URL=secretref:upstash-url \
+        UPSTASH_REDIS_REST_TOKEN=secretref:upstash-token \
+        PG_POOL_MAX=1 LOG_LEVEL=info
+    unset DB RURL RTOK
+    ```
+    Real AI briefs and delivered pushes need more on this job
+    (`az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
+    plus the matching env vars). Unset, summaries fall back to the
+    deterministic stand-in and pushes are skipped.
+11. Run the deploy: `gh workflow run deploy.yml --ref main`. Expect it to
     build and push the image, then fail at "Migrate". The new package is
     private, so Azure can't pull it yet.
-11. Make the image public: the org's *Packages* → `team3-safewatch/web` → *Package
+12. Make the image public: the org's *Packages* → `team3-safewatch/web` → *Package
     settings* → *Change visibility* → Public.
-12. Re-run the deploy (`gh run rerun --failed "$(gh run list --workflow deploy.yml -L 1 --json databaseId -q '.[0].databaseId')"`)
+13. Re-run the deploy (`gh run rerun --failed "$(gh run list --workflow deploy.yml -L 1 --json databaseId -q '.[0].databaseId')"`)
     and expect it green. "Migrate" applies every migration to the empty
     database.
-13. Get the public address and check it:
+14. Get the public address and check it:
     `FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)`
     `curl -s "https://$FQDN/api/health"` → `db: "ok"` and
     `safetyFacilities.status: "configured"`
-14. On GitHub, create a **production** OAuth app (Settings → Developer
+15. On GitHub, create a **production** OAuth app (Settings → Developer
     settings → OAuth Apps): homepage `https://$FQDN`, callback
     `https://$FQDN/api/auth/callback/github`. Generate a client secret.
-15. Store its id and secret (`read -s GH_ID; read -s GH_SECRET` first), then
+16. Store its id and secret (`read -s GH_ID; read -s GH_SECRET` first), then
     restart so the revision reads them:
     `az containerapp secret set -n "$APP" -g "$RG" --secrets github-id="$GH_ID" github-secret="$GH_SECRET"`
     `az containerapp revision restart -n "$APP" -g "$RG" --revision "$(az containerapp show -n "$APP" -g "$RG" --query properties.latestReadyRevisionName -o tsv)"`
-16. Set a budget alert: Cost Management → Budgets → $5, email alert.
+17. Set a budget alert: Cost Management → Budgets → $5, email alert.
 
 ## Verify it worked
 
@@ -165,16 +191,20 @@ what it does, for when it fails partway.
 - Signing in with GitHub on `https://$FQDN` works, and the session cookie is
   `__Secure-authjs.session-token`.
 - A one-line PR, merged, reaches the live URL in under 10 minutes.
+- Within five minutes of a green deploy,
+  `az containerapp job execution list -n "$APP-worker" -g "$RG" -o table`
+  shows an execution, and it ends `Succeeded`. The feed then holds incidents
+  a city source wrote, not only self-reported ones.
 
 ## If this didn't work
 
 - `az ad app create` is refused: your tenant doesn't let you register apps
   (common on school-managed accounts). Ask the tenant admin, or use a
   subscription in a tenant you control.
-- "Migrate" fails at step 12: read the execution's logs with
+- "Migrate" fails at step 13: read the execution's logs with
   `az containerapp job logs show -n "$APP-migrate" -g "$RG" --container "$APP-migrate"`.
   `Could not reach` means the Postgres firewall or the job's `DATABASE_URL`.
-- `/api/health` doesn't say `db: "ok"` at step 13: read the logs with
+- `/api/health` doesn't say `db: "ok"` at step 14: read the logs with
   `az containerapp logs show -n "$APP" -g "$RG" --follow`.
   `Could not reach` means the Postgres firewall or `DATABASE_URL`.
 - Anything else: stop and get help — don't widen the Postgres firewall to

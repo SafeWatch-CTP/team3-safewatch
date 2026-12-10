@@ -32,10 +32,22 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   image with `apps/migrate` as its command. A failed migration turns the
   workflow red and no revision is created. The web container only serves;
   it never migrates.
+- The worker runs on its own schedule, not with the deploy: a Container Apps
+  Job (`<app>-worker`, `*/5 * * * *`, no retries) starts the same web image
+  with `apps/worker/src/once.ts` as its command, runs one ingest round and
+  one summary round, and exits
+  ([ADR-0018](../adr/0018-worker-on-a-schedule.md)). A deploy points the job
+  at the new image and never waits for it: the readiness gate covers the web
+  app, which is what serves. The long-running `apps/worker/src/index.ts` is
+  for `pnpm dev` only, because it polls a job queue nothing writes to and
+  only Azurite answers.
 - Secrets (`DATABASE_URL`, `AUTH_SECRET`, `GITHUB_ID`, `GITHUB_SECRET`,
   `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) live in Container
   Apps secrets, referenced by env vars (`secretref:`); the migrate job
-  holds its own copy of `database-url`. Before deployment, verify that
+  holds its own copy of `database-url`, and so does the worker job, together
+  with the Upstash pair and whichever of `SUMMARY_*` and `WEB_PUSH_*` that
+  job is meant to use: rotating any of them reaches three resources.
+  Before deployment, verify that
   the job’s `DATABASE_URL` and the app’s database URL target the same
   database; update both when rotating it. The readiness probe verifies the
   local fixture in sample mode and validates the configured Overpass URL
@@ -54,6 +66,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 |---|---|
 | broken database connection settings detected by readiness | never ready; old revision keeps traffic; workflow red. GitHub OAuth credentials need separate sign-in verification; database reachability does not confirm sign-in works |
 | migration fails | job execution fails; no revision created; old revision keeps serving; workflow red |
+| a worker execution fails | that execution is Failed with its own logs; serving is untouched; the next tick runs five minutes later |
+| the worker job doesn't exist | the deploy warns and continues; the web app ships; no city incidents are ingested |
 | migration succeeds, revision never ready | old code serves the new schema (expand-only makes that safe); workflow red |
 | image can't be pulled (GHCR package private) | revision never starts; old revision keeps traffic; workflow red |
 | image build fails | workflow red; nothing deploys |
@@ -95,8 +109,10 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   a lock held by a still-running Azure execution.
 - The platform gates traffic, not the workflow; rollback is redeploying the
   previous image, not moving traffic. See ADR-0013.
-- The worker deploys separately (as a Functions timer when precomputation
-  arrives — an epic ticket, not part of the base deploy).
+- The worker is a scheduled job running the same image with a different
+  command, not a second always-on replica and not the Functions timer this
+  spec used to foreshadow. See
+  [ADR-0018](../adr/0018-worker-on-a-schedule.md).
 - Standing up production from nothing is
   [provision-production](../runbooks/provision-production.md).
 
@@ -108,6 +124,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - A one-line PR reaches the live URL in < 10 minutes, untouched by hands.
 - `curl https://<app>/api/health` says `db: "ok"`,
   `safetyFacilities.status: "configured"` and `geocoder.status: "configured"`.
+- `az containerapp job execution list -n <app>-worker -g <rg>` shows recent
+  executions `Succeeded`, and the feed holds incidents a city source wrote,
+  not only self-reported ones.
 
 ## Key ADRs
 

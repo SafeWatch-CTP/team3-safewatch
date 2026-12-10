@@ -25,4 +25,5 @@ that supersedes the old one.
 | 0015 | [A local fixture and configurable OpenStreetMap facility provider](0015-emergency-facility-data-provider.md) | Accepted |
 | 0016 | [A local fixture and configurable Photon address lookup](0016-address-lookup-provider.md) | Proposed |
 | 0017 | [Web Push with VAPID keys from the environment](0017-web-push-notifications.md) | Proposed |
+| 0018 | [The worker runs as a scheduled Container Apps Job](0018-worker-on-a-schedule.md) | Proposed |
 EOF
