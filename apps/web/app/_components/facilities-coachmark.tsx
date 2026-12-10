@@ -53,12 +53,12 @@ export function FacilitiesCoachmark() {
         if (event.target === ref.current) ref.current?.close();
       }}
     >
-      {/* On a phone, left of the control column (right-3, top-[38%] in
-          incident-map-leaflet.tsx). From md the map is wide enough that the
-          column is far from the P/F/E switch, so the bubble sits directly
-          above the switch (left-3, bottom-3 in incident-map-leaflet.tsx; the
-          switch is 48px tall and 128px wide) with the pointer aimed down. */}
-      <div className="absolute right-[4.25rem] top-[34%] w-[min(20rem,calc(100%-5.5rem))] md:left-3 md:right-auto md:top-auto md:bottom-[5.25rem]">
+      {/* Directly above the P/F/E switch at every width, pointer aimed down.
+          The switch is the last visible child of the bottom-left stack
+          (inset-x-3 bottom-28 md:bottom-3 in incident-map-leaflet.tsx) and is
+          48px tall and 128px wide. The stack clears the nav dock under md, so
+          the phone offset is the md one plus that 6.25rem difference. */}
+      <div className="absolute left-3 bottom-[11.5rem] w-[min(20rem,calc(100%-5.5rem))] md:bottom-[5.25rem]">
         <div className="relative rounded-3xl bg-accent-deep p-5 pr-12 text-white shadow-[0_18px_40px_rgba(10,23,66,0.55)]">
           <h2 id="facilities-coachmark-heading" className="text-lg font-semibold">
             Nearby facilities
@@ -89,7 +89,7 @@ export function FacilitiesCoachmark() {
           {/* Decorative: the pointer at the control. */}
           <span
             aria-hidden="true"
-            className="absolute -right-2 top-12 size-4 rotate-45 md:right-auto md:top-auto md:-bottom-2 md:left-14 rounded-[3px] bg-accent-deep"
+            className="absolute -bottom-2 left-14 size-4 rotate-45 rounded-[3px] bg-accent-deep"
           />
         </div>
       </div>
