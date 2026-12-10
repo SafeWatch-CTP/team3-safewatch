@@ -14,8 +14,9 @@ export type MapIncident = Pick<
   | "address"
   | "latitude"
   | "longitude"
-  | "createdAt"
 > & {
+  /** A Date from the page load; ISO text once a refresh has replaced it. */
+  createdAt: IncidentListItem["createdAt"] | string;
   /** Labels the popup: docs/specs/incidents/community-report-label.md */
   isCommunityReport?: boolean;
 };
@@ -217,6 +218,74 @@ export function popupAddress(title: string, address: string | null): string | nu
   const street = words(address.split(",")[0] ?? "");
   if (street.length >= 5 && words(title).includes(street)) return null;
   return address;
+}
+
+/**
+ * Only what the map draws crosses to the client: the page load and the
+ * refresh route both cut each incident to these fields. `description` stays
+ * on the detail page.
+ */
+export function toMapIncident(incident: MapIncident): MapIncident {
+  const { id, title, status, severity, category, address, latitude, longitude, createdAt, isCommunityReport } =
+    incident;
+  return { id, title, status, severity, category, address, latitude, longitude, createdAt, isCommunityReport };
+}
+
+// The page sends Date objects and the refresh route sends ISO text, so the
+// same instant must compare equal across the two.
+function sameInstant(a: MapIncident["createdAt"], b: MapIncident["createdAt"]): boolean {
+  return new Date(a).getTime() === new Date(b).getTime();
+}
+
+function sameOnMap(a: MapIncident, b: MapIncident): boolean {
+  return (
+    a.id === b.id &&
+    a.title === b.title &&
+    a.status === b.status &&
+    a.severity === b.severity &&
+    a.category === b.category &&
+    a.address === b.address &&
+    a.latitude === b.latitude &&
+    a.longitude === b.longitude &&
+    Boolean(a.isCommunityReport) === Boolean(b.isCommunityReport) &&
+    sameInstant(a.createdAt, b.createdAt)
+  );
+}
+
+/**
+ * The refreshed list, in its own order, reusing the previous object for every
+ * incident whose map fields are unchanged. Pin icons are cached per object,
+ * so only pins that changed get a new element (and a focused pin keeps
+ * focus). When nothing changed at all, `previous` itself comes back, so the
+ * map doesn't re-render.
+ */
+export function mergeIncidents(previous: MapIncident[], next: MapIncident[]): MapIncident[] {
+  const byId = new Map(previous.map((incident) => [incident.id, incident]));
+  const merged = next.map((incident) => {
+    const before = byId.get(incident.id);
+    return before && sameOnMap(before, incident) ? before : incident;
+  });
+  const unchanged = merged.length === previous.length && merged.every((incident, index) => incident === previous[index]);
+  return unchanged ? previous : merged;
+}
+
+/** A refresh response the map can draw; anything else counts as a failed read. */
+export function isMapIncidentList(value: unknown): value is MapIncident[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof item.id === "string" &&
+        typeof item.title === "string" &&
+        typeof item.status === "string" &&
+        typeof item.severity === "string" &&
+        typeof item.category === "string" &&
+        Number.isFinite(item.latitude) &&
+        Number.isFinite(item.longitude)
+    )
+  );
 }
 
 export function mapSummary(count: number): string {

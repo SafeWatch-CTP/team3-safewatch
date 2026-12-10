@@ -220,6 +220,41 @@ function MapKeyboardAndName({ labelledBy, describedBy }: { labelledBy: string; d
   return null;
 }
 
+// When a refresh removes the incident whose popup is open, its marker (and
+// the popup with it) leaves the map, and there is no pin to return focus to.
+// Focus goes to the map itself, but only if it was in the popup or was
+// dropped to <body>; focus the user put elsewhere stays there.
+function OpenIncidentGone({
+  openId,
+  incidents,
+  onGone,
+}: {
+  openId: string | null;
+  incidents: MapIncident[];
+  onGone: () => void;
+}) {
+  const map = useMap();
+  const container = map.getContainer();
+  // Captured during render, before the removed popup leaves the DOM.
+  const active = typeof document === "undefined" ? null : document.activeElement;
+  const focusWasInPopup = Boolean(active && container.querySelector(".leaflet-popup")?.contains(active));
+  const gone =
+    openId !== null &&
+    !openId.startsWith("facility:") &&
+    openId !== "user-location" &&
+    !incidents.some((incident) => incident.id === openId);
+
+  useEffect(() => {
+    if (!gone) return;
+    map.closePopup();
+    onGone();
+    const now = document.activeElement;
+    if (focusWasInPopup || !now || now === document.body) container.focus({ preventScroll: true });
+  }, [gone, map, container, focusWasInPopup, onGone]);
+
+  return null;
+}
+
 // "INVESTIGATING" -> "Investigating", the same shape categoryLabel gives a
 // category. Every caller is typed, so there is no missing-status case.
 function statusLabel(status: MapIncident["status"]): string {
@@ -681,10 +716,22 @@ export function IncidentMapLeaflet({
     nonce: number;
   } | null>(null);
 
-  const view = useMemo(() => initialView(incidents, savedLocation), [incidents, savedLocation]);
+  // MapContainer reads its view only when it mounts; computing it once says
+  // so. A refresh never refits the map.
+  const [view] = useState(() => initialView(incidents, savedLocation));
   // A new icon object makes react-leaflet replace the pin's element, which
-  // would drop focus from it on every popup open/close.
-  const icons = useMemo(() => new Map(incidents.map((i) => [i.id, pinIcon(i)])), [incidents]);
+  // would drop focus from it. Icons are cached per incident object, and a
+  // refresh (mergeIncidents) keeps the object of every unchanged incident,
+  // so only the pins that changed are rebuilt.
+  const icons = useRef(new WeakMap<MapIncident, L.DivIcon>());
+  const iconFor = (incident: MapIncident) => {
+    let icon = icons.current.get(incident);
+    if (!icon) {
+      icon = pinIcon(incident);
+      icons.current.set(incident, icon);
+    }
+    return icon;
+  };
   const userPinIcon = useMemo(() => userIcon(), []);
   const facilityIcons = useMemo(
     () =>
@@ -765,6 +812,11 @@ export function IncidentMapLeaflet({
       >
         <MapControls />
         <MapKeyboardAndName labelledBy={labelledBy} describedBy={describedBy} />
+        <OpenIncidentGone
+          openId={openId}
+          incidents={incidents}
+          onGone={() => setOpenId(null)}
+        />
         <FacilityViewport facilityState={visible} />
         <UserViewport target={recenterTarget} />
         <TileLayer
@@ -777,7 +829,7 @@ export function IncidentMapLeaflet({
           <Marker
             key={incident.id}
             position={[incident.latitude, incident.longitude]}
-            icon={icons.get(incident.id)}
+            icon={iconFor(incident)}
             eventHandlers={{
               popupopen: () => setOpenId(incident.id),
               popupclose: (event) => {

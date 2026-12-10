@@ -5,6 +5,7 @@ import { SectionErrorBoundary } from "./_components/section-error-boundary";
 import { getAuthErrorNotice } from "./_components/auth-error-notice";
 import { profileCompletionRedirect } from "./_components/profile-access";
 import { MapScreen, MapScreenSkeleton } from "./_components/map-screen";
+import { toMapIncident } from "./_components/incident-map-model";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -79,33 +80,9 @@ async function MapHome({ userId }: { userId: string }) {
     getSavedLocation(userId),
   ]);
 
-  // Only what the map draws crosses to the client.
-  const mapIncidents = incidents.map(
-  ({
-    id,
-    title,
-    status,
-    severity,
-    category,
-    address,
-    latitude,
-    longitude,
-    createdAt,
-    isCommunityReport,
-  }) => ({
-    id,
-    title,
-    status,
-    severity,
-    category,
-    address,
-    latitude,
-    longitude,
-    createdAt,
-    isCommunityReport,
-  })
-);
-
+  // Only what the map draws crosses to the client; the refresh route cuts
+  // the same fields.
+  const mapIncidents = incidents.map(toMapIncident);
 
   return (
     <MapScreen

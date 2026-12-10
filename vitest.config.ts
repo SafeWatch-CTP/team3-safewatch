@@ -8,6 +8,11 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Each integration file boots its own PGlite and applies every migration
+    // in beforeAll. With every file running in parallel that setup alone can
+    // pass the 10 s default, and which suite times out changes from run to
+    // run. Test bodies keep the default 5 s limit.
+    hookTimeout: 30_000,
     // next-auth imports "next/server", and Next ships no package.json#exports
     // map — Node's ESM resolver can't find it. Inlining lets Vite resolve it.
     server: { deps: { inline: ["next-auth"] } },

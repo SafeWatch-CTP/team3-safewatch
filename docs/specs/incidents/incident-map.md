@@ -38,6 +38,17 @@ doesn't lose anything.
   category glyphs and its severity badge
 - `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` returns
   `latitude` and `longitude` on each item
+- `apps/web/app/api/v1/incidents/route.ts`: `GET`, the map's refresh read
+- `apps/web/app/_components/incident-map-model.ts`: `toMapIncident`, the
+  fields the map receives, shared by the page and `GET`; and
+  `mergeIncidents`, which keeps unchanged incidents identical across a
+  refresh
+- `apps/web/app/_components/live-incidents.tsx`: the client state that
+  holds the pinned incidents and feeds both the map and the screen-reader
+  summary
+- `apps/web/app/_components/incident-poller.ts`: the refresh timing (interval,
+  hidden tab, one read at a time, failures, `401`), with its browser seams
+  passed in
 - `docs/specs/location/nearby-emergency-services.md`: facility lookup,
   privacy and directions behavior
 
@@ -52,6 +63,43 @@ doesn't lose anything.
   `status`, `severity`, `category`, `address`, `latitude`, `longitude` and
   `createdAt`. `description` is not among them: it is the one field a popup
   deliberately leaves to the detail page.
+
+**Refresh**
+- While the map is open and the browser tab is visible, it re-reads its
+  incidents every **15 seconds** with `GET /api/v1/incidents`, and updates
+  the pins to match:
+  - an incident that is new since the last read gets a pin;
+  - an incident that is gone (resolved, expired, or past the 50 newest)
+    loses its pin;
+  - an incident whose title, status, severity, category, address or
+    position changed has its pin and popup updated in place;
+  - an unchanged incident keeps the same pin element, so a pin that has
+    keyboard focus keeps it through a refresh.
+- A refresh never moves the map. The pan, the zoom, the user's location pin,
+  the facility layer and its key all stay as they are. The opening fit
+  ("Rendering" below) happens once, at page load.
+- An open popup stays open when its incident is still pinned, and shows the
+  incident's current details. When its incident is gone, the popup closes
+  and focus moves to the map itself, which then has its focus ring.
+- The screen-reader summary's count follows the pins. The summary is not a
+  live region, so a refresh announces nothing.
+- **Hidden tab.** While the tab is hidden, the map doesn't poll. When the tab
+  becomes visible again, it refreshes once straight away and then every 15
+  seconds from that refresh.
+- **One read at a time.** A refresh doesn't start while the previous one is
+  still in flight. Leaving the page cancels a read in flight.
+- **Failure.** A failed refresh (network error, timeout, or any non-`200`
+  answer) keeps the pins already on screen and tries again at the next
+  interval. It never empties the map, never shows the retry card, and shows
+  no message. A `401` means the session ended: the map stops polling and
+  keeps its pins until the page is reloaded.
+- **`GET /api/v1/incidents`** answers `200 { incidents }`, where `incidents`
+  is the same list the page loads with: `listRecentIncidents()`, in the same
+  order, with each item cut to the same fields by `toMapIncident`. A
+  signed-out request answers `401 UNAUTHORIZED`. A failed read answers
+  `500 INTERNAL_ERROR`. Errors use the one shape
+  `{ error: { code, message } }`, and no raw error reaches the client. The
+  response is never cached.
 
 **The screen**
 - The map is the home screen. It fills the viewport, behind a floating
@@ -121,7 +169,8 @@ doesn't lose anything.
   "Critical severity: Building fire". The glyph and the badge are hidden from
   assistive technology so the name isn't read twice.
 - Pins are added in feed order, so pressing Tab moves through the pins in
-  the same order as the list.
+  the same order as the list. Pins that a refresh adds come after them,
+  until the page is reloaded (see Constraints & decisions).
 - Emergency-service pins follow incident pins in keyboard order and use a
   distinct letter and color for each facility type. Their accessible names
   include the facility type and name when available.
@@ -230,6 +279,18 @@ link styles and focus handling are not relied on for this.
 | Database stopped after sign-in | "Couldn't load the incident map" card with "Try again" |
 | "Try again" after the database is back | The map loads |
 | Tab from the top of the page | "Skip map to the incident list" appears; Enter goes to `/incident_feed` |
+| Map open; someone files a report | Its pin appears within 15 seconds, without a reload |
+| Map open; a pinned report is closed with **Not there** or expires | Its pin disappears within 15 seconds |
+| A pinned incident goes from `ACTIVE` to `INVESTIGATING` | Same pin; its popup's small print reads "Investigating" |
+| User panned and zoomed away from the opening view; a refresh adds a pin | The view stays where the user left it |
+| A popup is open on an incident that a refresh doesn't change | The popup stays open |
+| A popup is open on an incident that a refresh removes | The popup closes; focus moves to the map |
+| Keyboard focus is on an unchanged pin during a refresh | Focus stays on that pin |
+| Tab hidden for 5 minutes | No requests while hidden; one request on return, then every 15 seconds |
+| Database stopped while the map is open | Pins stay; no message; the next refresh after it restarts updates them |
+| Session expires while the map is open | `GET` answers `401`; polling stops; pins stay |
+| `GET /api/v1/incidents` signed out | `401 UNAUTHORIZED` in the standard shape |
+| `GET /api/v1/incidents` signed in | `200`; the same ids in the same order as the page load, each with only the map's fields (no `description`) |
 
 ## Verify
 - `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity and
@@ -245,6 +306,31 @@ link styles and focus handling are not relied on for this.
   parsing, result bounds, user scoping and provider failures.
 - `pnpm vitest run tests/integration/incident-list.test.ts`: feed order, and
   each item includes its coordinates.
+- `pnpm vitest run tests/unit/incident-map-model.test.ts` also covers
+  `mergeIncidents`: a new incident is added, a gone one is dropped, a changed
+  one is replaced, and an unchanged one is the identical object it was
+  before, so its pin element survives.
+- `pnpm vitest run tests/unit/incident-poller.test.ts`: the polling, with
+  fake timers and a fake `fetch`. It polls every 15 seconds while visible,
+  makes no request while hidden, refreshes once on return, never overlaps
+  two reads, keeps the last list on a failure and stops on `401`.
+- `pnpm vitest run tests/integration/map-incidents-route.test.ts`: `GET`
+  answers `401` signed out, returns the same ids in the same order as
+  `listRecentIncidents()`, and returns no `description`.
+- **Refresh drill** (two browsers, signed in as different users, `pnpm dev`
+  running):
+  1. Leave the map open in browser A. In browser B, file a report. The pin
+     appears in A within 15 seconds, without a reload.
+  2. In A, pan and zoom away and open a popup on some other incident. Wait
+     through a refresh: the view hasn't moved, and the popup is still open.
+  3. In B, close the report with **Not there** (or close it as its reporter).
+     The pin disappears from A within 15 seconds. If its popup was open in A,
+     it closes and focus is on the map.
+  4. With the Network tab open in A, switch to another tab for a minute:
+     no requests to `/api/v1/incidents`. Switch back: one request straight
+     away.
+  5. Stop the `db-server` process. The pins stay and no message appears.
+     Restart it: the next refresh succeeds.
 - With `pnpm dev` running and incidents seeded, at `http://localhost:3000`:
   - **Keyboard only, mouse in a drawer:** walk the table above row by row.
     After every row, check where focus ended up.
@@ -294,6 +380,39 @@ link styles and focus handling are not relied on for this.
   provides.
 - Pin size is set in pixels because Leaflet positions icons in pixels.
   Text sizes use rem.
+- **Refresh polls; it doesn't use a push channel.** Polling matches the Feed
+  tab and needs no new infrastructure. The pg_notify/SSE path in
+  [ADR-0007](../../adr/0007-pg-notify-sse.md) was decided for thumbnails, so
+  using it for incidents would need its own ADR.
+- **The map refreshes through a JSON route, not `router.refresh()`.** Re-running
+  the page would also re-read the saved location from Upstash every 15
+  seconds for every open map, and re-render the whole map screen. `GET`
+  makes one Postgres read and sends only the pins' fields.
+- **15 seconds.** Each open, visible map makes 4 small reads a minute: one
+  indexed query for at most 50 rows. Production runs with a single database
+  connection (`PG_POOL_MAX=1`, see [deploy](../deploy.md)), and at that rate
+  20 open maps add about one query a second, each a few milliseconds long.
+  The Feed tab keeps its 60 seconds
+  ([incident-feed](./incident-feed.md)), so for up to a minute the two
+  screens can disagree.
+- **Unchanged incidents stay the identical object.** The pin icons are
+  memoized per incident, and a new icon object makes react-leaflet replace
+  the pin's element, which drops keyboard focus. `mergeIncidents` hands back
+  the previous object for every incident whose map fields are unchanged, so
+  only the pins that changed are rebuilt.
+- **The view is set once.** `MapContainer` reads its center, zoom and bounds
+  only when it mounts, so new incidents can't refit the map. That is the
+  rule, not a side effect: a map that jumped every 15 seconds couldn't be
+  used.
+- **Pins added by a refresh come last in Tab order.** Leaflet appends a new
+  marker's element after the existing ones, so a new incident, which is
+  first in feed order, is the last pin Tab reaches until the page is
+  reloaded. Putting it first would mean re-adding every pin, which drops
+  focus from the one the user is on. The skip link's list is always in feed
+  order.
+- **A failed refresh is silent.** The pins on screen were right at the last
+  read, and the next read is 15 seconds away. A message on every blip would
+  be noise on a phone with a weak signal.
 
 ## Out of scope
 - The "Community report" label on a resident report's popup: see
@@ -306,7 +425,11 @@ link styles and focus handling are not relied on for this.
   every pin on the map has no spec.
 - The user's own location pin, and the recentre when a location is saved:
   see [location-on-map](../location/location-on-map.md).
-- Live pin updates (pg_notify/SSE): no spec yet. Pins reflect the page load.
+- Push-based pin updates (pg_notify/SSE), animating new pins, and a
+  "N new incidents" notice: no spec yet.
+- Refreshing facility pins: they load once, when the layer is first switched
+  on (see [nearby-emergency-services](../location/nearby-emergency-services.md)).
+- The Feed tab's 60-second refresh: see [incident-feed](./incident-feed.md).
 - Clustering dense pins, and drawing a search radius: no spec yet.
 - Reduced-motion and forced-colors tuning for map animations and pin
   colors: no spec yet.

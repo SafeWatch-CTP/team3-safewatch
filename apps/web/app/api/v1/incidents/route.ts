@@ -23,10 +23,18 @@
  *      - Always shaped as {error: {code, message}}
  *
  * See docs/specs/incidents/self-report.md.
+ *
+ * 2. GET /api/v1/incidents
+ *   - The home map's refresh read: the same list the page loads with
+ *     (listRecentIncidents, same order), each item cut to the map's fields by
+ *     toMapIncident. Never cached.
+ *   - 401 signed out | 500 a failed read, in the one error shape.
+ *   - See docs/specs/incidents/incident-map.md, "Refresh".
  */
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
-import { createSelfReport, CreateSelfReportSchema } from "@project/domain";
+import { createSelfReport, CreateSelfReportSchema, listRecentIncidents } from "@project/domain";
 import { enqueueIncidentReported, webPushEnabled } from "@project/services";
+import { toMapIncident } from "../../../_components/incident-map-model";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +49,26 @@ function queueNearbyPush(incidentId: string) {
         });
     } catch (error) {
         console.error("incident-report-push-queue-error", { incidentId, error: String(error) });
+    }
+}
+
+export async function GET() {
+    try {
+        await currentUserId();
+        const incidents = (await listRecentIncidents()).map(toMapIncident);
+        return Response.json({ incidents }, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+        if (error instanceof AuthenticationRequiredError) {
+            return Response.json(
+                { error: { code: "UNAUTHORIZED", message: "Authentication is required." } },
+                { status: 401 }
+            );
+        }
+        console.error("incident-map-refresh-error", error);
+        return Response.json(
+            { error: { code: "INTERNAL_ERROR", message: "Something went wrong." } },
+            { status: 500 }
+        );
     }
 }
 
