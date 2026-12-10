@@ -36,9 +36,8 @@ minute while the server wakes up)
   mile (checked against their device's location) can answer **Still there**
   or **Not there** from the detail page. Three "Not there" answers since the
   last "Still there" close the report, and the person who filed it can close
-  it themselves from anywhere. A report nobody confirms for two hours
-  expires. Police, fire, 311 and weather incidents don't take answers; their
-  sources open and close them
+  it themselves from anywhere. Incidents auto-close after 2 hours after the 
+  last **Still there**.
   ([spec](docs/specs/incidents/still-there.md)).
 - **Nearby-incident push notifications.** Turn them on and you get a push
   when a new incident is reported within 1 mile of your saved location. Past
