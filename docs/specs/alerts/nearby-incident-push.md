@@ -124,10 +124,23 @@ is and how far away, and opens the incident when tapped.
   - **The reporter is excluded.** The user who filed the report never gets
     a push or an `Alert` for it, even when they are subscribed and their
     saved location is within the mile.
-  - **Title.** The push and the `Alert` title read
-    `Community report: <title>`, so a resident's report is never mistaken for
-    city data. The body, tap target and tag are the same as for an ingested
-    incident.
+  - **Wording.** The push and its `Alert` read:
+    - **Title:** `Community report`, so a resident's report is never
+      mistaken for city data.
+    - **Body:** `<title> approximately <x> ft. <direction> of your location`,
+      for example `Downed tree approximately 1,600 ft. northeast of your
+      location`.
+    - `<x>` is the distance from the user's saved location in feet, rounded
+      to the nearest 100 and written with a thousands separator. The 1-mile
+      boundary reads `5,300`.
+    - `<direction>` is where the report lies as seen from the saved location,
+      as one of 8 compass points in lowercase: `north`, `northeast`, `east`,
+      `southeast`, `south`, `southwest`, `west`, `northwest`. It is the
+      initial great-circle bearing, and each point covers 45°.
+    - Under 50 ft, which would round to 0, the body reads
+      `<title> within 100 ft. of your location`, with no direction.
+    - Severity is not in the text. The tap target and tag are the same as for
+      an ingested incident.
   - **Re-read before matching.** The worker loads the report by id when it
     handles the job. It matches nothing when the id is unknown, when the
     incident is not a resident report, or when it is no longer `ACTIVE` or
@@ -163,7 +176,11 @@ is and how far away, and opens the incident when tapped.
 | `DELETE` an endpoint another user holds | `404 NOT_FOUND`; their subscription is untouched |
 | Permission denied in the browser prompt | Control says notifications are blocked; no request sent |
 | Server without VAPID keys | Control says push isn't set up; health reports `push: { source: "off" }` |
-| A resident files "Downed tree" 0.3 mi from a subscribed user's saved location | Push titled `Community report: Downed tree`, body `<Severity> severity · 0.3 mi from your saved location`; one `Alert` + `AlertLog` |
+| A resident files "Downed tree" 1,620 ft northeast of a subscribed user's saved location | Title `Community report`, body `Downed tree approximately 1,600 ft. northeast of your location`; one `Alert` + `AlertLog` |
+| Report 249 ft due south of the saved location | Body `<title> approximately 200 ft. south of your location` |
+| Report at bearing 22° (north) vs 23° (northeast) | `north` vs `northeast` |
+| Report 30 ft away | Body `<title> within 100 ft. of your location` |
+| Report exactly 1 mile away | Body `<title> approximately 5,300 ft. <direction> of your location` |
 | The reporter is subscribed and their saved location is 0.1 mi from their own report | Nothing sent to them, nothing written for them |
 | Subscribed user 1.2 mi from a resident's report | Nothing |
 | Queueing the job fails | `201` with the report; the failure is logged; no push |
@@ -180,7 +197,8 @@ is and how far away, and opens the incident when tapped.
   - `tests/integration/report-push.test.ts`: the `incident.reported`
     handler, with three users (one near, one far, and the reporter, who is
     also near). Only the near user gets one `Alert` + `AlertLog`; the title
-    carries the `Community report:` prefix; a second run of the same job
+    is `Community report` and the body has the expected feet and direction;
+    a second run of the same job
     writes nothing; a closed report pushes nothing.
   - `tests/integration/self-report.test.ts`: filing queues exactly one
     `incident.reported` job for the new id, and a queue that throws still
@@ -204,7 +222,9 @@ is and how far away, and opens the incident when tapped.
   different users):
   1. Both users turn push on and save locations within 1 mile of each other.
   2. User A files a report at their location. Within seconds, user B gets
-     `Community report: <title>`, and the alert is on B's `/alerts`. User A
+     `Community report` with `<title> approximately <x> ft. <direction> of
+     your location`, and the alert is on B's `/alerts`. Check the direction
+     against the map. User A
      gets nothing.
   3. User B moves their saved location more than 1 mile away, and A files
      another report. Nothing arrives.
@@ -278,10 +298,22 @@ is and how far away, and opens the incident when tapped.
 - **The reporter is excluded by `reporterId`, not by distance.** They are
   almost always within the mile of what they just reported, and a push
   about their own report tells them nothing.
-- **The title prefix lives in the payload, not only in the app.** A
+- **"Community report" lives in the payload, not only in the app.** A
   notification is read on a lock screen, where the
   [community-report-label](../incidents/community-report-label.md) can't
   show.
+- **Resident reports use feet and a direction; ingested incidents keep
+  miles and severity.** Within a mile, "1,600 ft. northeast" tells you where
+  to look, while "0.3 mi" only tells you how far. A resident's severity is
+  their own guess, so it stays out of the text. Changing the wording for
+  ingested incidents would be a separate change to this spec.
+- **"Approximately" means rounded to 100 ft.** The saved location is often
+  a home address rather than where the user is standing, so more precision
+  would claim more than the numbers support. Eight compass points, not 16,
+  for the same reason.
+- **Direction and distance reveal no coordinates.** They describe the
+  report relative to the user's own saved location, which the user already
+  knows. The payload still holds no user id or coordinates.
 
 ## Out of scope
 - Notifying anyone about a report after it is filed: on **Still there**, on
