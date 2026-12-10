@@ -43,8 +43,9 @@ minute while the server wakes up)
   last **Still there**.
   ([spec](docs/specs/incidents/still-there.md)).
 - **Nearby-incident push notifications.** Turn them on and you get a push
-  when a new incident is reported within 1 mile of your saved location. Past
-  alerts are listed on the Alerts tab
+  when a new incident is reported within 1 mile of your saved location,
+  including a resident's report ("Community report · Downed tree
+  approximately 1,600 ft. north of your location"). Past alerts are listed on the Alerts tab
   ([push](docs/specs/alerts/nearby-incident-push.md),
   [alerts](docs/specs/alerts/alert-feed.md)).
 - **SOS and emergency contacts.** The SOS button calls 911 (EMS, police,

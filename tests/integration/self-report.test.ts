@@ -11,6 +11,21 @@ const { indexIncident, getIncidentIdsInRadius } = vi.hoisted(() => ({
 }));
 vi.mock("../../packages/redis/src/index", () => ({ indexIncident, getIncidentIdsInRadius }));
 
+// The nearby push is handed to the worker through the queue. Tests have no
+// Azurite, so the job helper and the push switch are replaced.
+const { enqueueIncidentReported, push } = vi.hoisted(() => ({
+  enqueueIncidentReported: vi.fn(),
+  push: { on: false },
+}));
+vi.mock("../../packages/services/src/queue", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  enqueueIncidentReported,
+}));
+vi.mock("../../packages/services/src/web-push", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  webPushEnabled: () => push.on,
+}));
+
 describe("POST /api/v1/incidents — a signed-in user reports an incident", () => {
   let prisma: any;
   let POST: any;
@@ -66,6 +81,9 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
 
     indexIncident.mockReset();
     indexIncident.mockResolvedValue(undefined);
+    enqueueIncidentReported.mockReset();
+    enqueueIncidentReported.mockResolvedValue(undefined);
+    push.on = false;
     authMock.mockReset();
     authMock.mockResolvedValue({ user: { id: "reporter" } });
   });
@@ -172,6 +190,53 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     // failed index degrades radius search, not the request.
     expect(response.status).toBe(201);
     expect(await prisma.incident.count()).toBe(1);
+  });
+
+  describe("the nearby push (docs/specs/alerts/nearby-incident-push.md)", () => {
+    it("queues exactly one incident.reported job for the new report", async () => {
+      push.on = true;
+
+      const response = await report(validReport);
+
+      expect(response.status).toBe(201);
+      const { id } = await response.json();
+      expect(enqueueIncidentReported).toHaveBeenCalledTimes(1);
+      expect(enqueueIncidentReported).toHaveBeenCalledWith(id);
+    });
+
+    it("still answers 201 with the report saved when the queue fails", async () => {
+      push.on = true;
+      enqueueIncidentReported.mockRejectedValue(new Error("queue unreachable"));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        const response = await report(validReport);
+
+        expect(response.status).toBe(201);
+        expect(await prisma.incident.count()).toBe(1);
+        await vi.waitFor(() =>
+          expect(logged).toHaveBeenCalledWith("incident-report-push-queue-error", expect.anything())
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("queues nothing when push isn't configured", async () => {
+      const response = await report(validReport);
+
+      expect(response.status).toBe(201);
+      expect(enqueueIncidentReported).not.toHaveBeenCalled();
+    });
+
+    it("queues nothing for a report that fails validation", async () => {
+      push.on = true;
+
+      const response = await report({ ...validReport, title: "" });
+
+      expect(response.status).toBe(400);
+      expect(enqueueIncidentReported).not.toHaveBeenCalled();
+    });
   });
 
   it("returns the standard error shape without leaking a database failure", async () => {

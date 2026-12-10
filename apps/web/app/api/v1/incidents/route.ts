@@ -15,7 +15,8 @@
  *   - source, status, createdAt and the reporter id are set by createSelfReport;
  *     externalId and verifiedAt stay null, which is what marks it a community
  *     report rather than a confirmed one.
- *   - Returns 201 with the created incident.
+ *   - Returns 201 with the created incident. Queues an incident.reported job
+ *     on the way, without waiting, so the worker pushes it to users nearby.
  *
  *    Errors:
  *      - 401 no logged-in user | 500 anything unexpected
@@ -25,8 +26,23 @@
  */
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { createSelfReport, CreateSelfReportSchema } from "@project/domain";
+import { enqueueIncidentReported, webPushEnabled } from "@project/services";
 
 export const dynamic = "force-dynamic";
+
+// Hands the report to the worker, which pushes it to users nearby
+// (docs/specs/alerts/nearby-incident-push.md). Not awaited: the 201 never
+// waits on the queue, and a failure only loses the push.
+function queueNearbyPush(incidentId: string) {
+    if (!webPushEnabled()) return;
+    try {
+        enqueueIncidentReported(incidentId).catch((error) => {
+            console.error("incident-report-push-queue-error", { incidentId, error: String(error) });
+        });
+    } catch (error) {
+        console.error("incident-report-push-queue-error", { incidentId, error: String(error) });
+    }
+}
 
 export async function POST(request: Request) {
     try {
@@ -47,6 +63,7 @@ export async function POST(request: Request) {
         }
 
         const incident = await createSelfReport(userId, parsed.data);
+        queueNearbyPush(incident.id);
         return Response.json(incident, { status: 201 });
     } catch (error) {
         console.error("incident-self-report-error", error);
