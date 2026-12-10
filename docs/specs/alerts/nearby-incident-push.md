@@ -29,6 +29,11 @@ is and how far away, and opens the incident when tapped.
 - `apps/worker/src/nearby-push.ts`: matching and delivery
 - `apps/worker/src/ingest/run.ts`: passes each round's newly created
   incidents to `notifyNearbyUsers`
+- `apps/web/app/api/v1/incidents/route.ts`: after a resident files a report,
+  queues an `incident.reported` job
+- `apps/worker/src/report-push.ts`: handles `incident.reported`, re-reads the
+  report and passes it to `notifyNearbyUsers`, excluding the reporter
+- `apps/worker/src/index.ts`: routes queue messages by `type`
 
 ## Behavior
 - **Turning push on.** On `/alerts`, a signed-in user presses **Turn on**.
@@ -109,6 +114,35 @@ is and how far away, and opens the incident when tapped.
   is logged and the incidents stay saved.
 - **Push turned off on the server.** With push not configured, the worker
   skips matching entirely and writes nothing.
+- **Resident reports.** A report filed with `POST /api/v1/incidents`
+  ([self-report](../incidents/self-report.md)) is a second trigger. It goes
+  through the same matching, delivery, record, expiry, ownership and
+  isolation rules as an ingested incident, with these differences:
+  - **Trigger.** Once the report is saved, the web app queues one job,
+    `{ type: "incident.reported", incidentId }`. The worker takes it from the
+    queue, usually within seconds, and matches that one report.
+  - **The reporter is excluded.** The user who filed the report never gets
+    a push or an `Alert` for it, even when they are subscribed and their
+    saved location is within the mile.
+  - **Title.** The push and the `Alert` title read
+    `Community report: <title>`, so a resident's report is never mistaken for
+    city data. The body, tap target and tag are the same as for an ingested
+    incident.
+  - **Re-read before matching.** The worker loads the report by id when it
+    handles the job. It matches nothing when the id is unknown, when the
+    incident is not a resident report, or when it is no longer `ACTIVE` or
+    `INVESTIGATING` (for example, the reporter already closed it with
+    [still-there](../incidents/still-there.md)).
+  - **At most one alert per user.** A user who already has an `Alert` for
+    the report is skipped, so a job that is delivered twice sends nothing
+    twice.
+  - **Filing never waits on push.** The job is queued after the report is
+    saved. A failure to queue it is logged, and the request still answers
+    `201` with the report. The report keeps no record that its push was lost.
+  - **Push off.** When the web app has no push configuration, it queues
+    nothing.
+  - A report is pushed once, when it is filed. A later **Still there** does
+    not send it again.
 
 ## Examples
 
@@ -129,6 +163,13 @@ is and how far away, and opens the incident when tapped.
 | `DELETE` an endpoint another user holds | `404 NOT_FOUND`; their subscription is untouched |
 | Permission denied in the browser prompt | Control says notifications are blocked; no request sent |
 | Server without VAPID keys | Control says push isn't set up; health reports `push: { source: "off" }` |
+| A resident files "Downed tree" 0.3 mi from a subscribed user's saved location | Push titled `Community report: Downed tree`, body `<Severity> severity · 0.3 mi from your saved location`; one `Alert` + `AlertLog` |
+| The reporter is subscribed and their saved location is 0.1 mi from their own report | Nothing sent to them, nothing written for them |
+| Subscribed user 1.2 mi from a resident's report | Nothing |
+| Queueing the job fails | `201` with the report; the failure is logged; no push |
+| The reporter closes the report before the worker handles the job | Nothing sent |
+| The same `incident.reported` job is handled twice | The second run sends nothing and writes nothing |
+| Someone marks the report **Still there** | No second push |
 
 ## Verify
 - `pnpm test` covers the examples above:
@@ -136,6 +177,14 @@ is and how far away, and opens the incident when tapped.
     a real ingest round, with the push sender stubbed and saved locations
     faked.
   - `tests/integration/push-subscription.test.ts`: the routes.
+  - `tests/integration/report-push.test.ts`: the `incident.reported`
+    handler, with three users (one near, one far, and the reporter, who is
+    also near). Only the near user gets one `Alert` + `AlertLog`; the title
+    carries the `Community report:` prefix; a second run of the same job
+    writes nothing; a closed report pushes nothing.
+  - `tests/integration/self-report.test.ts`: filing queues exactly one
+    `incident.reported` job for the new id, and a queue that throws still
+    answers `201` with the report saved.
   - `tests/unit/push-subscription.test.ts`: the browser side, with fakes for
     permission and the service worker.
 - **Manual drill** (needs VAPID keys in `.env`, Upstash, and `pnpm dev`):
@@ -151,6 +200,14 @@ is and how far away, and opens the incident when tapped.
      `/alerts`.
   5. Move the saved location more than 1 mile away and repeat. Nothing
      arrives.
+- **Resident-report drill** (same setup, two browsers or phones signed in as
+  different users):
+  1. Both users turn push on and save locations within 1 mile of each other.
+  2. User A files a report at their location. Within seconds, user B gets
+     `Community report: <title>`, and the alert is on B's `/alerts`. User A
+     gets nothing.
+  3. User B moves their saved location more than 1 mile away, and A files
+     another report. Nothing arrives.
 - `curl -s localhost:3000/api/health` shows `push.source` as `web-push` with
   keys set, and as `off` without them.
 
@@ -208,7 +265,29 @@ is and how far away, and opens the incident when tapped.
   production, so the control says push isn't set up instead of taking
   subscriptions that nothing delivers to.
 
+- **The worker sends every push; the web app only queues.** Sending from the
+  request would hold the reporter's `201` behind up to one 10-second timeout
+  per match, and would split "who sends push" across two processes. The job
+  carries only the incident id. The worker re-reads everything else, so a
+  stale or forged message can't change what is sent.
+- **The report path is idempotent; ingest doesn't need to be.** The queue
+  delivers at least once: a worker that stops after sending and before
+  deleting the message gets it again. Skipping users who already hold an
+  `Alert` for the incident makes that repeat harmless. Ingest passes each
+  incident once, from one process, so it keeps no such check.
+- **The reporter is excluded by `reporterId`, not by distance.** They are
+  almost always within the mile of what they just reported, and a push
+  about their own report tells them nothing.
+- **The title prefix lives in the payload, not only in the app.** A
+  notification is read on a lock screen, where the
+  [community-report-label](../incidents/community-report-label.md) can't
+  show.
+
 ## Out of scope
+- Notifying anyone about a report after it is filed: on **Still there**, on
+  closing or on expiry. No spec.
+- A different radius, quiet hours or rate-limiting for resident reports: the
+  ingest rules above apply. No spec.
 - SMS or email delivery, quiet hours, per-category filters, a user-set
   radius, and native apps: no spec.
 - Rate-limiting or batching pushes when many incidents arrive in one round:
