@@ -46,7 +46,9 @@ reader.
   doesn't read as a warning or as a control.
 - **Feed card:** the label sits on the card's top line, after the category:
   "Live · Traffic hazard" then the pill. The card is one link, so a screen
-  reader hears the label as part of the card's name.
+  reader hears the label as part of the card's name. On a narrow card the
+  line wraps and the label moves to its own line, so it never pushes the
+  severity pill off the card.
 - **Map popup:** the label sits on the popup's eyebrow line, after the
   category, above the title.
 - **Detail page:** the label is a third chip in the header, after the

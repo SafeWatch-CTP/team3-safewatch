@@ -113,7 +113,7 @@ export async function IncidentFeedList({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#8E8E93]">
+                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-[#8E8E93]">
                         <span className="h-2 w-2 rounded-full bg-[#E03E2D]" />
                         <span className="text-[#E03E2D]">Live</span>
                         <span aria-hidden="true">·</span>
