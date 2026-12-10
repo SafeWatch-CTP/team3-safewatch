@@ -27,6 +27,7 @@ permissions:
 env:
   APP: ${{ vars.AZURE_CONTAINERAPP }}
   JOB: ${{ vars.AZURE_CONTAINERAPP }}-migrate
+  WORKER_JOB: ${{ vars.AZURE_CONTAINERAPP }}-worker
   RG: ${{ vars.AZURE_RESOURCE_GROUP }}
 
 jobs:
@@ -85,3 +86,8 @@ jobs:
 
       - name: Wait for the platform to move traffic to it
         run: .github/scripts/wait-ready.sh
+
+      # Last, so the worker moves with the code that serves: a revision that
+      # never becomes ready leaves both on the old image (ADR-0018).
+      - name: Point the worker job at the new image
+        run: .github/scripts/worker-image.sh

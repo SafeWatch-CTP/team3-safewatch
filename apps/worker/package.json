@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "once": "tsx --env-file-if-exists=../../.env src/once.ts",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist"
   },

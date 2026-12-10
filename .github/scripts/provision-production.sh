@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stand up production from nothing (docs/runbooks/provision-production.md,
-# steps 1-9). Safe to re-run: anything that already exists is kept as is.
+# steps 1-10). Safe to re-run: anything that already exists is kept as is.
 #
 #   .github/scripts/provision-production.sh
 #
@@ -19,6 +19,7 @@ LOC=${LOC:-canadacentral}
 ENV=${ENV:-cae-safewatch}
 APP=${APP:-safewatch}
 JOB="$APP-migrate"
+WORKER_JOB="$APP-worker"
 SP_NAME=${SP_NAME:-gh-$APP-deploy}
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -182,13 +183,49 @@ else
   echo "Job $JOB exists; keeping it."
 fi
 
+step "10. Worker job (ADR-0018)"
+if exists az containerapp job show -n "$WORKER_JOB" -g "$RG"; then
+  echo "Job $WORKER_JOB exists; keeping it."
+else
+  # Read the app's own secrets instead of asking again: the worker has to
+  # reach the same database and the same Redis as the app, and a second
+  # prompt is a second chance to typo one of them.
+  secret_of() {
+    az containerapp secret list -n "$APP" -g "$RG" --show-values \
+      --query "[?name=='$1'].value | [0]" -o tsv
+  }
+  WORKER_DB=$(secret_of database-url)
+  WORKER_UPSTASH_URL=$(secret_of upstash-url)
+  WORKER_UPSTASH_TOKEN=$(secret_of upstash-token)
+  for value in "$WORKER_DB" "$WORKER_UPSTASH_URL" "$WORKER_UPSTASH_TOKEN"; do
+    [ -n "$value" ] || { echo "Couldn't read the app's secrets; create the app first."; exit 1; }
+  done
+  # Placeholder image, as with the migrate job: the deploy points it at the
+  # real one, and the command only exists inside that image.
+  az containerapp job create -n "$WORKER_JOB" -g "$RG" --environment "$ENV" -o none \
+    --trigger-type Schedule --cron-expression "*/5 * * * *" \
+    --replica-timeout 600 --replica-retry-limit 0 \
+    --parallelism 1 --replica-completion-count 1 --cpu 0.5 --memory 1Gi \
+    --image mcr.microsoft.com/k8se/quickstart-jobs:latest \
+    --command "/app/apps/worker/node_modules/.bin/tsx" \
+    --args "/app/apps/worker/src/once.ts" \
+    --secrets database-url="$WORKER_DB" upstash-url="$WORKER_UPSTASH_URL" \
+      upstash-token="$WORKER_UPSTASH_TOKEN" \
+    --env-vars DATABASE_URL=secretref:database-url \
+      UPSTASH_REDIS_REST_URL=secretref:upstash-url \
+      UPSTASH_REDIS_REST_TOKEN=secretref:upstash-token \
+      PG_POOL_MAX=1 LOG_LEVEL=info
+  unset WORKER_DB WORKER_UPSTASH_URL WORKER_UPSTASH_TOKEN
+  echo "Real AI briefs and push delivery need SUMMARY_* and WEB_PUSH_* on this job; see the runbook."
+fi
+
 FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
 cat <<EOF
 
 Done. Production is provisioned; nothing is deployed yet.
 Public address: https://$FQDN
 
-Next (docs/runbooks/provision-production.md, step 10 onward):
+Next (docs/runbooks/provision-production.md, step 11 onward):
   - Merge the deploy workflow to main, then: gh workflow run deploy.yml --ref main
   - Make the GHCR package public, re-run the deploy, check https://$FQDN/api/health
   - Production GitHub OAuth app with callback https://$FQDN/api/auth/callback/github
