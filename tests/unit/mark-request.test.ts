@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   countPhrases,
   deleteMark,
+  optimisticSummary,
   putMark,
   resultMessage,
   type MarkSummaryJson,
@@ -93,6 +94,37 @@ describe("countPhrases", () => {
   it("uses the plural above one and leaves zero out", () => {
     expect(countPhrases({ stillThere: 4, notThere: 0 })).toEqual(["Confirmed by 4 people"]);
     expect(countPhrases({ stillThere: 0, notThere: 2 })).toEqual(["2 say it's gone"]);
+  });
+});
+
+describe("optimisticSummary", () => {
+  const NOW = "2026-12-09T18:00:00.000Z";
+
+  it("presses Still there, counts it, and resets the Not there count", () => {
+    expect(optimisticSummary({ ...SUMMARY, notThere: 2 }, "STILL_THERE", NOW)).toEqual({
+      ...SUMMARY,
+      stillThere: 1,
+      notThere: 0,
+      lastConfirmedAt: NOW,
+      yourAnswer: "STILL_THERE",
+    });
+  });
+
+  it("moves the viewer's count when they switch answers", () => {
+    expect(
+      optimisticSummary({ ...SUMMARY, stillThere: 2, yourAnswer: "STILL_THERE" }, "NOT_THERE", NOW),
+    ).toMatchObject({ stillThere: 1, notThere: 1, yourAnswer: "NOT_THERE" });
+  });
+
+  it("takes the answer back when the pressed button is tapped", () => {
+    expect(optimisticSummary({ ...SUMMARY, notThere: 2, yourAnswer: "NOT_THERE" }, "NOT_THERE", NOW)).toMatchObject({
+      notThere: 1,
+      yourAnswer: null,
+    });
+  });
+
+  it("never predicts the report closing", () => {
+    expect(optimisticSummary({ ...SUMMARY, notThere: 2 }, "NOT_THERE", NOW).status).toBe("ACTIVE");
   });
 });
 

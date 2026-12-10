@@ -10,6 +10,7 @@
  * docs/specs/incidents/still-there.md
  */
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, MapPin, Navigation } from "lucide-react";
@@ -18,14 +19,14 @@ import {
   ListRecentIncidentsSchema,
   USER_REPORT_SOURCE,
   getIncidentDetail,
-  getMarkSummary,
 } from "@project/domain";
 import { CategoryGlyph } from "../../_components/category-glyph";
 import { categoryLabel, SEVERITY_LABELS, STATUS_LABELS } from "../labels";
 import { RelativeTime } from "../relative-time-label";
 import { DistanceTile } from "../distance-tile";
 import { requireSignedIn } from "../require-signed-in";
-import { StillThereButtons } from "../still-there-buttons";
+import { SectionErrorBoundary } from "../../_components/section-error-boundary";
+import { StillThereSection, StillThereSkeleton } from "../still-there-section";
 
 export const dynamic = "force-dynamic";
 
@@ -69,8 +70,7 @@ export default async function IncidentDetailPage({
 
   // Official incidents follow their sources and take no answers. reporterId
   // becomes a boolean here and never reaches the browser.
-  const marks =
-    incident.source === USER_REPORT_SOURCE ? await getMarkSummary(incident.id, userId) : null;
+  const isResidentReport = incident.source === USER_REPORT_SOURCE;
   const isReporter = incident.reporterId !== null && incident.reporterId === userId;
 
   return (
@@ -171,18 +171,14 @@ export default async function IncidentDetailPage({
           </section>
         )}
 
-        {marks && (
-          <StillThereButtons
-            incidentId={incident.id}
-            isReporter={isReporter}
-            initial={{
-              status: marks.status,
-              stillThere: marks.stillThere,
-              notThere: marks.notThere,
-              lastConfirmedAt: marks.lastConfirmedAt?.toISOString() ?? null,
-              yourAnswer: marks.yourAnswer,
-            }}
-          />
+        {isResidentReport && (
+          <div className="mt-7">
+            <SectionErrorBoundary title="whether it's still there">
+              <Suspense fallback={<StillThereSkeleton />}>
+                <StillThereSection incidentId={incident.id} userId={userId} isReporter={isReporter} />
+              </Suspense>
+            </SectionErrorBoundary>
+          </div>
         )}
 
         <section aria-labelledby="incident-timeline" className="mt-7">

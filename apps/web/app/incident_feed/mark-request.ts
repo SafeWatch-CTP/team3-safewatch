@@ -80,6 +80,36 @@ export function countPhrases(summary: Pick<MarkSummaryJson, "stillThere" | "notT
   return phrases;
 }
 
+/**
+ * What the section shows the moment a button is tapped, before the server
+ * answers (docs/specs/web.md: quick actions apply optimistically). Tapping
+ * the pressed answer takes it back. The status is never predicted: whether
+ * a report closes is the server's call, and the reply replaces all of this.
+ */
+export function optimisticSummary(summary: MarkSummaryJson, tapped: MarkAnswer, nowIso: string): MarkSummaryJson {
+  const previous = summary.yourAnswer;
+  const next = previous === tapped ? null : tapped;
+  let { stillThere, notThere, lastConfirmedAt } = summary;
+
+  if (previous === "STILL_THERE") stillThere -= 1;
+  if (previous === "NOT_THERE") notThere -= 1;
+  if (next === "STILL_THERE") {
+    stillThere += 1;
+    // A confirmation resets the Not there count.
+    notThere = 0;
+    lastConfirmedAt = nowIso;
+  }
+  if (next === "NOT_THERE") notThere += 1;
+
+  return {
+    ...summary,
+    stillThere: Math.max(0, stillThere),
+    notThere: Math.max(0, notThere),
+    lastConfirmedAt,
+    yourAnswer: next,
+  };
+}
+
 /** What the live region says after a successful answer. */
 export function resultMessage(before: MarkSummaryJson, after: MarkSummaryJson): string {
   if (isOpen(before.status) && !isOpen(after.status)) {

@@ -33,6 +33,8 @@ already open and close them.
   `DELETE` to take an answer back.
 - `apps/web/app/incident_feed/[id]/page.tsx`: renders the buttons for an open
   resident report, and passes in whether the viewer is its reporter.
+- `apps/web/app/incident_feed/still-there-section.tsx`: loads the counts for
+  the page in their own Suspense boundary, with a skeleton.
 - `apps/web/app/incident_feed/still-there-buttons.tsx`: the two buttons, the
   position request, the counts line and the live status message.
 - `apps/web/app/incident_feed/mark-request.ts`: the browser's `PUT` and
@@ -64,7 +66,9 @@ already open and close them.
 - If the position is refused, unavailable or times out, nothing is sent, and
   the page says the answer needs the device's location to check the user is
   nearby.
-- Sending the same answer again changes nothing and returns 200.
+- Sending the same answer again changes nothing and returns 200, once the
+  checks above pass: the position is checked first, so a repeat with no
+  position or from too far away still gets the 400 or 403.
 - Taking an answer back (`DELETE`) needs no position, and deletes the user's
   mark. It does not undo anything the mark already caused (see below).
 
@@ -87,6 +91,12 @@ already open and close them.
   transaction. Two answers arriving together that would both be the third
   close the report once and write one `IncidentUpdate`: the status change is
   conditional on the report still being open.
+- Answers on one report are applied one at a time, holding a lock on the
+  report's row, and each is stamped after the lock is taken and strictly
+  after every earlier answer and confirmation on that report. The stamps
+  follow the order the answers were applied in, so a Still there that waited
+  for the lock still resets the Not there marks before it, and a Not there in
+  the same millisecond as a Still there still counts.
 
 **Expiry**
 - A resident report gets `ttlExpiresAt` = creation + 2 hours when it is filed.
@@ -94,6 +104,11 @@ already open and close them.
   `ttlExpiresAt` has passed: `status` = `EXPIRED`, plus one `IncidentUpdate`
   per report reading "Expired: no one confirmed it in 2 hours.", each pair in
   one transaction. A failed round is logged and the loop keeps running.
+- A round works through due reports in batches of 100 against one cutoff
+  time until none are left, so a backlog clears in one round.
+- A resident report with no `ttlExpiresAt` (filed by the previous web version
+  while a deploy ran, after the migration's backfill) is due 2 hours after it
+  was filed.
 - Official incidents are never touched by this pass.
 
 **What the reader sees**
@@ -103,11 +118,21 @@ already open and close them.
   confirmation). A part with nothing to report is left out, so a new report
   reads "No one has confirmed this yet".
 - The viewer's own answer shows as the pressed button.
+- A tap applies at once: the pressed button and the counts change before the
+  server answers. If the position is refused or the server refuses the
+  answer, they go back to what they were and the live region says why ("Your
+  answer wasn't saved. …"). Whether the report closes is never predicted;
+  the server's reply replaces the guess.
+- The section loads separately from the rest of the page: a skeleton while
+  the counts load, and a retry card in its place if they fail to load.
+- The counts come from one database read, so they never mix figures from
+  before and after an answer that landed during the read.
 - Every result (answer saved, switched, taken back, too far, location off,
   report closed) is announced in a polite live region, and the counts line
   updates without reloading the page.
-- A resolved or expired report leaves the map and the feed on their next
-  refresh, since both already list open incidents only. Its detail page stays
+- A resolved or expired report leaves the feed on its next 60-second
+  refresh, and the map the next time it is loaded (the map does not poll),
+  since both list open incidents only. Its detail page stays
   reachable by link and shows the status and the new timeline entry.
 
 **Errors**
@@ -161,9 +186,10 @@ already open and close them.
   different users, their positions overridden (DevTools → Sensors) to within
   0.5 mi of a report:
   - File a report in the first browser. Answer Not there in the second and
-    third; it stays on the map. Answer Not there in the fourth: within 60
-    seconds it leaves the map and the feed, and its detail page shows
-    "Resolved" and the timeline entry.
+    third; reload the map and it is still there. Answer Not there in the
+    fourth: within 60 seconds it leaves the feed, a reload of the map no
+    longer shows it, and its detail page shows "Resolved" and the timeline
+    entry.
   - File another report and close it from the reporting browser with its
     position set 5 mi away: it closes at once.
   - Set a browser's position 1 mi away and answer: the page says it is too
@@ -208,10 +234,12 @@ already open and close them.
 - **Marks are hard-deleted when taken back.** `IncidentMark` has no
   `deletedAt`, so the soft-delete rule doesn't apply. What a mark caused is
   recorded on the incident and its timeline.
-- **The three numbers live in domain only.** `MARK_RADIUS_MILES` = 0.5,
+- **The three numbers live in domain.** `MARK_RADIUS_MILES` = 0.5,
   `NOT_THERE_TO_RESOLVE` = 3, `REPORT_TTL_MS` = 2 hours. The worker compares
-  `ttlExpiresAt` against now and needs none of them, which keeps it clear of
-  `packages/domain` per [ADR-0009](../../adr/0009-domain-web-only.md).
+  `ttlExpiresAt` against now, which keeps it clear of `packages/domain` per
+  [ADR-0009](../../adr/0009-domain-web-only.md). Its one copy of the 2 hours
+  is for reports with no `ttlExpiresAt`, which only a deploy's cutover
+  produces; retuning `REPORT_TTL_MS` means changing it too.
 - **Switching answers can extend a report.** A user going Still there → Not
   there → Still there confirms it twice. There is no rate limit on any route
   in this app, and this one doesn't start one.

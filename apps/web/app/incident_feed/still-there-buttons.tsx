@@ -9,6 +9,7 @@ import {
   countPhrases,
   deleteMark,
   isOpen,
+  optimisticSummary,
   putMark,
   resultMessage,
   type MarkAnswer,
@@ -50,11 +51,20 @@ export function StillThereButtons({
 
   async function answer(choice: MarkAnswer) {
     if (busy) return;
+    // Applied at once and rolled back with the reason if location or the
+    // server refuses (docs/specs/web.md); the server's reply is the truth.
+    const previous = summary;
+    const rollBack = (reason: string) => {
+      setSummary(previous);
+      setMessage(`Your answer wasn't saved. ${reason}`);
+    };
+
     setBusy(true);
     setMessage("");
+    setSummary(optimisticSummary(previous, choice, new Date().toISOString()));
     try {
       let result: MarkResult;
-      if (summary.yourAnswer === choice) {
+      if (previous.yourAnswer === choice) {
         result = await deleteMark(incidentId);
       } else if (isReporter && choice === "NOT_THERE") {
         result = await putMark(incidentId, choice, null);
@@ -63,17 +73,17 @@ export function StillThereButtons({
         try {
           position = await getDeviceLocation(POSITION_TIMEOUT_MS);
         } catch {
-          setMessage("Turn on location to answer. It's only used to check you're near this report.");
+          rollBack("Turn on location to answer. It's only used to check you're near this report.");
           return;
         }
         result = await putMark(incidentId, choice, position);
       }
 
       if (!result.ok) {
-        setMessage(result.message);
+        rollBack(result.message);
         return;
       }
-      setMessage(resultMessage(summary, result.summary));
+      setMessage(resultMessage(previous, result.summary));
       setSummary(result.summary);
       // A closed report has a new status and timeline entry to show.
       if (!isOpen(result.summary.status)) router.refresh();
@@ -83,7 +93,7 @@ export function StillThereButtons({
   }
 
   return (
-    <section aria-labelledby="still-there-heading" className="mt-7">
+    <section aria-labelledby="still-there-heading">
       <h2 id="still-there-heading" className="text-xs font-semibold uppercase tracking-wider text-muted">
         Is it still there?
       </h2>

@@ -229,6 +229,45 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     expect(await updatesOf(incident.id)).toHaveLength(1);
   });
 
+  describe("answer order (markIncident with a fixed clock)", () => {
+    let markIncident: any;
+    const T = new Date("2026-12-09T18:00:00.000Z");
+    const at = (d: Date) => () => d;
+    const notThere = { answer: "NOT_THERE", ...NEAR };
+    const stillThere = { answer: "STILL_THERE", ...NEAR };
+
+    beforeAll(async () => {
+      ({ markIncident } = await import("@project/domain"));
+    });
+
+    it("counts Not there answers stamped in the same millisecond as the confirmation", async () => {
+      const incident = await residentReport();
+      await markIncident("u1", incident.id, stillThere, at(T));
+      await markIncident("u2", incident.id, notThere, at(T));
+      await markIncident("u3", incident.id, notThere, at(T));
+      const third = await markIncident("u4", incident.id, notThere, at(T));
+
+      expect(third.summary.status).toBe("RESOLVED");
+    });
+
+    it("never moves lastConfirmedAt backward for an answer stamped before it", async () => {
+      const incident = await residentReport();
+      await markIncident("u1", incident.id, stillThere, at(T));
+      await markIncident("u2", incident.id, notThere, at(new Date(T.getTime() + 5)));
+      await markIncident("u3", incident.id, notThere, at(new Date(T.getTime() + 6)));
+
+      // A confirmation whose clock reads earlier than the last one still lands after it,
+      // so the two Not there answers it follows stop counting.
+      const late = await markIncident("u4", incident.id, stillThere, at(new Date(T.getTime() - 10)));
+
+      expect(late.summary.notThere).toBe(0);
+      const row = await reload(incident.id);
+      expect(row.lastConfirmedAt.getTime()).toBeGreaterThan(T.getTime());
+      await markIncident("u5", incident.id, notThere, at(new Date(T.getTime() + 7)));
+      expect((await reload(incident.id)).status).toBe("ACTIVE");
+    });
+  });
+
   it("takes an answer back without undoing the confirmation", async () => {
     const incident = await residentReport();
     await answerAs("u1", incident.id, "STILL_THERE");

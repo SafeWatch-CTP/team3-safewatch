@@ -42,50 +42,64 @@ export type MarkRefusal = "NOT_FOUND" | "NOT_MARKABLE" | "CLOSED" | "POSITION_RE
 
 export type MarkOutcome = { ok: true; summary: MarkSummary } | { ok: false; reason: MarkRefusal };
 
-// The interactive-transaction client and the root client share these models.
-type Db = Pick<PrismaClient, "incident" | "incidentMark">;
+// The interactive-transaction client and the root client both run raw SQL.
+type Db = Pick<PrismaClient, "$queryRaw">;
+
+type SummaryRow = {
+  status: IncidentStatus;
+  lastConfirmedAt: Date | string | null;
+  stillThere: number;
+  notThere: number;
+  yourAnswer: MarkAnswer | null;
+};
 
 export async function getMarkSummary(
   incidentId: string,
   userId: string,
   db: Db = prisma,
 ): Promise<MarkSummary | null> {
-  const incident = await db.incident.findUnique({
-    where: { id: incidentId },
-    select: { status: true, lastConfirmedAt: true },
-  });
-  if (!incident) return null;
+  // One statement, so every field comes from one snapshot. Separate queries
+  // could straddle a Still there and show counts that never existed together
+  // (the old Not there count beside the new confirmation).
+  const rows = await db.$queryRaw<SummaryRow[]>`
+    SELECT
+      i."status"::text AS "status",
+      i."lastConfirmedAt",
+      (SELECT count(*)::int FROM "IncidentMark" m
+        WHERE m."incidentId" = i."id" AND m."answer" = 'STILL_THERE') AS "stillThere",
+      (SELECT count(*)::int FROM "IncidentMark" m
+        WHERE m."incidentId" = i."id" AND m."answer" = 'NOT_THERE'
+          AND (i."lastConfirmedAt" IS NULL OR m."answeredAt" > i."lastConfirmedAt")) AS "notThere",
+      (SELECT m."answer"::text FROM "IncidentMark" m
+        WHERE m."incidentId" = i."id" AND m."userId" = ${userId}) AS "yourAnswer"
+    FROM "Incident" i
+    WHERE i."id" = ${incidentId}`;
 
-  // Sequential on purpose: queries on one interactive transaction run one at a time anyway.
-  const stillThere = await db.incidentMark.count({
-    where: { incidentId, answer: MarkAnswer.STILL_THERE },
-  });
-  const notThere = await db.incidentMark.count({
-    where: {
-      incidentId,
-      answer: MarkAnswer.NOT_THERE,
-      ...(incident.lastConfirmedAt ? { answeredAt: { gt: incident.lastConfirmedAt } } : {}),
-    },
-  });
-  const mine = await db.incidentMark.findUnique({
-    where: { incidentId_userId: { incidentId, userId } },
-    select: { answer: true },
-  });
+  const row = rows[0];
+  if (!row) return null;
 
   return {
-    status: incident.status,
-    stillThere,
-    notThere,
-    lastConfirmedAt: incident.lastConfirmedAt,
-    yourAnswer: mine?.answer ?? null,
+    status: row.status,
+    stillThere: Number(row.stillThere),
+    notThere: Number(row.notThere),
+    lastConfirmedAt: toDate(row.lastConfirmedAt),
+    yourAnswer: row.yourAnswer,
   };
+}
+
+// A raw TIMESTAMP(3) column has no zone; Prisma stores UTC, so read it as UTC
+// whichever form the driver hands back.
+function toDate(value: Date | string | null): Date | null {
+  if (value === null) return null;
+  if (value instanceof Date) return value;
+  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
 }
 
 export async function markIncident(
   userId: string,
   incidentId: string,
   input: MarkIncidentInput,
-  now: Date = new Date(),
+  clock: () => Date = () => new Date(),
 ): Promise<MarkOutcome> {
   return prisma.$transaction(async (tx) => {
     // Every answer on one report waits its turn on the report's row. Without
@@ -104,8 +118,10 @@ export async function markIncident(
         longitude: true,
         reporterId: true,
         ttlExpiresAt: true,
+        lastConfirmedAt: true,
       },
     });
+
 
     // Official incidents are opened and closed by their sources.
     if (incident.source !== USER_REPORT_SOURCE) return { ok: false, reason: "NOT_MARKABLE" } as const;
@@ -132,6 +148,19 @@ export async function markIncident(
     if (existing?.answer === input.answer) {
       return { ok: true, summary: (await getMarkSummary(incidentId, userId, tx))! } as const;
     }
+
+    // Stamp the answer after the lock, and strictly after every answer and
+    // confirmation already on this report, so the stamps follow the order the
+    // answers were applied in. A request stamped before it waited would
+    // otherwise move lastConfirmedAt backward and bring excluded Not there
+    // marks back, and a Not there in the same millisecond as a Still there
+    // would be dropped by the "after the last confirmation" rule.
+    const latest = await tx.incidentMark.aggregate({ where: { incidentId }, _max: { answeredAt: true } });
+    const floor = [latest._max.answeredAt, incident.lastConfirmedAt]
+      .filter((d): d is Date => d !== null)
+      .reduce<Date | null>((max, d) => (max && max >= d ? max : d), null);
+    let now = clock();
+    if (floor && now <= floor) now = new Date(floor.getTime() + 1);
 
     await tx.incidentMark.upsert({
       where: { incidentId_userId: { incidentId, userId } },

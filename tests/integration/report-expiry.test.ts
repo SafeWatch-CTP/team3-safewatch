@@ -77,6 +77,35 @@ describe("runExpiryRound", () => {
     expect(await messagesOf(incident.id)).toEqual([]);
   });
 
+  it("expires a resident report with no expiry time once it is two hours old", async () => {
+    // Filed by the previous web revision during a deploy, after the backfill ran.
+    const old = await make({ source: "USER_REPORT", createdAt: ago(2 * HOUR + MINUTE), ttlExpiresAt: null });
+    const fresh = await make({ source: "USER_REPORT", createdAt: ago(HOUR), ttlExpiresAt: null });
+
+    await expect(runExpiryRound(NOW)).resolves.toEqual({ expired: 1 });
+
+    expect((await reload(old.id)).status).toBe("EXPIRED");
+    expect(await messagesOf(old.id)).toEqual(["Expired: no one confirmed it in 2 hours."]);
+    expect((await reload(fresh.id)).status).toBe("ACTIVE");
+  });
+
+  it("clears a backlog larger than one batch in a single round", async () => {
+    await prisma.incident.createMany({
+      data: Array.from({ length: 101 }, (_, i) => ({
+        title: `Report ${i}`,
+        severity: "LOW",
+        latitude: 40.7,
+        longitude: -74.0,
+        source: "USER_REPORT",
+        createdAt: ago(3 * HOUR),
+        ttlExpiresAt: ago(HOUR),
+      })),
+    });
+
+    await expect(runExpiryRound(NOW)).resolves.toEqual({ expired: 101 });
+    expect(await prisma.incident.count({ where: { status: "ACTIVE" } })).toBe(0);
+  });
+
   it("writes one timeline entry when run twice", async () => {
     const incident = await make({ source: "USER_REPORT", createdAt: ago(3 * HOUR), ttlExpiresAt: ago(HOUR) });
 
