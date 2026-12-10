@@ -83,10 +83,14 @@ Check it worked: `http://localhost:3000/api/health` should return
 
 Signing in needs a GitHub OAuth app (`AUTH_SECRET`, `GITHUB_ID`,
 `GITHUB_SECRET`). Saving locations needs Upstash Redis
-(`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Copy what you need
-from [`.env.example`](.env.example) into `apps/web/.env.local`.
-Facilities, geocoding, push, AI summaries and voice transcription fall back
-to local stand-ins when their variables are unset.
+(`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Push needs a VAPID
+key pair (`WEB_PUSH_*`; `.env.example` shows how to make one). Copy what you
+need from [`.env.example`](.env.example) into a `.env` at the repo root, not
+`apps/web/.env.local`: the worker reads only the root file, so a variable
+kept in `apps/web/.env.local` reaches the web app but not the worker. Restart
+`pnpm dev` after changing it. Facilities, geocoding, push, AI summaries and
+voice transcription fall back to local stand-ins when their variables are
+unset.
 
 Before pushing, run `pnpm test && pnpm typecheck && pnpm build`. All
 commands are in `package.json`.
