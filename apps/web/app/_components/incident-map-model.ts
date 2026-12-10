@@ -15,7 +15,10 @@ export type MapIncident = Pick<
   | "latitude"
   | "longitude"
   | "createdAt"
->;
+> & {
+  /** Labels the popup: docs/specs/incidents/community-report-label.md */
+  isCommunityReport?: boolean;
+};
 
 type Severity = IncidentListItem["severity"];
 

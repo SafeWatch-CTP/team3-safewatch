@@ -296,6 +296,8 @@ link styles and focus handling are not relied on for this.
   Text sizes use rem.
 
 ## Out of scope
+- The "Community report" label on a resident report's popup: see
+  [community-report-label](./community-report-label.md).
 - The pin's own design: its severity colors, its category glyphs, its
   severity badge and its hit area are [incident-pin](./incident-pin.md).
 - A distance in the popup. The detail page measures one incident against the

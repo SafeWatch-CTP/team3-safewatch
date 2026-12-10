@@ -123,9 +123,11 @@ sent to the landing page.
   the previous category still selected.
 - **The header** leads with the category: the same glyph the map pin carries
   (see [incident-pin](./incident-pin.md)) on a tinted square, beside the
-  category in plain words. Then the title, then two chips: the severity, as a
-  word on the accent, and the status, as a word with a dot beside it. Neither
-  chip is red; red means SOS only (see [design-system](../design-system.md)).
+  category in plain words. Then the title, then the chips: the severity, as a
+  word on the accent, and the status, as a word with a dot beside it, and on
+  a resident's report a third, "Community report" (see
+  [community-report-label](community-report-label.md)). No chip is red; red
+  means SOS only (see [design-system](../design-system.md)).
 - **The address card** splits the stored address at its first comma: the
   street part is the card's first line, and the borough the ingest appends is
   title-cased on the line under it ("W 42 St & 7 Ave" over "Manhattan"). An
@@ -252,7 +254,7 @@ sent to the landing page.
 - Dispatch audio on the detail view: no audio is stored or played; no spec yet.
 - How far away an incident is, and the permission it needs: see
   [distance-to-incident](../location/distance-to-incident.md).
-- User-submitted incident reports and community flagging; no spec yet.
+- Filing a report, see [self-report](self-report.md); the "Community report" label on its card and detail page, see [community-report-label](community-report-label.md). Community flagging; no spec yet.
 - The map and the severity-ordered list on the home page — see
   [incident-map](incident-map.md).
 - The JSON detail and nearby APIs — see

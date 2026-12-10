@@ -31,7 +31,10 @@ minute while the server wakes up)
   holding a button to record a voice note that becomes editable text
   ([report](docs/specs/incidents/self-report.md),
   [voice](docs/specs/incidents/voice-report.md),
-  [transcription](docs/specs/incidents/voice-transcription.md)).
+  [transcription](docs/specs/incidents/voice-transcription.md)). Reports
+  carry a "Community report" label on the feed, the map and the detail page,
+  so they're never mistaken for city data
+  ([label](docs/specs/incidents/community-report-label.md)).
 - **Still there / Not there.** On a resident's report, anyone within half a
   mile (checked against their device's location) can answer **Still there**
   or **Not there** from the detail page. Three "Not there" answers since the

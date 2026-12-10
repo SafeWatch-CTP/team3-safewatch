@@ -171,7 +171,12 @@ export type RecentIncident = {
   aiSummary: string | null;
   /** How many dispatcher updates this incident has — the feed card's "N reports". */
   updateCount: number;
+  /** Filed by a resident (source USER_REPORT): docs/specs/incidents/community-report-label.md */
+  isCommunityReport: boolean;
 };
+
+// Pages get this boolean, never the raw source string.
+const isCommunityReport = (source: string | null) => source === USER_REPORT_SOURCE;
 
 export async function listRecentIncidents(
   input: ListRecentIncidentsInput = {}
@@ -194,18 +199,24 @@ export async function listRecentIncidents(
       createdAt: true,
       updatedAt: true,
       aiSummary: true,
+      source: true,
       _count: { select: { updates: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: RECENT_INCIDENTS_LIMIT,
   });
 
-  // _count is flattened here so callers never carry Prisma's shape.
-  return rows.map(({ _count, ...incident }) => ({ ...incident, updateCount: _count.updates }));
+  // _count is flattened and source turned into a boolean here, so callers
+  // never carry Prisma's shape or the internal source names.
+  return rows.map(({ _count, source, ...incident }) => ({
+    ...incident,
+    updateCount: _count.updates,
+    isCommunityReport: isCommunityReport(source),
+  }));
 }
 
 export async function getIncidentDetail(id: string) {
-  return prisma.incident.findUnique({
+  const row = await prisma.incident.findUnique({
     where: { id },
     select: {
       id: true,
@@ -222,7 +233,8 @@ export async function getIncidentDetail(id: string) {
       aiBrief: true,
       aiBriefAt: true,
       createdAt: true,
-      // Still there / Not there (docs/specs/incidents/still-there.md). The
+      // Read for isCommunityReport (docs/specs/incidents/community-report-label.md)
+      // and Still there / Not there (docs/specs/incidents/still-there.md). The
       // page turns reporterId into "is this the viewer?" and never sends it on.
       source: true,
       reporterId: true,
@@ -234,6 +246,10 @@ export async function getIncidentDetail(id: string) {
       },
     },
   });
+  if (!row) return null;
+
+  const { source, ...incident } = row;
+  return { ...incident, isCommunityReport: isCommunityReport(source) };
 }
 
 /** Writes a community report and indexes its coordinates.

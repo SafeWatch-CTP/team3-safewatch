@@ -106,6 +106,7 @@ describe("recent incidents for the Feed tab", () => {
       "createdAt",
       "description",
       "id",
+      "isCommunityReport",
       "latitude",
       "longitude",
       "severity",
@@ -116,6 +117,43 @@ describe("recent incidents for the Feed tab", () => {
     ]);
     expect(first.latitude).toBe(base.latitude);
     expect(first.longitude).toBe(base.longitude);
+  });
+
+  // docs/specs/incidents/community-report-label.md
+  describe("community reports", () => {
+    const sources = ["USER_REPORT", "nws", "nyc311", "DEMO_CAD", null];
+
+    it("marks only USER_REPORT rows, in the feed and on the detail page", async () => {
+      const made = [];
+      for (const source of sources) {
+        made.push(
+          await prisma.incident.create({
+            data: { title: `From ${source}`, severity: "LOW", category: "OTHER", source, ...base },
+          }),
+        );
+      }
+
+      const listed = await listRecentIncidents({ category: "OTHER" });
+      const flag = (title: string) => listed.find((i: any) => i.title === title)?.isCommunityReport;
+      expect(sources.map((s) => flag(`From ${s}`))).toEqual([true, false, false, false, false]);
+
+      const details = await Promise.all(made.map((row: any) => getIncidentDetail(row.id)));
+      expect(details.map((d: any) => d.isCommunityReport)).toEqual([true, false, false, false, false]);
+
+      await prisma.incident.deleteMany({ where: { category: "OTHER" } });
+    });
+
+    it("never hands the raw source to a page", async () => {
+      const row = await prisma.incident.create({
+        data: { title: "Sourced", severity: "LOW", category: "OTHER", source: "nyc311", ...base },
+      });
+
+      const [listed] = await listRecentIncidents({ category: "OTHER" });
+      expect(listed).not.toHaveProperty("source");
+      expect(await getIncidentDetail(row.id)).not.toHaveProperty("source");
+
+      await prisma.incident.deleteMany({ where: { category: "OTHER" } });
+    });
   });
 
   it("returns at most 50 incidents", async () => {

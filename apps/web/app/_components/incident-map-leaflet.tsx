@@ -27,6 +27,7 @@ import {
   type MapIncident,
 } from "./incident-map-model";
 import { CategoryGlyph } from "./category-glyph";
+import { CommunityReportLabel } from "./community-report-label";
 import { getDeviceLocation, type Coordinates } from "./device-location";
 
 // OSMF tile usage policy: light use only, attribution required. Production
@@ -261,7 +262,10 @@ function PopupBody({ incident, isOpen }: { incident: MapIncident; isOpen: boolea
           <CategoryGlyph category={incident.category} size={20} />
         </span>
         <div className="map-blurb__heading">
-          <p className="map-blurb__eyebrow">{categoryLabel(incident.category)}</p>
+          <p className="map-blurb__eyebrow">
+            {categoryLabel(incident.category)}
+            {incident.isCommunityReport && <CommunityReportLabel className="ml-1.5 text-[10px]" />}
+          </p>
           <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">
             {incident.title}
           </h3>

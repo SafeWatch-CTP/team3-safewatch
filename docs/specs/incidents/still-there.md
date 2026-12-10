@@ -27,8 +27,9 @@ already open and close them.
   `apps/web/app/incident_feed/distance.ts` so the server check and the
   distance tile share one formula. The tile's behavior doesn't change.
 - `packages/domain/src/queries/incidents.ts`: `createSelfReport` sets
-  `ttlExpiresAt`; `getIncidentDetail` also returns `source`, `reporterId`,
-  `lastConfirmedAt` and `ttlExpiresAt`.
+  `ttlExpiresAt`; `getIncidentDetail` also returns `isCommunityReport` (which
+  decides whether the section is shown), `reporterId`, `lastConfirmedAt` and
+  `ttlExpiresAt`.
 - `apps/web/app/api/v1/incidents/[id]/mark/route.ts`: `PUT` to answer,
   `DELETE` to take an answer back.
 - `apps/web/app/incident_feed/[id]/page.tsx`: renders the buttons for an open
