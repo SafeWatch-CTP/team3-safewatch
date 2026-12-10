@@ -1,0 +1,100 @@
+# ADR-0018: The worker runs as a scheduled Container Apps Job
+
+## Status
+
+Proposed
+
+## Context
+
+Production has never run the worker. Every merge ships the web app
+([ADR-0013](0013-readiness-probe-gates-traffic.md),
+[ADR-0014](0014-migrate-in-a-container-apps-job.md)) and nothing else, so the
+live database holds only what people file through the app: no NYC 311 or NWS
+ingestion, no AI summaries, no nearby-incident pushes. The feed and the map
+are empty of city data and stay that way, however many keys are set.
+
+`docs/specs/deploy.md` fixed two things that stand in the way. The posture is
+consumption, min replicas 0, max replicas 1, and "anything needing always-on
+gets its own discussion". And it said the worker would arrive "as a Functions
+timer when precomputation arrives", an epic that has not started.
+
+Two facts about the code decide the shape. `apps/worker/src/index.ts` cannot
+run in Azure: its first act is `queueClient().createIfNotExists()`, which
+defaults to the Azurite emulator on localhost, and nothing in the repo calls
+`enqueue`, so the queue it polls has no producer and needs no storage account.
+Meanwhile both loops are thin wrappers over functions that run one round and
+return, `runIngestRound()` and `runSummaryRound()`, each already covered by
+integration tests, and both intervals are five minutes.
+
+## Decision
+
+A **Container Apps Job on a schedule** (`<app>-worker`, trigger `Schedule`,
+`*/5 * * * *`, same environment, same image, command
+`apps/worker/src/once.ts`) runs one ingest round and one summary round per
+execution and exits.
+
+1. `once.ts` awaits `runIngestRound()` then `runSummaryRound()`, so a round
+   summarizes what it just ingested. It disconnects Prisma in a `finally`,
+   because a held connection pool keeps the process alive until the replica
+   timeout kills it, and exits non-zero on a throw so a bad execution reads
+   as Failed rather than Succeeded.
+2. The deploy workflow points the job at each new image, as it already does
+   for the migrate job, but does not gate the deploy on it. A missing worker
+   job is a warning: the web app has to stay deployable in a repo that has
+   not provisioned one.
+3. The job holds its own `database-url` and Upstash pair. `SUMMARY_*` and
+   `WEB_PUSH_*` go on it when those features are wanted; unset, summaries
+   fall back to the deterministic stand-in and pushes are skipped.
+4. `index.ts` is unchanged and stays the entrypoint for `pnpm dev`.
+
+**Runner-up: an always-on replica running `index.ts`.** One `min-replicas 1`
+container app, no new entrypoint, and the module-level caches stay warm.
+Rejected because it contradicts the scale-to-zero posture for a process that
+sleeps between five-minute ticks, and it keeps the dead queue poll alive,
+which means provisioning a storage account for a queue nothing writes to.
+
+**Also considered: the Functions timer `deploy.md` foreshadowed.** A second
+runtime, a second build pipeline and a second deployment story for two
+function calls. It is the right answer if precomputation ever needs a fan-out
+of many short tasks, and this ADR does not block it: it moves the schedule,
+not the work.
+
+**Also considered: a cron trigger inside the web app**, either a KEDA cron
+scaler or a route a scheduler calls. Rejected because ingest would compete
+with request serving on the single replica, scale-to-zero would make the
+cadence unpredictable, and a route that ingests is a route someone can hit.
+
+## Consequences
+
+- **Easier**: city incidents populate without anyone touching anything, and
+  the whole thing is one resource created by the provisioning script.
+- **Easier**: a failed round is visible as a Failed execution with its own
+  logs, the same debugging story as the migrate job.
+- **Easier**: idle cost stays at zero, which is the posture the rest of the
+  deploy already assumes.
+- **Harder**: the NWS zone-geometry cache is module level, so an exiting
+  process loses it and every execution refetches zone polygons from
+  `api.weather.gov`. Throttling would show as `ingest round failed, will
+  retry` for NWS alone, with 311 unaffected.
+- **Harder**: a third resource holds a copy of `database-url` and the Upstash
+  pair, so rotating either means updating the app, the migrate job and the
+  worker job.
+- **Accepted tradeoff**: a failed execution waits for the next tick rather
+  than retrying immediately. `--replica-retry-limit 0` is deliberate: a round
+  that fails on a lost database would fail again a second later, and
+  retrying only stacks executions.
+- **Accepted tradeoff**: nothing prunes the Redis geo index when a 311 row is
+  closed, because `resolveMissing` runs for NWS only. That predates this
+  decision and `public-feed-ingestion.md` still owns it.
+- **Unverified**: cold-start time for a scheduled execution in the
+  consumption environment, and whether a five-minute cadence with no warm
+  zone cache draws throttling from the NWS. One local round takes about 40
+  seconds end to end.
+
+## See also
+
+- `docs/specs/deploy.md` — the deploy contract this changes.
+- `docs/specs/incidents/public-feed-ingestion.md` — what the rounds do.
+- [ADR-0014](0014-migrate-in-a-container-apps-job.md) — the same image with a
+  different command, which this reuses.
+- `docs/runbooks/provision-production.md` — creates the job.
