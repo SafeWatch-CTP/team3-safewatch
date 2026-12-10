@@ -61,7 +61,38 @@ export function formatMiles(meters: number): string {
   return `${Number(miles.toFixed(1))} mi`;
 }
 
-export type NearbyMatch = { userId: string; distanceMeters: number; targets: PushTarget[] };
+/** Initial great-circle bearing from `from` to `to`, in degrees clockwise from north, [0, 360). */
+export function bearingDegrees(from: Point, to: Point): number {
+  const rad = (degrees: number) => (degrees * Math.PI) / 180;
+  const lat1 = rad(from.latitude);
+  const lat2 = rad(to.latitude);
+  const dLon = rad(to.longitude - from.longitude);
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+const COMPASS_POINTS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+
+/** One of 8 compass points; each covers 45°, north being 337.5°–22.5°. */
+export function compassPoint(bearing: number): string {
+  return COMPASS_POINTS[Math.round(bearing / 45) % 8];
+}
+
+const FEET_PER_METER = 3.28084;
+
+/** Feet rounded to the nearest 100: 0 means under 50 ft. */
+export function roundedFeet(meters: number): number {
+  return Math.round((meters * FEET_PER_METER) / 100) * 100;
+}
+
+export type NearbyMatch = {
+  userId: string;
+  distanceMeters: number;
+  /** From the user's saved location toward the incident. */
+  bearingDegrees: number;
+  targets: PushTarget[];
+};
 
 /**
  * The subscribed users whose saved location is within the radius of the
@@ -80,7 +111,9 @@ export function matchNearby(
     const location = locations.get(userId);
     if (!location || targets.length === 0) continue;
     const distance = distanceMeters(location, incident);
-    if (distance <= radiusMeters) matches.push({ userId, distanceMeters: distance, targets });
+    if (distance <= radiusMeters) {
+      matches.push({ userId, distanceMeters: distance, bearingDegrees: bearingDegrees(location, incident), targets });
+    }
   }
   return matches.sort((a, b) => a.distanceMeters - b.distanceMeters);
 }
@@ -93,6 +126,34 @@ export function pushFor(incident: Pick<Incident, "id" | "title" | "severity">, d
     tag: `incident-${incident.id}`,
   };
 }
+
+export const COMMUNITY_REPORT_TITLE = "Community report";
+
+/** A resident's report: feet and a direction instead of miles and severity. */
+export function reportPushFor(
+  incident: Pick<Incident, "id" | "title">,
+  distance: number,
+  bearing: number
+): PushPayload {
+  const feet = roundedFeet(distance);
+  const where =
+    feet === 0
+      ? "within 100 ft. of your location"
+      : `approximately ${feet.toLocaleString("en-US")} ft. ${compassPoint(bearing)} of your location`;
+  return {
+    title: COMMUNITY_REPORT_TITLE,
+    body: `${incident.title} ${where}`,
+    url: `/incident_feed/${incident.id}`,
+    tag: `incident-${incident.id}`,
+  };
+}
+
+/**
+ * How a resident's report differs from an ingested incident: the reporter is
+ * never matched, the wording is `reportPushFor`, and a user who already holds
+ * an alert for it is skipped, so a redelivered job sends nothing twice.
+ */
+export type ReportOptions = { reporterId: string | null };
 
 export interface NearbyPushDeps {
   enabled: () => boolean;
@@ -110,12 +171,14 @@ const defaultDeps: NearbyPushDeps = {
 export type NearbyPushSummary = { matched: number; sent: number; failed: number };
 
 /**
- * Called once per ingest round with the incidents that round created.
- * Updates never reach here. Per-user failures are logged and skipped.
+ * Called once per ingest round with the incidents that round created, or
+ * with one resident's report and `report` set. Updates never reach here.
+ * Per-user failures are logged and skipped.
  */
 export async function notifyNearbyUsers(
   incidents: Incident[],
-  deps: NearbyPushDeps = defaultDeps
+  deps: NearbyPushDeps = defaultDeps,
+  report?: ReportOptions
 ): Promise<NearbyPushSummary> {
   const summary: NearbyPushSummary = { matched: 0, sent: 0, failed: 0 };
   const pushable = incidents.filter((incident) => PUSHABLE.has(incident.status));
@@ -135,11 +198,13 @@ export async function notifyNearbyUsers(
   const locations = await deps.locate([...subscribers.keys()]);
 
   const work = pushable.flatMap((incident) =>
-    matchNearby(incident, subscribers, locations).map((match) => ({ incident, match }))
+    matchNearby(incident, subscribers, locations)
+      .filter((match) => !report || match.userId !== report.reporterId)
+      .map((match) => ({ incident, match }))
   );
   await inPool(work, DELIVERY_CONCURRENCY, async ({ incident, match }) => {
     try {
-      const outcome = await deliver(incident, match, deps);
+      const outcome = await deliver(incident, match, deps, report);
       if (outcome === "skipped") return;
       summary.matched++;
       if (outcome === "sent") summary.sent++;
@@ -167,8 +232,17 @@ async function inPool<T>(items: T[], limit: number, task: (item: T) => Promise<v
 async function deliver(
   incident: Incident,
   match: NearbyMatch,
-  deps: NearbyPushDeps
+  deps: NearbyPushDeps,
+  report?: ReportOptions
 ): Promise<"sent" | "failed" | "skipped"> {
+  // The queue delivers at least once; ingest passes each incident once.
+  if (report) {
+    const already = await prisma.alertLog.count({
+      where: { userId: match.userId, alert: { incidentId: incident.id } },
+    });
+    if (already > 0) return "skipped";
+  }
+
   // Subscriptions were read at the start of the round, and PUT can move an
   // endpoint to another user since: send only to the ones still this user's.
   // A move between this read and the send itself is a known, seconds-wide
@@ -181,7 +255,9 @@ async function deliver(
   const targets = match.targets.filter((target) => ownedEndpoints.has(target.endpoint));
   if (targets.length === 0) return "skipped";
 
-  const payload = pushFor(incident, match.distanceMeters);
+  const payload = report
+    ? reportPushFor(incident, match.distanceMeters, match.bearingDegrees)
+    : pushFor(incident, match.distanceMeters);
 
   // Alert and its log in one statement, before anything is sent: a worker
   // that dies mid-send leaves a PENDING row that /alerts still shows.

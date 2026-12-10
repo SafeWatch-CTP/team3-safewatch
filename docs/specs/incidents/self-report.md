@@ -84,7 +84,7 @@ answer.
 - The "Community report" label that tells a report apart from city data on its feed card, map popup and detail page; see [community-report-label](community-report-label.md).
 - Moderation, flagging and takedown of a report; no spec yet.
 - Photo or file attachments on a report; no spec yet.
-- Notifying nearby users when a report lands — see [alert-feed](../alerts/alert-feed.md).
+- The push to nearby subscribed users when a report is filed; see [nearby-incident-push](../alerts/nearby-incident-push.md).
 - A generated title or summary from the reporter's text; no spec yet, despite the forward reference in `apps/migrate/src/dispatch-csv.ts`.
 - Clustering or deduplicating reports of the same hazard; no spec yet.
 - Closing a report, by its reporter, by people nearby, or by expiry; see [still-there](still-there.md). Editing a report's other fields as it develops; no spec yet.

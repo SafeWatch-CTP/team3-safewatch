@@ -43,8 +43,9 @@ minute while the server wakes up)
   last **Still there**.
   ([spec](docs/specs/incidents/still-there.md)).
 - **Nearby-incident push notifications.** Turn them on and you get a push
-  when a new incident is reported within 1 mile of your saved location. Past
-  alerts are listed on the Alerts tab
+  when a new incident is reported within 1 mile of your saved location,
+  including a resident's report ("Community report · Downed tree
+  approximately 1,600 ft. north of your location"). Past alerts are listed on the Alerts tab
   ([push](docs/specs/alerts/nearby-incident-push.md),
   [alerts](docs/specs/alerts/alert-feed.md)).
 - **SOS and emergency contacts.** The SOS button calls 911 (EMS, police,
@@ -82,10 +83,14 @@ Check it worked: `http://localhost:3000/api/health` should return
 
 Signing in needs a GitHub OAuth app (`AUTH_SECRET`, `GITHUB_ID`,
 `GITHUB_SECRET`). Saving locations needs Upstash Redis
-(`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Copy what you need
-from [`.env.example`](.env.example) into `apps/web/.env.local`.
-Facilities, geocoding, push, AI summaries and voice transcription fall back
-to local stand-ins when their variables are unset.
+(`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). Push needs a VAPID
+key pair (`WEB_PUSH_*`; `.env.example` shows how to make one). Copy what you
+need from [`.env.example`](.env.example) into a `.env` at the repo root, not
+`apps/web/.env.local`: the worker reads only the root file, so a variable
+kept in `apps/web/.env.local` reaches the web app but not the worker. Restart
+`pnpm dev` after changing it. Facilities, geocoding, push, AI summaries and
+voice transcription fall back to local stand-ins when their variables are
+unset.
 
 Before pushing, run `pnpm test && pnpm typecheck && pnpm build`. All
 commands are in `package.json`.

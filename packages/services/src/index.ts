@@ -2,7 +2,15 @@
 // never from a provider SDK directly.
 // Boilerplate — generic queue helpers (enqueue, encode/decode). Example branches
 // add typed helpers (enqueueItemCreated, enqueueThumbnail).
-export { queueClient, enqueue, type JobMessage, encodeJobMessage, decodeJobMessage } from "./queue";
+export {
+  queueClient,
+  enqueue,
+  enqueueIncidentReported,
+  INCIDENT_REPORTED_JOB,
+  type JobMessage,
+  encodeJobMessage,
+  decodeJobMessage,
+} from "./queue";
 export {
   uploadAttachment,
   downloadAttachment,

@@ -39,3 +39,10 @@ export async function enqueue(type: string, payload: Record<string, unknown>): P
   await q.sendMessage(encodeJobMessage(msg));
   log.info({ type, queue: q.name }, "queued job");
 }
+/** A resident filed a report: docs/specs/alerts/nearby-incident-push.md */
+export const INCIDENT_REPORTED_JOB = "incident.reported";
+
+// Only the id travels: the worker re-reads the report itself.
+export function enqueueIncidentReported(incidentId: string): Promise<void> {
+  return enqueue(INCIDENT_REPORTED_JOB, { incidentId });
+}
