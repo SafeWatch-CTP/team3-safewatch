@@ -10,11 +10,18 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 
-export function BottomSheet({open, onClose, title, children}: {
+export function BottomSheet({open, onClose, title, children, tone = 'panel'}: {
     open: boolean;
     onClose: () => void;
     title: ReactNode;
     children: ReactNode;
+    /**
+     * The sheet's own surface. 'panel' is the default frosted blue of
+     * docs/specs/design-system.md; 'surface' is white, for a sheet whose
+     * fields need to be the tinted things on it rather than the other way
+     * round.
+     */
+    tone?: 'panel' | 'surface';
 }) {
     const ref = useRef<HTMLDialogElement>(null);
 
@@ -31,7 +38,7 @@ export function BottomSheet({open, onClose, title, children}: {
             onClose={onClose}
             onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
             aria-labelledby="sheet-title"
-            className="mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-phone overflow-y-auto overscroll-contain animate-sheet-up rounded-t-3xl border border-b-0 md:my-auto md:max-w-lg md:rounded-3xl md:border-b border-border bg-panel p-0 text-fg shadow-[0_-8px_40px_rgba(38,59,152,0.18)] backdrop:animate-fade-in backdrop:bg-scrim/40 backdrop:backdrop-blur-[3px]"
+            className={`${tone === 'surface' ? 'bg-surface' : 'bg-panel'} mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-phone overflow-y-auto overscroll-contain animate-sheet-up rounded-t-3xl border border-b-0 md:my-auto md:max-w-lg md:rounded-3xl md:border-b border-border p-0 text-fg shadow-[0_-8px_40px_rgba(38,59,152,0.18)] backdrop:animate-fade-in backdrop:bg-scrim/40 backdrop:backdrop-blur-[3px]`}
         >
             <div className="p-5 pb-8">
                 <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-accent/30 md:hidden" />
