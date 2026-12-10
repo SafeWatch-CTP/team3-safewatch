@@ -35,7 +35,11 @@ export function BottomSheet({open, onClose, title, children, tone = 'panel'}: {
     return (
         <dialog
             ref={ref}
-            onClose={onClose}
+            /* Both handlers check the target: React dispatches events up the
+               React tree, not the DOM tree, so a nested <dialog> portalled out
+               of a child (the voice recorder) sends its own `close` through
+               here and would otherwise take this sheet down with it. */
+            onClose={(e) => { if (e.target === e.currentTarget) onClose(); }}
             onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
             aria-labelledby="sheet-title"
             className={`${tone === 'surface' ? 'bg-surface' : 'bg-panel'} mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-phone overflow-y-auto overscroll-contain animate-sheet-up rounded-t-3xl border border-b-0 md:my-auto md:max-w-lg md:rounded-3xl md:border-b border-border p-0 text-fg shadow-[0_-8px_40px_rgba(38,59,152,0.18)] backdrop:animate-fade-in backdrop:bg-scrim/40 backdrop:backdrop-blur-[3px]`}
