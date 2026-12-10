@@ -252,7 +252,7 @@ sent to the landing page.
 - Dispatch audio on the detail view: no audio is stored or played; no spec yet.
 - How far away an incident is, and the permission it needs: see
   [distance-to-incident](../location/distance-to-incident.md).
-- User-submitted incident reports and community flagging; no spec yet.
+- Filing a report, see [self-report](self-report.md); the "Community report" label on its card and detail page, see [community-report-label](community-report-label.md). Community flagging; no spec yet.
 - The map and the severity-ordered list on the home page — see
   [incident-map](incident-map.md).
 - The JSON detail and nearby APIs — see

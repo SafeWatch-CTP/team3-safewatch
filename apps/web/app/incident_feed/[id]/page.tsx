@@ -17,10 +17,10 @@ import { ArrowLeft, Clock, MapPin, Navigation } from "lucide-react";
 import {
   GetIncidentByIdSchema,
   ListRecentIncidentsSchema,
-  USER_REPORT_SOURCE,
   getIncidentDetail,
 } from "@project/domain";
 import { CategoryGlyph } from "../../_components/category-glyph";
+import { CommunityReportLabel } from "../../_components/community-report-label";
 import { categoryLabel, SEVERITY_LABELS, STATUS_LABELS } from "../labels";
 import { RelativeTime } from "../relative-time-label";
 import { DistanceTile } from "../distance-tile";
@@ -70,7 +70,7 @@ export default async function IncidentDetailPage({
 
   // Official incidents follow their sources and take no answers. reporterId
   // becomes a boolean here and never reaches the browser.
-  const isResidentReport = incident.source === USER_REPORT_SOURCE;
+  const isResidentReport = incident.isCommunityReport;
   const isReporter = incident.reporterId !== null && incident.reporterId === userId;
 
   return (
@@ -103,6 +103,7 @@ export default async function IncidentDetailPage({
               <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
               {STATUS_LABELS[incident.status] ?? incident.status}
             </span>
+            {incident.isCommunityReport && <CommunityReportLabel className="text-xs" />}
           </div>
         </header>
 

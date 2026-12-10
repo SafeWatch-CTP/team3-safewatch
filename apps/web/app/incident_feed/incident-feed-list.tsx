@@ -3,6 +3,7 @@
 // Behavior: docs/specs/incidents/incident-feed.md
 import Link from "next/link";
 import { listRecentIncidents, type ListRecentIncidentsInput } from "@project/domain";
+import { CommunityReportLabel } from "../_components/community-report-label";
 import { RefreshButton } from "../_components/refresh-button";
 import { categoryArt } from "./categories/mapping";
 import { categoryLabel, SEVERITY_LABELS } from "./labels";
@@ -117,6 +118,9 @@ export async function IncidentFeedList({
                         <span className="text-[#E03E2D]">Live</span>
                         <span aria-hidden="true">·</span>
                         <span>{categoryLabel(incident.category)}</span>
+                        {incident.isCommunityReport && (
+                          <CommunityReportLabel className="ml-0.5 text-[11px]" />
+                        )}
                       </p>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.04em] ${

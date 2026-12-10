@@ -91,6 +91,7 @@ async function MapHome({ userId }: { userId: string }) {
     latitude,
     longitude,
     createdAt,
+    isCommunityReport,
   }) => ({
     id,
     title,
@@ -101,6 +102,7 @@ async function MapHome({ userId }: { userId: string }) {
     latitude,
     longitude,
     createdAt,
+    isCommunityReport,
   })
 );
 
