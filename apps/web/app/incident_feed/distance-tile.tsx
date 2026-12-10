@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Crosshair } from "lucide-react";
-import { distanceLabel, milesBetween } from "./distance";
+import { milesBetween } from "@project/domain/src/geo";
+import { distanceLabel } from "./distance";
 
 /**
  * One-shot browser location request: asks for the device position once when the

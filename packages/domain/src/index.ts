@@ -11,6 +11,8 @@
  */
 
 export * from "./queries/incidents";
+export * from "./queries/incident-marks";
+export * from "./geo";
 export * from "./queries/users";
 export * from "./queries/contacts";
 export * from "./zod_schemas/users";

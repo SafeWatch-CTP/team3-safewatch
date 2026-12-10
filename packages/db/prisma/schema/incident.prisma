@@ -72,11 +72,41 @@ model Incident {
     reporterId String?
     reporter User? @relation(fields: [reporterId], references: [id], onDelete: SetNull)
 
+    // Last "Still there" on a resident report; Not there marks before it stop counting.
+    // docs/specs/incidents/still-there.md
+    lastConfirmedAt DateTime?
+    marks IncidentMark[] //Back Relation: one current answer per user
+
     @@index([reporterId])
 
     //Spatial index: creates spatial lookup map for incident coordinates to optimize db lookup
     @@index([latitude, longitude])
     @@index([status, createdAt]) //Pre-sorted index: ensures most recent/active incidents are displayed first
+}
+
+//A nearby user's answer about a resident report
+enum MarkAnswer {
+  STILL_THERE
+  NOT_THERE
+}
+
+//Incident Mark Model: one user's current answer on one resident report
+// - No coordinates are stored: the position is checked by the route and dropped
+// - Hard-deleted when taken back (no deletedAt); what it caused lives on the Incident
+// docs/specs/incidents/still-there.md
+model IncidentMark {
+    id String @id @default(cuid())
+    incidentId String
+    incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+    userId String
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    answer MarkAnswer
+    answeredAt DateTime @default(now()) //When the current answer was given; compared with Incident.lastConfirmedAt
+
+    @@unique([incidentId, userId])
+    @@index([incidentId, answer, answeredAt])
+    @@index([userId])
 }
 
 //Incident Update Model: Timeline log

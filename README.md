@@ -32,6 +32,14 @@ minute while the server wakes up)
   ([report](docs/specs/incidents/self-report.md),
   [voice](docs/specs/incidents/voice-report.md),
   [transcription](docs/specs/incidents/voice-transcription.md)).
+- **Still there / Not there.** On a resident's report, anyone within half a
+  mile (checked against their device's location) can answer **Still there**
+  or **Not there** from the detail page. Three "Not there" answers since the
+  last "Still there" close the report, and the person who filed it can close
+  it themselves from anywhere. A report nobody confirms for two hours
+  expires. Police, fire, 311 and weather incidents don't take answers; their
+  sources open and close them
+  ([spec](docs/specs/incidents/still-there.md)).
 - **Nearby-incident push notifications.** Turn them on and you get a push
   when a new incident is reported within 1 mile of your saved location. Past
   alerts are listed on the Alerts tab
@@ -85,8 +93,8 @@ commands are in `package.json`.
 A pnpm/Turborepo monorepo in TypeScript:
 
 - **Web app:** Next.js with Leaflet maps.
-- **Worker:** ingests the public feeds, writes AI summaries and sends push
-  notifications.
+- **Worker:** ingests the public feeds, writes AI summaries, sends push
+  notifications and expires resident reports nobody has confirmed.
 - **Data:** Postgres via Prisma holds users, incidents, alerts and contacts.
   Upstash Redis keeps the geo index used for "near me" lookups.
 

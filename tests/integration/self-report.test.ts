@@ -86,7 +86,9 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     // externalId is the public feeds' dedupe key and must stay free.
     expect(saved.verifiedAt).toBeNull();
     expect(saved.externalId).toBeNull();
-    expect(saved.ttlExpiresAt).toBeNull();
+    // Expires two hours after filing unless someone confirms it
+    // (docs/specs/incidents/still-there.md).
+    expect(saved.ttlExpiresAt.getTime() - saved.createdAt.getTime()).toBe(2 * 60 * 60 * 1000);
 
     expect(indexIncident).toHaveBeenCalledWith(payload.id, 40.7079, -74.0113);
   });
