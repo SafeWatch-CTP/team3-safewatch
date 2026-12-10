@@ -44,8 +44,11 @@ doesn't lose anything.
   `mergeIncidents`, which keeps unchanged incidents identical across a
   refresh
 - `apps/web/app/_components/live-incidents.tsx`: the client state that
-  holds the pinned incidents, polls `GET` and feeds both the map and the
-  screen-reader summary
+  holds the pinned incidents and feeds both the map and the screen-reader
+  summary
+- `apps/web/app/_components/incident-poller.ts`: the refresh timing (interval,
+  hidden tab, one read at a time, failures, `401`), with its browser seams
+  passed in
 - `docs/specs/location/nearby-emergency-services.md`: facility lookup,
   privacy and directions behavior
 
@@ -307,7 +310,7 @@ link styles and focus handling are not relied on for this.
   `mergeIncidents`: a new incident is added, a gone one is dropped, a changed
   one is replaced, and an unchanged one is the identical object it was
   before, so its pin element survives.
-- `pnpm vitest run tests/unit/live-incidents.test.ts`: the polling, with
+- `pnpm vitest run tests/unit/incident-poller.test.ts`: the polling, with
   fake timers and a fake `fetch`. It polls every 15 seconds while visible,
   makes no request while hidden, refreshes once on return, never overlaps
   two reads, keeps the last list on a failure and stops on `401`.

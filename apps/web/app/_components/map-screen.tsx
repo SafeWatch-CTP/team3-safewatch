@@ -5,8 +5,8 @@
 // md it fills the viewport right of the nav rail (12px inset + 96px rail +
 // 12px gap): docs/specs/design-system.md, "The page shell".
 import { FacilitiesCoachmark } from "./facilities-coachmark";
-import { IncidentMapFullscreen } from "./incident-map-fullscreen";
-import { mapSummary, type MapIncident } from "./incident-map-model";
+import type { MapIncident } from "./incident-map-model";
+import { LiveIncidents } from "./live-incidents";
 import type { Coordinates } from "./device-location";
 import { LocationPicker } from "./location-picker";
 import { LogoutButton } from "./logout-button";
@@ -33,22 +33,11 @@ export function MapScreen({
       <h1 id={HEADING_ID} className="sr-only">
         Active incidents map
       </h1>
-      <p id={HELP_ID} className="sr-only">
-        {mapSummary(incidents.length)} Arrow keys pan the map, and plus and
-        minus zoom.
-      </p>
-
-      <a
-        href="/incident_feed"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[1100] focus:rounded-lg focus:bg-accent-deep focus:px-3 focus:py-1.5 focus:text-sm focus:font-medium focus:text-white"
-      >
-        Skip map to the incident list
-      </a>
-
-      <IncidentMapFullscreen
-        incidents={incidents}
+      {/* The summary, skip link and map, kept current while the map is open. */}
+      <LiveIncidents
+        initialIncidents={incidents}
         labelledBy={HEADING_ID}
-        describedBy={HELP_ID}
+        helpId={HELP_ID}
         savedLocation={savedLocation}
       />
 

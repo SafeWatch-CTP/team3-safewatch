@@ -15,12 +15,16 @@ import {
   facilityPinName,
   googleMapsDirectionsUrl,
   initialView,
+  isMapIncidentList,
   mapSummary,
+  mergeIncidents,
+  toMapIncident,
   pinName,
   popupAddress,
   SAVED_LOCATION_ZOOM,
   USER_PIN,
   userPinName,
+  type MapIncident,
 } from "../../apps/web/app/_components/incident-map-model";
 
 // WCAG 2.x relative luminance and contrast ratio.
@@ -279,5 +283,86 @@ describe("popupAddress", () => {
 
   it("has nothing to show when there is no address", () => {
     expect(popupAddress("Damaged Tree", null)).toBeNull();
+  });
+});
+
+// docs/specs/incidents/incident-map.md, "Refresh"
+describe("refreshing the pins", () => {
+  const incident = (id: string, extra: Partial<MapIncident> = {}): MapIncident => ({
+    id,
+    title: `Incident ${id}`,
+    status: "ACTIVE",
+    severity: "HIGH",
+    category: "FIRE",
+    address: "1 Main St",
+    latitude: 40.7,
+    longitude: -74,
+    createdAt: new Date("2026-12-09T12:00:00Z"),
+    isCommunityReport: false,
+    ...extra,
+  });
+
+  it("adds a new incident, drops a gone one, and keeps the new order", () => {
+    const a = incident("a");
+    const b = incident("b");
+    const merged = mergeIncidents([a, b], [incident("c"), incident("a")]);
+
+    expect(merged.map((item) => item.id)).toEqual(["c", "a"]);
+  });
+
+  it("keeps the identical object for an unchanged incident, even when its date arrives as text", () => {
+    const a = incident("a");
+    const merged = mergeIncidents([a], [incident("c"), incident("a", { createdAt: "2026-12-09T12:00:00.000Z" })]);
+
+    expect(merged[1]).toBe(a);
+  });
+
+  it("replaces an incident whose map fields changed", () => {
+    const a = incident("a");
+    for (const change of [
+      { status: "INVESTIGATING" },
+      { title: "Renamed" },
+      { severity: "LOW" },
+      { category: "CRIME" },
+      { address: null },
+      { latitude: 40.71 },
+      { longitude: -74.01 },
+      { isCommunityReport: true },
+      { createdAt: new Date("2026-12-09T12:00:01Z") },
+    ] as Partial<MapIncident>[]) {
+      const next = incident("a", change);
+      expect(mergeIncidents([a], [next])[0]).toBe(next);
+    }
+  });
+
+  it("returns the previous list itself when nothing changed, so the map doesn't re-render", () => {
+    const previous = [incident("a"), incident("b")];
+
+    expect(mergeIncidents(previous, [incident("a"), incident("b")])).toBe(previous);
+  });
+
+  it("returns a new list when only the order changed", () => {
+    const previous = [incident("a"), incident("b")];
+    const merged = mergeIncidents(previous, [incident("b"), incident("a")]);
+
+    expect(merged).not.toBe(previous);
+    expect(merged[0]).toBe(previous[1]);
+  });
+
+  it("cuts an incident to the map's fields, leaving the description behind", () => {
+    const full = { ...incident("a"), description: "Not for the map", reporterId: "someone" };
+
+    expect(Object.keys(toMapIncident(full)).sort()).toEqual(
+      ["address", "category", "createdAt", "id", "isCommunityReport", "latitude", "longitude", "severity", "status", "title"]
+    );
+  });
+
+  it("accepts a well-formed refresh list and rejects anything else", () => {
+    expect(isMapIncidentList([{ ...incident("a"), createdAt: "2026-12-09T12:00:00Z" }])).toBe(true);
+    expect(isMapIncidentList([])).toBe(true);
+    expect(isMapIncidentList(null)).toBe(false);
+    expect(isMapIncidentList({ incidents: [] })).toBe(false);
+    expect(isMapIncidentList([{ ...incident("a"), latitude: "40.7" }])).toBe(false);
+    expect(isMapIncidentList([{ ...incident("a"), id: 7 }])).toBe(false);
   });
 });
