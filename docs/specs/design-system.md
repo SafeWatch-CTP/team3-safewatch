@@ -21,7 +21,8 @@ looks fine in isolation, because the next screen will invent a different one.
   bottom on phones, a rail down the left side from 768px. The gradient, the
   top edge highlight, and the active-tab backing.
 - `apps/web/components/bottom-sheet.tsx` — the sheet, pinned to the bottom on
-  phones and centered from 768px.
+  phones and centered from 768px. Its `tone` picks which of the two surfaces
+  below it paints.
 
 ## The tokens
 
@@ -150,6 +151,16 @@ looks fine in isolation, because the next screen will invent a different one.
   nobody can see, and every layer desaturates what sits on it — the contacts
   list's relationship hues read as washed out until its rows went opaque. The
   panel is the glass; what sits in the panel is `surface`.
+- **A sheet of fields inverts the figure and the ground.** A sheet is `panel`
+  by default and what sits on it is `surface`, which is the rule above. A sheet
+  that is mostly inputs takes `tone="surface"` instead, and its fields carry
+  the tint: `bg-tint/35` behind a `border-border` hairline, deepening to
+  `bg-tint/50` on focus. The reason is that `tint` is `#e2e8ff` and `panel` is
+  `#e9edff`, so a tinted field on a `panel` sheet has almost no edge against
+  its own ground, and a `surface` field there is lighter than the sheet, which
+  reads as a label rather than something to type into. The choice is a prop on
+  the sheet rather than a background override at the call site, so a sheet
+  picks one of two surfaces and cannot invent a third.
 
 ## The page shell
 

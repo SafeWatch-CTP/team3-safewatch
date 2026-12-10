@@ -6,13 +6,15 @@
  * that records, held with a pointer or with Space or Enter.
  * Behavior: docs/specs/incidents/voice-report.md
  *
- * It mounts inside the open <dialog> when there is one, not on <body>. A
- * dialog opened with showModal() sits in the browser's top layer, which beats
- * every z-index, so a portal to <body> would be painted underneath the report
- * sheet instead of covering it.
+ * It is its own <dialog>, opened with showModal() and portalled to <body>.
+ * The top layer is what makes that work: it paints above the report sheet
+ * whatever the z-index, and the browser supplies the focus trap, the
+ * inert background and Escape. Rendering inside the sheet instead made the
+ * sheet the containing block for this view, which tied it to the sheet's
+ * scroll position and made the entrance animation jump.
  */
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RecorderState } from "./audio-recorder";
 
@@ -40,6 +42,16 @@ function Mic({ className }: { className?: string }) {
   );
 }
 
+// Shown on the disc while it is held. Not a Stop control: the disc is the only
+// control, and releasing it is what stops the recording (voice-report.md).
+function Square({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <rect x="6" y="6" width="12" height="12" rx="2.5" />
+    </svg>
+  );
+}
+
 export function VoiceRecordingScreen({
   open,
   status,
@@ -58,49 +70,61 @@ export function VoiceRecordingScreen({
   const titleId = useId();
   const card = useRef<HTMLElement>(null);
   const mic = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  // `open` is the caller's intent; `mounted` is what is on screen. They differ
+  // for the length of the exit animation, which is the whole reason the view
+  // slides out instead of vanishing.
+  const [mounted, setMounted] = useState(open);
+  const leaving = mounted && !open;
 
   const recording = status === "recording";
   const finishing = status === "finishing";
   const busy = recording || finishing || status === "requesting";
 
   useEffect(() => {
-    if (!open) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
+    if (open) setMounted(true);
+  }, [open]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     // The hold happens here, so the microphone takes focus: a keyboard user
     // holds Space on the control they are looking at.
     mic.current?.focus();
+
     return () => {
       document.body.style.overflow = previousOverflow;
-      if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [open]);
+  }, [mounted]);
 
-  if (!open || typeof document === "undefined") return null;
+  // The browser fires `cancel` on Escape. Closing is the caller's decision, so
+  // the default close is prevented and the discard runs instead; the exit
+  // animation then plays on the way out.
+  function cancelEvent(event: React.SyntheticEvent<HTMLDialogElement>) {
+    event.preventDefault();
+    onCancel();
+  }
+
+  // Unmount only once the leaving animation has finished. `animationend`
+  // bubbles from the card, and the bars animate too, so the leaving guard
+  // matters: without it every bar cycle would unmount the view.
+  function animationEnd(event: React.AnimationEvent<HTMLDialogElement>) {
+    if (!leaving || event.target !== event.currentTarget) return;
+    dialog.current?.close();
+    setMounted(false);
+  }
+
+  if (!mounted || typeof document === "undefined") return null;
 
   // The report sheet is the only dialog the app opens at a time; standalone
   // use (no sheet) falls back to the body.
-  const host = document.querySelector("dialog[open]") ?? document.body;
-
-  function keyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onCancel();
-      return;
-    }
-    if (event.key !== "Tab" || !card.current) return;
-    const buttons = [...card.current.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
-    const first = buttons[0];
-    const last = buttons.at(-1);
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first?.focus();
-    }
-  }
+  // A modal <dialog> keeps Tab inside itself and makes the rest of the page
+  // inert, so this view needs no focus trap of its own.
 
   const headline = finishing
     ? "Finishing recording…"
@@ -110,32 +134,31 @@ export function VoiceRecordingScreen({
         ? "Allow microphone access…"
         : "Hold the microphone to record";
 
+  // The animation sits on the <dialog> itself, as components/bottom-sheet.tsx
+  // does it: showModal() flips the element from display:none to block, and
+  // that flip is what starts the keyframes. On a descendant they never run.
   return createPortal(
-    <div
-      onKeyDown={keyDown}
-      className="fixed inset-0 z-[1100] grid place-items-center overflow-auto bg-[#edf2f9] p-3 text-fg"
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onCancel={cancelEvent}
+      onAnimationEnd={animationEnd}
+      className={`mx-auto mb-0 mt-auto max-h-[85dvh] w-full max-w-phone overflow-y-auto overscroll-contain rounded-t-3xl border border-b-0 border-border bg-surface p-0 text-fg shadow-[0_-8px_40px_rgba(38,59,152,0.18)] backdrop:bg-scrim/40 backdrop:backdrop-blur-[3px] md:my-auto md:max-w-lg md:rounded-3xl md:border-b ${
+        leaving
+          ? "animate-sheet-down backdrop:animate-fade-out"
+          : "animate-sheet-up backdrop:animate-fade-in"
+      }`}
     >
-      <section
-        ref={card}
-        role="region"
-        aria-labelledby={titleId}
-        className="m-auto w-full max-w-[424px] rounded-[28px] bg-white px-5 pb-6 pt-5 text-center shadow-[0_18px_70px_rgba(22,51,102,0.08)]"
-      >
-        <header className="relative mb-6 flex min-h-10 items-center justify-center">
-          <button
-            type="button"
-            aria-label="Close voice report"
-            onClick={onCancel}
-            className="absolute -left-0.5 grid size-11 place-items-center rounded-full text-fg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-6" aria-hidden="true">
-              <path d="m15 4-8 8 8 8" />
-            </svg>
-          </button>
-          <h2 id={titleId} className="text-xl font-semibold">
-            Voice report
-          </h2>
-        </header>
+      <section ref={card} className="px-5 pb-7 pt-6 text-center">
+        {/* The sheet's own grab handle, decorative: this view is dismissed by
+            Cancel or Escape, not by dragging. */}
+        <div aria-hidden="true" className="mx-auto mb-5 h-1 w-10 rounded-full bg-accent/30 md:hidden" />
+
+        {/* The screen's name for assistive tech only: the chip and headline
+            below say the same thing on screen. */}
+        <h2 id={titleId} className="sr-only">
+          Voice report
+        </h2>
 
         <span className="inline-block rounded-full bg-tint px-3.5 py-[7px] text-[13px] font-semibold text-accent">
           AI transcription
@@ -147,6 +170,14 @@ export function VoiceRecordingScreen({
         <p className="text-[15px] leading-snug text-muted">
           Speak naturally. Include what happened and where.
         </p>
+
+        <div
+          role="timer"
+          aria-label={`${seconds} seconds recorded`}
+          className="text-[38px] font-semibold leading-tight tracking-[-1px] tabular-nums"
+        >
+          {String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}
+        </div>
 
         {/* The hold target. touch-none keeps a hold from scrolling the card;
             select-none stops the long-press selection that would cancel it. */}
@@ -182,7 +213,7 @@ export function VoiceRecordingScreen({
             }
           }}
         >
-          <Mic className="size-14" />
+          {recording ? <Square className="size-12" /> : <Mic className="size-14" />}
         </button>
 
         <div className="my-4 flex h-[68px] items-center justify-center gap-1" aria-hidden="true">
@@ -205,25 +236,37 @@ export function VoiceRecordingScreen({
           {headline}
         </p>
 
-        <div
-          role="timer"
-          aria-label={`${seconds} seconds recorded`}
-          className="text-[38px] font-semibold leading-tight tracking-[-1px] tabular-nums"
-        >
-          {String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}
-        </div>
-
         <button
           type="button"
           onClick={onCancel}
-          className="mt-6 min-h-12 px-2.5 py-3 text-base text-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-accent/15 bg-tint/50 px-5 py-3 text-[15px] font-semibold text-fg transition-colors hover:border-accent/35 hover:bg-tint hover:text-accent active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-[17px] shrink-0" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
           Cancel recording
         </button>
 
-        <p className="mt-2 text-xs text-muted">You will review the report before submitting.</p>
+        {/* The two things the reporter should know before speaking, in one
+            panel rather than loose lines: what happens next, and that the
+            words will be the model's. Spec: voice-transcription.md */}
+        <ul className="mt-5 grid gap-3 rounded-[20px] border border-accent/10 bg-tint/40 px-4 py-4 text-left">
+          <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 text-[13px] leading-relaxed text-muted">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5 shrink-0 text-accent" aria-hidden="true">
+              <path d="M9 4h6v3H9zM7 5H5v15h14V5h-2" />
+              <path d="m9 13 2 2 4-4" />
+            </svg>
+            <span>You will review the report before submitting.</span>
+          </li>
+          <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-t border-accent/10 pt-3 text-[13px] leading-relaxed text-muted">
+            <svg viewBox="0 0 24 24" fill="currentColor" className="size-5 shrink-0 text-accent" aria-hidden="true">
+              <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" />
+            </svg>
+            <span>This text is generated by AI and may contain mistakes.</span>
+          </li>
+        </ul>
       </section>
-    </div>,
-    host
+    </dialog>,
+    document.body
   );
 }

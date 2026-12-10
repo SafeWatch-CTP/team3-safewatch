@@ -26,12 +26,12 @@ Someone standing in front of a hazard has one hand free and no patience for typi
 - The container is whichever of `audio/webm;codecs=opus`, `audio/mp4` or `audio/webm` the browser supports, in that order. The chosen type travels with the blob and is never renamed.
 - A finished recording is held in the form and never played back: there is no playback control, because the words it produced are on screen in the description field, which is the reader-usable form of it. The blob itself is posted for transcription and then dropped; it is never stored. See [voice-transcription](voice-transcription.md).
 - The form reports a capture only when one happened. A cancelled, denied or empty recording delivers nothing, so no transcription is attempted and no status line appears for a gesture that produced no audio.
-- The screen covers the app: a microphone disc, an animated bar field, a live `mm:ss` timer and a Cancel control. There is no Stop control, because releasing the disc is what stops it.
+- The screen covers the app and slides up from the bottom edge, the same entrance the report sheet uses, and slides back down before it unmounts, so opening and closing are one motion rather than an appearance and a disappearance. It holds: a live `mm:ss` timer, a microphone disc, an animated bar field and a Cancel control, in that order down the card. There is no Stop control, because releasing the disc is what stops it; the disc carries a microphone glyph at rest and a square one while held, which names the gesture's effect without adding a second control.
 - The bar field is decorative. It animates on a fixed pattern and does not measure what the microphone hears; it is grey and still until the disc is held, and the app's reduced-motion rule stops it entirely.
 - The key that started a recording is watched on the document as well as on the disc, so a release still lands if focus has moved.
-- Tab cycles between the disc and the two closing controls while the screen is open, and focus returns to the voice button when it closes.
-- Cancel, the back control and Escape all discard the recording and close the screen.
-- The view locks body scrolling while it is open and restores the previous value on close.
+- Tab cycles between the disc and the Cancel control while the screen is open, which the modal dialog enforces rather than a focus trap of the view's own, and focus returns to the voice button when it closes.
+- Cancel and Escape both discard the recording and close the screen. There is no back control and no title bar: the screen carries no heading of its own on screen, only the "AI transcription" chip and the headline below it, and its accessible name is given to assistive technology alone.
+- The view is its own modal `<dialog>`, opened with `showModal()` above the report sheet, so the browser supplies the focus trap, the inert background and Escape. It also locks body scrolling while open and restores the previous value on close.
 
 ## Examples
 
@@ -66,7 +66,7 @@ Someone standing in front of a hazard has one hand free and no patience for typi
 
 ## Out of scope
 - Turning the recording into text, which [voice-transcription](voice-transcription.md) owns: the endpoint, the gateway seam and what lands in the description field. This spec covers the capture only. The screen's "AI transcription" chip now names behavior that exists.
-- Rendering the recording view's four controls under test. The repo has no DOM test environment, so the view is covered by the manual drill rather than by `tests/unit`; adding one is a dependency decision, not an oversight.
+- Rendering the recording view's controls under test. The repo has no DOM test environment, so the view is covered by the manual drill rather than by `tests/unit`; adding one is a dependency decision, not an oversight.
 - Storing audio with the incident: no column, no blob container and no retention decision.
 - Photo and file attachments, which [self-report](self-report.md) also lists as out of scope.
 - Generating a title or summary from what was said; see the forward reference in `apps/migrate/src/dispatch-csv.ts`.

@@ -107,7 +107,7 @@ function Glyph({ children, size = 28 }: { children: ReactNode; size?: number }) 
 
 const TILE =
   "flex min-h-[74px] flex-col items-center justify-center gap-1.5 rounded-[16px] border px-1 py-2 text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-not-allowed";
-const TILE_OFF = "border-border bg-tint/40 text-fg hover:bg-tint";
+const TILE_OFF = "border-border bg-tint/35 text-fg hover:border-accent/25 hover:bg-tint";
 const TILE_ON = "border-accent bg-tint text-fg shadow-[inset_0_0_0_1px_var(--color-accent)]";
 
 export function ReportForm({ onDone }: { onDone: () => void }) {
@@ -246,7 +246,7 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
           aria-required="true"
           aria-describedby={errorId}
           placeholder="Downed power line across the sidewalk"
-          className="w-full rounded-[14px] bg-panel/60 px-3.5 py-2.5 text-sm text-fg placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          className="w-full rounded-[14px] border border-border bg-tint/35 px-4 py-3 text-[15px] text-fg transition-colors placeholder:text-muted hover:border-accent/25 focus:border-accent/40 focus:bg-tint/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         />
       </div>
 
@@ -278,7 +278,7 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
         maxLength={200}
         disabled={busy}
         aria-describedby={errorId}
-        className="min-h-[64px] w-full resize-y rounded-[14px] bg-panel/60 p-3 text-sm text-fg placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+        className="min-h-[84px] w-full resize-y rounded-[14px] border border-border bg-tint/35 p-4 text-[15px] leading-relaxed text-fg transition-colors placeholder:text-muted hover:border-accent/25 focus:border-accent/40 focus:bg-tint/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
       />
 
       <VoiceNoteButton disabled={busy} onAudioReady={receiveAudio} onError={setError} />
