@@ -4,6 +4,11 @@ import { enqueueSosTriggered } from "@project/services";
 
 export const dynamic = "force-dynamic";
 
+// An SOS answer never waits on the queue. A queue that is slow or unreachable
+// costs this much and no more; the worker's sweep is what still delivers the
+// logs. docs/specs/alerts/sos-email.md
+const ENQUEUE_TIMEOUT_MS = 2_000;
+
 export async function POST(request: Request) {
   try {
     const userId = await currentUserId();
@@ -38,7 +43,12 @@ export async function POST(request: Request) {
     // recorded SOS into a 500, and the next sweep picks the logs up anyway.
     // docs/specs/alerts/sos-email.md
     try {
-      await enqueueSosTriggered(alert.id);
+      await Promise.race([
+        enqueueSosTriggered(alert.id),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("enqueue timed out")), ENQUEUE_TIMEOUT_MS)
+        ),
+      ]);
     } catch (error) {
       console.error("sos-enqueue-error", error);
     }
