@@ -39,7 +39,7 @@ export async function triggerSosAlert(userId: string, input: TriggerSosAlertInpu
         logs: {
           create: contacts.map((contact) => ({
             emergencyContactId: contact.id,
-            channel: DeliveryChannel.SMS,
+            channel: DeliveryChannel.EMAIL,
             status: DeliveryStatus.PENDING,
           })),
         },

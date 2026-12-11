@@ -26,7 +26,7 @@ message or choosing recipients under stress.
 - One `Alert` is created with `severity: EMERGENCY`, `audience:
   EMERGENCY_CONTACTS`, `status: ACTIVE`, and no linked incident. Its body
   states the coordinates, a map link, and the user's message when present.
-- One `AlertLog` is created per recipient contact with `channel: SMS` and
+- One `AlertLog` is created per recipient contact with `channel: EMAIL` and
   `status: PENDING`.
 - The `Alert` and all of its `AlertLog` rows are written in one transaction:
   either every row exists or none does.
@@ -42,7 +42,7 @@ message or choosing recipients under stress.
 
 | State / input | Behavior |
 |---|---|
-| User has 2 contacts; `{ latitude: 40.7128, longitude: -74.006 }` | 201; one EMERGENCY alert, 2 SMS logs in PENDING, body contains `40.7128, -74.006` |
+| User has 2 contacts; `{ latitude: 40.7128, longitude: -74.006 }` | 201; one EMERGENCY alert, 2 EMAIL logs in PENDING, body contains `40.7128, -74.006` |
 | Another user also has contacts | Only the current user's contacts receive logs |
 | `{ latitude: 91, longitude: 0 }` | 400 `VALIDATION_ERROR`; no alert written |
 | Body is not JSON | 400 `VALIDATION_ERROR`; no alert written |
@@ -57,20 +57,25 @@ message or choosing recipients under stress.
 
 ## Constraints & decisions
 - The route records delivery intent only (`PENDING` logs); it does not send
-  SMS or push itself, so a slow or failing provider can never block or fail
-  the SOS request.
+  the email itself, so a slow or failing provider can never block or fail the
+  SOS request. The worker sends: see [sos-email](sos-email.md).
 - The `Alert` table has no sender or coordinate columns, so the sender is
   implied by the recipients' owning user and the coordinates live in the
   alert body. Adding either column is a schema change and a spec change.
 - An SOS with zero contacts is rejected rather than stored, because no row
   could attribute it to the user and no one would be notified.
-- Contacts are notified by `SMS` because they are not app users and have no
-  push token.
+- Contacts are notified by `EMAIL` because they are not app users and hold no
+  push subscription, and an address is what the contact list collects
+  ([emergency-contact-form](../contacts/emergency-contact-form.md)). Email is
+  the weaker emergency channel and that tradeoff is owned by
+  [ADR-0020](../../adr/0020-sos-email-provider.md). An address is optional on a
+  contact, so a log this route writes may name a contact that cannot be
+  reached; [sos-email](sos-email.md) settles it `FAILED` with a reason.
 - No rate limiting or de-duplication: repeated presses create repeated alerts.
 
 ## Out of scope
-- Actually dispatching SMS/push and moving logs past `PENDING` — worker
-  behavior, no spec yet.
+- Actually sending the email and moving logs past `PENDING` — worker
+  behavior, see [sos-email](sos-email.md).
 - Setting the user's `Profile.status` to `EMERGENCY` and live location
   streaming — no spec yet.
 - Cancelling or resolving an SOS alert, and alert history listing — no spec

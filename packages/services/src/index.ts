@@ -7,6 +7,8 @@ export {
   enqueue,
   enqueueIncidentReported,
   INCIDENT_REPORTED_JOB,
+  enqueueSosTriggered,
+  SOS_TRIGGERED_JOB,
   type JobMessage,
   encodeJobMessage,
   decodeJobMessage,
@@ -51,6 +53,16 @@ export {
   type PushTarget,
   type WebPushHealth,
 } from "./web-push";
+
+export {
+  emailEnabled,
+  emailHealth,
+  sendEmail,
+  type EmailHealth,
+  type EmailMessage,
+  type EmailResult,
+} from "./email";
+
 export {
   summarizeIncident,
   briefIncident,
