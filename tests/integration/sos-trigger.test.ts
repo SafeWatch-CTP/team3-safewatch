@@ -53,7 +53,7 @@ describe("SOS alert trigger", () => {
     });
   });
 
-  it("creates an EMERGENCY alert with one pending SMS log per contact of the current user", async () => {
+  it("creates an EMERGENCY alert with one pending EMAIL log per contact of the current user", async () => {
     const mine = await Promise.all(
       ["+15550000010", "+15550000011"].map((phoneNumber) =>
         prisma.emergencyContact.create({
@@ -76,7 +76,7 @@ describe("SOS alert trigger", () => {
     expect(logs.map((l: any) => l.emergencyContactId).sort()).toEqual(
       mine.map((c: any) => c.id).sort()
     );
-    expect(logs.every((l: any) => l.channel === "SMS" && l.status === "PENDING")).toBe(true);
+    expect(logs.every((l: any) => l.channel === "EMAIL" && l.status === "PENDING")).toBe(true);
   });
 
   it("rejects out-of-range coordinates with 400 and writes nothing", async () => {

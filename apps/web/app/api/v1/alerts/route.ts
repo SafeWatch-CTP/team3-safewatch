@@ -1,5 +1,6 @@
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { NoEmergencyContactsError, triggerSosAlert, triggerSosAlertSchema } from "@project/domain";
+import { enqueueSosTriggered } from "@project/services";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,16 @@ export async function POST(request: Request) {
     }
 
     const alert = await triggerSosAlert(userId, parsed.data);
+
+    // Queued after the commit, and never fatal: a queue outage must not turn a
+    // recorded SOS into a 500, and the next sweep picks the logs up anyway.
+    // docs/specs/alerts/sos-email.md
+    try {
+      await enqueueSosTriggered(alert.id);
+    } catch (error) {
+      console.error("sos-enqueue-error", error);
+    }
+
     return Response.json(alert, { status: 201 });
   } catch (error) {
     if (error instanceof NoEmergencyContactsError) {
