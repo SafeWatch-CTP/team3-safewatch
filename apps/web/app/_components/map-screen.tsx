@@ -55,9 +55,11 @@ export function MapScreen({
         </div>
       </div>
 
-      {/* Sits above the bottom navigation, clear of the SOS dial in its
-          centre, with a gap above it so the label clears the bar. */}
-      <div className="absolute bottom-28 right-1.5 z-[1000]">
+      {/* Under md it sits above the bottom navigation, clear of the SOS dial
+          in its center, with a gap above it so the label clears the bar. From
+          md the nav is a rail on the left, so it drops to the bottom-right
+          corner, high enough to clear Leaflet's attribution. */}
+      <div className="absolute bottom-28 right-1.5 z-[1000] md:bottom-6">
         <ReportFab />
       </div>
 
