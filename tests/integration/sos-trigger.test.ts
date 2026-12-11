@@ -4,6 +4,16 @@ vi.mock("../../packages/auth/src/auth", () => ({
   auth: async () => ({ user: { id: "sos-user" } }),
 }));
 
+// The dispatch job is handed to the worker through the queue. Tests have no
+// Azurite, so the job helper is replaced: without this the Azure SDK retries
+// against a queue that isn't there until the test times out. What the job then
+// does is covered by sos-email.test.ts.
+const { enqueueSosTriggered } = vi.hoisted(() => ({ enqueueSosTriggered: vi.fn() }));
+vi.mock("../../packages/services/src/queue", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  enqueueSosTriggered,
+}));
+
 describe("SOS alert trigger", () => {
   let prisma: any;
   let POST: any;
