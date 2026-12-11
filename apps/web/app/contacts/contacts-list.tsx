@@ -13,7 +13,7 @@ export type SelectedContact = ContactFormValues & {id: string};
  * is saved. The badge's wording is what separates a sibling from a friend;
  * color separates the list from the page, not the rows from each other. Two
  * earlier versions had color carry the relationship — a hue per value, then
- * two depths — and ADR-0015 records why both were dropped.
+ * two depths — and ADR-0019 records why both were dropped.
  */
 const ROW_STYLE = {
     badge: "border-rel-deep/40 bg-rel-tint text-rel-deep",

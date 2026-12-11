@@ -68,7 +68,7 @@ looks fine in isolation, because the next screen will invent a different one.
   exception, and five hues is the ceiling — a sixth needs an ADR that first
   says which of these it replaces. A screen that needs to separate categories
   reaches for depth within the brand blue before it reaches for a hue; the
-  contacts list does exactly that, and ADR-0015 records the hue-per-
+  contacts list does exactly that, and ADR-0019 records the hue-per-
   relationship version that was tried and dropped.
 - **A token pair is used together.** Each `-deep` is the text, ring and
   initials color for its own `-tint` and for no other ground; the pairs were
@@ -79,7 +79,7 @@ looks fine in isolation, because the next screen will invent a different one.
   whether or not one is saved; the badge's wording is what separates a sibling
   from a friend. A relationship added to the enum needs no palette work at
   all. Two versions that did encode it — a hue per value, then two depths —
-  were tried and dropped; ADR-0015 has both.
+  were tried and dropped; ADR-0019 has both.
 - **No row is greyed.** Every contact on this list is someone who gets called,
   so none of them is a disabled or secondary state. A contact saved without a
   relationship takes the same blue as the rest and simply has no pill — a
@@ -277,7 +277,7 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 
 ## Key ADRs
 
-- [ADR-0015](../adr/0015-relationship-color-on-contacts.md) — relationship is
+- [ADR-0019](../adr/0019-relationship-color-on-contacts.md) — relationship is
   not carried by color on the contacts list, the two versions that encoded it
   and why each was dropped, and why a tint is measured against its ground as
   well as against its text.

@@ -1,4 +1,4 @@
-# ADR-0015: Relationship is not carried by color on the contacts list
+# ADR-0019: Relationship is not carried by color on the contacts list
 
 ## Status
 
