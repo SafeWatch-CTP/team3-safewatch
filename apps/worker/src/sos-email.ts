@@ -15,6 +15,10 @@ import {
   type JobMessage,
 } from "@project/services";
 
+/** How often `pnpm dev` sweeps unsent logs. Production sweeps once per
+ * scheduled execution instead (docs/adr/0018-worker-on-a-schedule.md). */
+export const SOS_EMAIL_INTERVAL_MS = 60_000;
+
 /** Logs settled per round, oldest first. */
 export const DISPATCH_BATCH = 100;
 /** Sends in flight at once. Each send's own 10 s timeouts live in the seam. */
@@ -200,4 +204,24 @@ async function settleUnsent(id: string, reason: string): Promise<boolean> {
     data: { status: DeliveryStatus.FAILED, failureReason: reason.slice(0, MAX_FAILURE_REASON) },
   });
   return settled.count > 0;
+}
+
+/**
+ * The dev loop. index.ts polls the queue, so a dispatched job is the fast
+ * path; this is the backstop for a message that was never queued or was
+ * dropped, which is what once.ts does per execution in production.
+ */
+export function startSosEmailLoop() {
+  const tick = async () => {
+    // Scheduled in finally, like the expiry loop: a failed round is logged
+    // and the loop keeps running.
+    try {
+      await runSosEmailRound();
+    } catch (err) {
+      log.error({ err: String(err) }, "sos email round failed - will retry");
+    } finally {
+      setTimeout(tick, SOS_EMAIL_INTERVAL_MS);
+    }
+  };
+  void tick();
 }

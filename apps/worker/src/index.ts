@@ -14,7 +14,7 @@ import { startIngestLoop } from "./ingest/run";
 import { startSummaryLoop } from "./summaries";
 import { startExpiryLoop } from "./expiry";
 import { handleIncidentReported } from "./report-push";
-import { handleSosTriggered } from "./sos-email";
+import { handleSosTriggered, startSosEmailLoop } from "./sos-email";
 
 const POLL_MS = 2000;
 
@@ -39,6 +39,7 @@ async function main() {
   startIngestLoop();
   startSummaryLoop();
   startExpiryLoop();
+  startSosEmailLoop();
 
   while (true) {
     const batch = await q.receiveMessages({ numberOfMessages: 10 });
