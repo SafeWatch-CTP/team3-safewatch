@@ -39,7 +39,7 @@ use `@project/services`.
 configuration is `error` and answers `503`, like the push, facility and address-lookup seams. Validation parses the URL and the address in process: it never opens a socket to the SMTP host, so a mail outage does
 not gate app traffic and `nodemailer`'s own `verify()` is not used here.
 - **Sending.** One transport per send, with a 10-second connection, greeting and socket timeout, closed when the send settles. No connection pool: a round sends at most four messages concurrently and the worker exits between scheduled executions, so a pool would be held open for nothing.
-- **The message.** Plain text only: no HTML part, no tracking pixel, no `Reply-To`. The subject names the user when `User.name` is set. The body is the alert's own title and body: coordinates, a map link, and the user's message. It carries no contact id, no user id and no alert id.
+- **The message.** Plain text only: no HTML part, no tracking pixel, no `Reply-To`. The subject names the user when `User.name` is set. The body opens by saying who triggered the SOS and why this contact is being written to, quotes the alert's own body (coordinates, a map link, the user's message), tells the contact to call them or 911, and closes by saying replies are not monitored, since a reply would reach the unwatched `EMAIL_FROM` mailbox. It carries no contact id, no user id and no alert id.
 - **Tests never send.** The dispatch round takes its sender as an injected dependency and tests stub it, the same way the nearby-push round stubs `sendWebPush`.
 
 ## Consequences

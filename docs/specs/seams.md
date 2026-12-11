@@ -27,6 +27,7 @@ production behavior diverge, controlled by configuration, not code branches.
 | Nearby emergency facilities | Bundled NYC demo fixture | Configured Overpass endpoint | `SAFETY_FACILITIES_OVERPASS_URL` |
 | Address lookup (geocoding) | Bundled NYC demo fixture | Configured Photon endpoint | `GEOCODER_PHOTON_URL` |
 | Web Push | Off: the control says push isn't set up, the worker sends nothing | Browser push services, signed with our VAPID keys | `WEB_PUSH_PUBLIC_KEY` + `WEB_PUSH_PRIVATE_KEY` + `WEB_PUSH_SUBJECT` |
+| SOS email to contacts | Off: the dispatch round sends nothing and its logs stay `PENDING` | Any SMTP server: a provider's, or a mail account with an app password | `SMTP_URL` + `EMAIL_FROM` |
 | AI gateway (summaries, voice note transcription) | Deterministic stand-ins: a summary built from the incident's own fields, a fixed transcript, no network call | An OpenAI-compatible gateway | `SUMMARY_API_KEY` + `SUMMARY_BASE_URL` + `SUMMARY_MODEL` + `TRANSCRIBE_MODEL` |
 
 ## Design intent
@@ -57,6 +58,8 @@ production behavior diverge, controlled by configuration, not code branches.
   fixture with a configured Photon provider in deployment.
 - [ADR-0017](../adr/0017-web-push-notifications.md) — Web Push off by
   default, on with a VAPID key pair.
+- [ADR-0020](../adr/0020-sos-email-provider.md) — SOS email over SMTP, off by
+  default, with no local mail server as a stand-in.
 
 ## Adding a new seam
 

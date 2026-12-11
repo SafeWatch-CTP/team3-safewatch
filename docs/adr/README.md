@@ -27,3 +27,4 @@ that supersedes the old one.
 | 0017 | [Web Push with VAPID keys from the environment](0017-web-push-notifications.md) | Proposed |
 | 0018 | [The worker runs as a scheduled Container Apps Job](0018-worker-on-a-schedule.md) | Proposed |
 | 0019 | [Relationship is not carried by color on the contacts list](0019-relationship-color-on-contacts.md) | Proposed |
+| 0020 | [SOS reaches emergency contacts over SMTP, off by default](0020-sos-email-provider.md) | Proposed |

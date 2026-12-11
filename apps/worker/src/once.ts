@@ -11,12 +11,15 @@ import { prisma } from "@project/db";
 import { log } from "@project/log";
 import { runIngestRound } from "./ingest/run";
 import { runSummaryRound } from "./summaries";
+import { runSosEmailRound } from "./sos-email";
 
 async function main() {
   // Ingest first, so the summary phase picks up what this round wrote rather
   // than waiting for the next execution.
   await runIngestRound();
   await runSummaryRound();
+  // Last: a slow mail server must not delay ingest or summaries.
+  await runSosEmailRound();
 }
 
 main()
