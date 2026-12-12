@@ -1,7 +1,7 @@
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import {
   NoEmergencyContactsError,
-  SosRecentlyTriggeredError,
+  SosAlreadyActiveError,
   triggerSosAlert,
   triggerSosAlertSchema,
 } from "@project/domain";
@@ -61,8 +61,8 @@ export async function POST(request: Request) {
     return Response.json(alert, { status: 201 });
   } catch (error) {
     // Both are the user being told why this SOS was not recorded, not a
-    // fault: 409 and the one error shape. docs/specs/alerts/sos-button.md
-    if (error instanceof NoEmergencyContactsError || error instanceof SosRecentlyTriggeredError) {
+    // fault: 409 and the one error shape. docs/specs/alerts/sos-resolve.md
+    if (error instanceof NoEmergencyContactsError || error instanceof SosAlreadyActiveError) {
       return Response.json(
         { error: { code: error.code, message: error.message } },
         { status: 409 }

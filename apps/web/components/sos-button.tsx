@@ -3,12 +3,14 @@ import {useState, useRef, useEffect, useCallback} from 'react';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {getDeviceLocation, type Coordinates} from '@/app/_components/device-location';
-import {postSosAlert} from '@/app/_components/sos-request';
+import {getActiveSos, postSosAlert, resolveSos} from '@/app/_components/sos-request';
 import {
     ARM_TIMEOUT_MS,
     locationMessage,
+    RESOLVED_MESSAGE,
     sosOutcome,
-    tapContacts,
+    tapTile,
+    tileBusy,
     TILE_ARIA,
     TILE_LABEL,
     type SosTileState,
@@ -19,8 +21,10 @@ import {
  * ways to get help. The scrim dims hard so the app visibly shifts into an
  * emergency mode rather than competing with the page behind it.
  *
- * Three tiles dial 911. The fourth alerts the user's emergency contacts, and
- * because that cannot be undone it takes two taps: docs/specs/alerts/sos-button.md
+ * Three tiles dial 911. The fourth is two controls in one place: it alerts the
+ * user's emergency contacts, and once an SOS is active it marks them safe
+ * again. Sending takes two taps because it cannot be recalled.
+ * docs/specs/alerts/sos-button.md, docs/specs/alerts/sos-resolve.md
  *
  * Icons are inline SVG rather than emoji: emoji render differently on every
  * platform, and these need to read the same everywhere.
@@ -73,6 +77,9 @@ export function SosButton() {
     const [open, setOpen] = useState(false);
     const [tile, setTile] = useState<SosTileState>("idle");
     const [status, setStatus] = useState<string | null>(null);
+    // The SOS this tile would resolve, from the send that raised it or from
+    // the lookup on open.
+    const [activeId, setActiveId] = useState<string | null>(null);
     const ref = useRef<HTMLDialogElement>(null);
     const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -92,18 +99,37 @@ export function SosButton() {
     // already armed, and last time's outcome is never the first thing a user
     // reads in a new emergency. Clearing on open matters because a request the
     // user walked away from still resolves and still writes its line.
-    // docs/specs/alerts/sos-button.md
+    // An open dial then asks the server which action this tile owes: the SOS
+    // may have been raised on another device.
+    // docs/specs/alerts/sos-button.md, docs/specs/alerts/sos-resolve.md
     useEffect(() => {
         standDown();
-        setTile("idle");
         setStatus(null);
+        setActiveId(null);
+
+        if (!open) {
+            setTile("idle");
+            return;
+        }
+
+        let current = true;
+        setTile("checking");
+        getActiveSos().then((alert) => {
+            if (!current) return;
+            setActiveId(alert?.id ?? null);
+            setTile(alert ? "active" : "idle");
+        });
+        return () => {
+            current = false;
+        };
     }, [open, standDown]);
 
     useEffect(() => standDown, [standDown]);
 
-    async function alertContacts() {
-        const {next, send} = tapContacts(tile);
-        if (!send) {
+    async function onTileTap() {
+        const {next, action} = tapTile(tile);
+
+        if (action === "none") {
             if (next === "armed") {
                 setStatus(null);
                 setTile("armed");
@@ -113,8 +139,11 @@ export function SosButton() {
         }
 
         standDown();
-        setTile("sending");
+        setTile(next);
+        await (action === "send" ? send() : markSafe());
+    }
 
+    async function send() {
         let coordinates: Coordinates;
         try {
             coordinates = await getDeviceLocation();
@@ -125,8 +154,43 @@ export function SosButton() {
         }
 
         const result = await postSosAlert(coordinates);
-        setTile("idle");
         setStatus(sosOutcome(result));
+
+        // A send that lands leaves an SOS to resolve, so the tile becomes the
+        // way to mark yourself safe without asking the server again. A 409
+        // means one was already active, and only the server knows its id.
+        if (result.ok) {
+            setActiveId(result.alertId);
+            setTile("active");
+            return;
+        }
+
+        if (!result.alreadyActive) {
+            setTile("idle");
+            return;
+        }
+
+        const active = await getActiveSos();
+        setActiveId(active?.id ?? null);
+        setTile(active ? "active" : "idle");
+    }
+
+    async function markSafe() {
+        if (!activeId) {
+            setTile("idle");
+            return;
+        }
+
+        const result = await resolveSos(activeId);
+        if (!result.ok) {
+            setStatus(result.message);
+            setTile("active");
+            return;
+        }
+
+        setActiveId(null);
+        setStatus(RESOLVED_MESSAGE);
+        setTile("idle");
     }
 
     return (
@@ -173,17 +237,19 @@ export function SosButton() {
 
                             <button
                                 type="button"
-                                onClick={alertContacts}
-                                disabled={tile === "sending"}
+                                onClick={onTileTap}
+                                disabled={tileBusy(tile)}
                                 aria-label={TILE_ARIA[tile]}
                                 className={`${TILE_SHELL} disabled:opacity-60`}
                                 style={{animationDelay: "350ms"}}
                             >
                                 <span
                                     className={`grid size-14 place-items-center rounded-full border ${
-                                        tile === "idle"
+                                        tile === "idle" || tile === "checking"
                                             ? "border-accent/30 bg-tint text-accent-deep"
-                                            : "animate-pulse border-danger/60 bg-danger/10 text-danger"
+                                            : tile === "active"
+                                              ? "border-emerald-400/70 bg-emerald-50 text-emerald-600"
+                                              : "animate-pulse border-danger/60 bg-danger/10 text-danger"
                                     }`}
                                 >
                                     <People />

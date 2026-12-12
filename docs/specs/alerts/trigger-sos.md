@@ -33,9 +33,9 @@ message or choosing recipients under stress.
 - Success returns `201` with the alert and its delivery logs.
 - A user with no emergency contacts gets `409` with code
   `NO_EMERGENCY_CONTACTS`, and nothing is written.
-- A user who already triggered an SOS inside the cooldown window gets `409`
-  with code `SOS_RECENTLY_TRIGGERED`, and nothing is written: one SOS per
-  user per minute, whatever the caller. See [sos-button](sos-button.md).
+- A user whose previous SOS is still unresolved gets `409` with code
+  `SOS_ALREADY_ACTIVE`, and nothing is written: one SOS per user at a time,
+  whatever the caller. See [sos-resolve](sos-resolve.md).
 - Validation failures and malformed JSON return `400` with
   `{ error: { code, message } }`, and nothing is written.
 - Unknown or invalid auth state returns `401`.
@@ -50,7 +50,7 @@ message or choosing recipients under stress.
 | `{ latitude: 91, longitude: 0 }` | 400 `VALIDATION_ERROR`; no alert written |
 | Body is not JSON | 400 `VALIDATION_ERROR`; no alert written |
 | User has 0 contacts | 409 `NO_EMERGENCY_CONTACTS`; no alert written |
-| Same user triggers twice within a minute | Second request 409 `SOS_RECENTLY_TRIGGERED`; one alert exists |
+| Same user triggers twice, first still unresolved | Second request 409 `SOS_ALREADY_ACTIVE`; one alert exists |
 | `message: ""` | Treated as absent; body has coordinates only |
 
 ## Verify
@@ -75,17 +75,17 @@ message or choosing recipients under stress.
   [ADR-0020](../../adr/0020-sos-email-provider.md). An address is optional on a
   contact, so a log this route writes may name a contact that cannot be
   reached; [sos-email](sos-email.md) settles it `FAILED` with a reason.
-- Repeated triggers are de-duplicated by a cooldown window rather than
-  rejected outright or queued: the window and its reasoning belong to
-  [sos-button](sos-button.md).
+- Repeated triggers are de-duplicated by the alert's own lifecycle rather
+  than by a time window: the rule and its reasoning belong to
+  [sos-resolve](sos-resolve.md).
 
 ## Out of scope
 - Actually sending the email and moving logs past `PENDING` — worker
   behavior, see [sos-email](sos-email.md).
 - Setting the user's `Profile.status` to `EMERGENCY` and live location
   streaming — no spec yet.
-- Cancelling or resolving an SOS alert, and alert history listing — no spec
-  yet.
-- The control a user actually presses, and the cooldown's own reasoning —
-  see [sos-button](sos-button.md).
+- Alert history listing — no spec yet.
+- Resolving an SOS, and the one-at-a-time rule it makes possible — see
+  [sos-resolve](sos-resolve.md).
+- The control a user actually presses — see [sos-button](sos-button.md).
 - Managing the contact list — see [contact-management](../contact-management.md).
