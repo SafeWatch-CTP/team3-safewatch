@@ -100,9 +100,10 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   The separate `docker/login-action` authenticates the build runner to
   GHCR; the deploy action receives no registry credentials, so it does not
   store the short-lived `GITHUB_TOKEN` on the app.
-- Container Apps consumption, min replicas 0 (scale-to-zero is the default
-  posture), max replicas 1; anything needing always-on gets its own
-  discussion.
+- Container Apps consumption, min replicas 1, max replicas 1: one web
+  replica always runs, so no visitor waits on a cold start of roughly 30
+  seconds. See [ADR-0021](../adr/0021-web-app-always-on.md). The jobs
+  still scale to zero between executions.
 - The workflow's multi-line steps live in `.github/scripts/` (`preflight.sh`,
   `migrate.sh`, `wait-ready.sh`), runnable by hand after `az login` with the same env vars.
   `provision-production.sh` there creates the Azure resources the workflow
@@ -131,12 +132,14 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 
 ## Verify
 
-- The broken-revision drill, run on purpose periodically, including from
-  scale-to-zero: deploy a revision with a bad `DATABASE_URL`, watch the old
+- The broken-revision drill, run on purpose periodically: deploy a revision with a bad `DATABASE_URL`, watch the old
   revision keep serving, and watch the workflow go red.
 - A one-line PR reaches the live URL in < 10 minutes, untouched by hands.
 - `curl https://<app>/api/health` says `db: "ok"`,
   `safetyFacilities.status: "configured"` and `geocoder.status: "configured"`.
+- `az containerapp show -n <app> -g <rg> --query properties.template.scale`
+  shows `minReplicas: 1`, and after an hour with no visitors the first page
+  loads in under a second.
 - `az containerapp job execution list -n <app>-worker -g <rg>` shows recent
   executions `Succeeded`, and the feed holds incidents a city source wrote,
   not only self-reported ones.
@@ -150,6 +153,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 
 - [ADR-0013](../adr/0013-readiness-probe-gates-traffic.md) — the readiness
   probe, not the workflow, decides when a revision gets traffic.
+- [ADR-0021](../adr/0021-web-app-always-on.md) — one web replica always
+  runs, so no visitor meets a cold start.
 - [ADR-0014](../adr/0014-migrate-in-a-container-apps-job.md) — migrations
   run in a Container Apps Job before each deploy.
 - [ADR-0008](../adr/0008-azurite-seam.md) — the same code talks to local
