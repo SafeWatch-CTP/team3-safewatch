@@ -7,10 +7,43 @@ import {
   DeliveryStatus,
   type IncidentCategory,
 } from "@project/db";
-import { NoEmergencyContactsError, type TriggerSosAlertInput } from "../zod_schemas/alerts";
+import {
+  NoEmergencyContactsError,
+  SosRecentlyTriggeredError,
+  type TriggerSosAlertInput,
+} from "../zod_schemas/alerts";
 
-export async function triggerSosAlert(userId: string, input: TriggerSosAlertInput) {
+/**
+ * One SOS per user per minute. The window exists so a retried request, a
+ * second device, or a direct call to the route cannot email a contact list
+ * twice for one emergency. docs/specs/alerts/sos-button.md
+ */
+export const SOS_COOLDOWN_MS = 60_000;
+
+export async function triggerSosAlert(
+  userId: string,
+  input: TriggerSosAlertInput,
+  now: Date = new Date()
+) {
   return prisma.$transaction(async (tx) => {
+    // Checked before the contact list, and before any write: a user inside the
+    // window is turned away whether or not they have contacts.
+    // The Alert table holds no sender, so the user is reached through the logs
+    // and their owning contact — never from a client-supplied id.
+    const recent = await tx.alert.findFirst({
+      where: {
+        severity: AlertSeverity.EMERGENCY,
+        audience: TargetAudience.EMERGENCY_CONTACTS,
+        createdAt: { gte: new Date(now.getTime() - SOS_COOLDOWN_MS) },
+        logs: { some: { emergencyContact: { userId } } },
+      },
+      select: { id: true },
+    });
+
+    if (recent) {
+      throw new SosRecentlyTriggeredError();
+    }
+
     const contacts = await tx.emergencyContact.findMany({
       where: { userId },
       select: { id: true },
