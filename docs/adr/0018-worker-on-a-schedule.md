@@ -89,8 +89,10 @@ cadence unpredictable, and a route that ingests is a route someone can hit.
   that fails on a lost database would fail again a second later, and
   retrying only stacks executions.
 - **Accepted tradeoff**: the jobs the web app queues have no consumer in
-  production. An SOS email still goes out, because the SOS email round
-  sweeps every unsent log, so production's email latency is up to one tick.
+  production. With `SMTP_URL` and `EMAIL_FROM` set, an SOS email still goes
+  out, because the SOS email round sweeps unsent logs. Each execution sweeps
+  at most 100, oldest first, so a backlog spreads across executions, and a
+  log that waits past the 15-minute staleness cap is never sent.
   A resident-report push has no sweep, so it needs a production path of its
   own before `WEB_PUSH_*` is set there.
 - **Accepted tradeoff**: nothing prunes the Redis geo index when a 311 row is

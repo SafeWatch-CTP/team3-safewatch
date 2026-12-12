@@ -44,8 +44,10 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - The long-running `apps/worker/src/index.ts` is for `pnpm dev` only. It
   polls a job queue that only Azurite serves, and production has no storage
   account behind it. The web app's two queued jobs therefore have no
-  consumer in production. An SOS email still goes out, on the next
-  execution's sweep ([sos-email](alerts/sos-email.md)). A resident-report
+  consumer in production. With `SMTP_URL` and `EMAIL_FROM` set on the
+  worker job, an SOS email still goes out on an execution's sweep, within
+  that sweep's 100-log batch and 15-minute staleness cap
+  ([sos-email](alerts/sos-email.md)). Without them the logs stay `PENDING`. A resident-report
   push has no production path, which is why `WEB_PUSH_*` stays unset there
   ([nearby-incident-push](alerts/nearby-incident-push.md)). A queue call
   that fails is logged, and the request it follows still succeeds.

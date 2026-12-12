@@ -144,7 +144,8 @@ what it does, for when it fails partway.
     image the same way:
     - **Environment**: read from the app, so this step works after the
       script, where only `APP` and `RG` are exported.
-    - **Image**: the one the app runs now, so the job works from its first
+    - **Image**: the one the app's latest ready revision runs, so the job
+      never starts on code that isn't serving, and works from its first
       tick. On a first provision, before any deploy, the app runs no
       `ghcr.io` image yet and the job starts on a placeholder until step 13.
     - **Pull credentials**: copied only if the app has them. A public
@@ -158,7 +159,11 @@ what it does, for when it fails partway.
     ```bash
     secret() { az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='$1'].value | [0]" -o tsv; }
     ENV=$(az containerapp show -n "$APP" -g "$RG" --query properties.environmentId -o tsv | sed 's#.*/##')
-    IMAGE=$(az containerapp show -n "$APP" -g "$RG" --query "properties.template.containers[0].image" -o tsv)
+    # The latest *ready* revision, not properties.template: that is the latest
+    # created one, which may be a revision that never passed its probe.
+    READY=$(az containerapp show -n "$APP" -g "$RG" --query properties.latestReadyRevisionName -o tsv)
+    IMAGE=""
+    [ -n "$READY" ] && IMAGE=$(az containerapp revision show -n "$APP" -g "$RG" --revision "$READY" --query "properties.template.containers[0].image" -o tsv)
     case "$IMAGE" in ghcr.io/*) ;; *) IMAGE=mcr.microsoft.com/k8se/quickstart-jobs:latest ;; esac
     REG=$(az containerapp show -n "$APP" -g "$RG" --query "properties.configuration.registries[?server=='ghcr.io'] | [0]" -o json)
     REG_ARGS=()
@@ -189,12 +194,14 @@ what it does, for when it fails partway.
     should show it `Succeeded`. An execution that stays `Running` with no
     logs usually means a failed pull: compare the job's registries with the
     app's.
-    Real AI briefs, SOS emails and delivered pushes need more on this job
-    (`SUMMARY_*`, `SMTP_URL` / `EMAIL_FROM`, `WEB_PUSH_*`:
+    Real AI briefs and SOS emails need more on this job (`SUMMARY_*`,
+    `SMTP_URL` / `EMAIL_FROM`:
     `az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
     plus the matching env vars). Unset, summaries fall back to the
-    deterministic stand-in, SOS email logs stay `PENDING` and pushes are
-    skipped. Expiry needs nothing beyond the database.
+    deterministic stand-in and SOS email logs stay `PENDING`. Expiry needs
+    nothing beyond the database. Leave `WEB_PUSH_*` unset on both the app
+    and this job: resident-report pushes have no production path yet
+    ([nearby-incident-push](../specs/alerts/nearby-incident-push.md)).
 11. Run the deploy: `gh workflow run deploy.yml --ref main`. Expect it to
     build and push the image, then fail at "Migrate". The new package is
     private, so Azure can't pull it yet.
