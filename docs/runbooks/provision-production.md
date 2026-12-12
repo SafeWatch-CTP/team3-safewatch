@@ -159,10 +159,12 @@ what it does, for when it fails partway.
         PG_POOL_MAX=1 LOG_LEVEL=info
     unset DB RURL RTOK
     ```
-    Real AI briefs and delivered pushes need more on this job
-    (`az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
+    Real AI briefs, SOS emails and delivered pushes need more on this job
+    (`SUMMARY_*`, `SMTP_URL` / `EMAIL_FROM`, `WEB_PUSH_*`:
+    `az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
     plus the matching env vars). Unset, summaries fall back to the
-    deterministic stand-in and pushes are skipped.
+    deterministic stand-in, SOS email logs stay `PENDING` and pushes are
+    skipped. Expiry needs nothing beyond the database.
 11. Run the deploy: `gh workflow run deploy.yml --ref main`. Expect it to
     build and push the image, then fail at "Migrate". The new package is
     private, so Azure can't pull it yet.

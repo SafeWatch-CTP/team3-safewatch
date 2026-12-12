@@ -280,10 +280,12 @@ is and how far away, and opens the incident when tapped.
 - **`Profile.pushToken` is not used.** A user can have several browsers, and
   each Web Push subscription needs an endpoint plus two keys. A single
   column can't hold that.
-- **Production stays off until the worker is deployed.** [deploy](../deploy.md)
-  ships the web app only. Leave the `WEB_PUSH_*` variables unset in
-  production, so the control says push isn't set up instead of taking
-  subscriptions that nothing delivers to.
+- **Production stays off until resident reports have a production path.**
+  The scheduled worker ([deploy](../deploy.md)) runs ingest-time matching,
+  but the `incident.reported` job travels through a queue that only
+  `pnpm dev` serves. Leave the `WEB_PUSH_*` variables unset in production,
+  so the control says push isn't set up instead of taking subscriptions
+  whose resident-report pushes never arrive.
 
 - **The worker sends every push; the web app only queues.** Sending from the
   request would hold the reporter's `201` behind up to one 10-second timeout
