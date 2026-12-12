@@ -139,26 +139,56 @@ what it does, for when it fails partway.
    ```
 10. Create the worker job. Nothing ingests city incidents without it
     (ADR-0018). Its name must be `$APP-worker`, and the deploy points it at
-    each new image. Its secrets come from the app, so all three resources
-    reach the same database and the same Redis.
+    each new image. Everything it needs comes from the app, so all three
+    resources reach the same database and the same Redis, and pull the
+    image the same way:
+    - **Environment**: read from the app, so this step works after the
+      script, where only `APP` and `RG` are exported.
+    - **Image**: the one the app runs now, so the job works from its first
+      tick. On a first provision, before any deploy, the app runs no
+      `ghcr.io` image yet and the job starts on a placeholder until step 13.
+    - **Pull credentials**: copied only if the app has them. A public
+      package needs none. A private one, which is where a first deploy
+      leaves it until step 12, needs the same `ghcr.io` login as the app,
+      or every execution fails to pull.
+
+    In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first. Otherwise
+    Git Bash rewrites `/app/...` into a Windows path, and every execution
+    fails to find `once.ts`.
     ```bash
-    DB=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='database-url'].value | [0]" -o tsv)
-    RURL=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='upstash-url'].value | [0]" -o tsv)
-    RTOK=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='upstash-token'].value | [0]" -o tsv)
+    secret() { az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='$1'].value | [0]" -o tsv; }
+    ENV=$(az containerapp show -n "$APP" -g "$RG" --query properties.environmentId -o tsv | sed 's#.*/##')
+    IMAGE=$(az containerapp show -n "$APP" -g "$RG" --query "properties.template.containers[0].image" -o tsv)
+    case "$IMAGE" in ghcr.io/*) ;; *) IMAGE=mcr.microsoft.com/k8se/quickstart-jobs:latest ;; esac
+    REG=$(az containerapp show -n "$APP" -g "$RG" --query "properties.configuration.registries[?server=='ghcr.io'] | [0]" -o json)
+    REG_ARGS=()
+    if [ -n "$REG" ] && [ "$REG" != "null" ]; then
+      REG_ARGS=(--registry-server ghcr.io
+        --registry-username "$(echo "$REG" | jq -r .username)"
+        --registry-password "$(secret "$(echo "$REG" | jq -r .passwordSecretRef)")")
+    fi
+    DB=$(secret database-url); RURL=$(secret upstash-url); RTOK=$(secret upstash-token)
     az containerapp job create -n "$APP-worker" -g "$RG" --environment "$ENV" \
       --trigger-type Schedule --cron-expression "*/5 * * * *" \
       --replica-timeout 600 --replica-retry-limit 0 \
       --parallelism 1 --replica-completion-count 1 --cpu 0.5 --memory 1Gi \
-      --image mcr.microsoft.com/k8se/quickstart-jobs:latest \
+      --image "$IMAGE" "${REG_ARGS[@]}" \
       --command "/app/apps/worker/node_modules/.bin/tsx" \
       --args "/app/apps/worker/src/once.ts" \
       --secrets database-url="$DB" upstash-url="$RURL" upstash-token="$RTOK" \
       --env-vars DATABASE_URL=secretref:database-url \
         UPSTASH_REDIS_REST_URL=secretref:upstash-url \
         UPSTASH_REDIS_REST_TOKEN=secretref:upstash-token \
-        PG_POOL_MAX=1 LOG_LEVEL=info
-    unset DB RURL RTOK
+        PG_POOL_MAX=1 LOG_LEVEL=info -o none
+    unset DB RURL RTOK REG REG_ARGS
     ```
+    If the image is a `ghcr.io` one, check the job now instead of waiting
+    for the schedule. `az containerapp job start -n "$APP-worker" -g "$RG"`
+    runs one execution. About a minute later,
+    `az containerapp job execution list -n "$APP-worker" -g "$RG" -o table`
+    should show it `Succeeded`. An execution that stays `Running` with no
+    logs usually means a failed pull: compare the job's registries with the
+    app's.
     Real AI briefs, SOS emails and delivered pushes need more on this job
     (`SUMMARY_*`, `SMTP_URL` / `EMAIL_FROM`, `WEB_PUSH_*`:
     `az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`

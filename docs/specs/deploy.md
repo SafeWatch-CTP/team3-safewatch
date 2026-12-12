@@ -90,8 +90,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - GHCR, not ACR — free for public repos. The package is public so Container
   Apps can pull it without stored credentials. On first deployment, make
   the newly published package public **before the migration job runs**, or
-  configure durable GHCR pull credentials on **both** the migration job
-  and the Container App. A first attempt that publishes a private package
+  configure durable GHCR pull credentials on the migration job, the worker
+  job **and** the Container App. A first attempt that publishes a private package
   can fail at Migrate; make it public before retrying.
   `docker/build-push-action` builds and pushes the image, then
   `azure/container-apps-deploy-action` deploys that image after migration.
