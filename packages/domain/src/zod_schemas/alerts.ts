@@ -21,3 +21,13 @@ export class NoEmergencyContactsError extends Error {
     super("Add at least one emergency contact before triggering an SOS alert.");
   }
 }
+
+// Thrown when the user triggered an SOS inside the cooldown window; the route
+// maps it to 409. docs/specs/alerts/sos-button.md
+export class SosRecentlyTriggeredError extends Error {
+  readonly code = "SOS_RECENTLY_TRIGGERED";
+
+  constructor() {
+    super("Your emergency contacts were alerted less than a minute ago.");
+  }
+}

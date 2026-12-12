@@ -1,12 +1,26 @@
 "use client";
-import {useState, useRef, useEffect} from 'react';
+import {useState, useRef, useEffect, useCallback} from 'react';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
+import {getDeviceLocation, type Coordinates} from '@/app/_components/device-location';
+import {postSosAlert} from '@/app/_components/sos-request';
+import {
+    ARM_TIMEOUT_MS,
+    locationMessage,
+    sosOutcome,
+    tapContacts,
+    TILE_ARIA,
+    TILE_LABEL,
+    type SosTileState,
+} from '@/app/_components/sos-arming';
 
 /**
  * The emergency dial. Pressing SOS opens a modal <dialog> holding the four
  * ways to get help. The scrim dims hard so the app visibly shifts into an
  * emergency mode rather than competing with the page behind it.
+ *
+ * Three tiles dial 911. The fourth alerts the user's emergency contacts, and
+ * because that cannot be undone it takes two taps: docs/specs/alerts/sos-button.md
  *
  * Icons are inline SVG rather than emoji: emoji render differently on every
  * platform, and these need to read the same everywhere.
@@ -51,13 +65,21 @@ const services: {label: string; icon: ReactNode; href: string; aria: string; cir
         circle: "border-sky-300/70 bg-sky-50 text-sky-600"},
     {label: "Fire", icon: <Flame />, href: "tel:911", aria: "Call fire department",
         circle: "border-orange-300/70 bg-orange-50 text-orange-600"},
-    {label: "Contacts", icon: <People />, href: "/contacts", aria: "Open emergency contacts",
-        circle: "border-accent/30 bg-tint text-accent-deep"},
 ];
+
+const TILE_SHELL = "flex w-16 animate-pop-in flex-col items-center gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-transform active:scale-90";
 
 export function SosButton() {
     const [open, setOpen] = useState(false);
+    const [tile, setTile] = useState<SosTileState>("idle");
+    const [status, setStatus] = useState<string | null>(null);
     const ref = useRef<HTMLDialogElement>(null);
+    const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const standDown = useCallback(() => {
+        if (armTimer.current) clearTimeout(armTimer.current);
+        armTimer.current = null;
+    }, []);
 
     useEffect(() => {
         const dialog = ref.current;
@@ -65,6 +87,47 @@ export function SosButton() {
         if (open && !dialog.open) dialog.showModal();
         if (!open && dialog.open) dialog.close();
     }, [open]);
+
+    // Opening or closing the dial forgets everything: the tile is never
+    // already armed, and last time's outcome is never the first thing a user
+    // reads in a new emergency. Clearing on open matters because a request the
+    // user walked away from still resolves and still writes its line.
+    // docs/specs/alerts/sos-button.md
+    useEffect(() => {
+        standDown();
+        setTile("idle");
+        setStatus(null);
+    }, [open, standDown]);
+
+    useEffect(() => standDown, [standDown]);
+
+    async function alertContacts() {
+        const {next, send} = tapContacts(tile);
+        if (!send) {
+            if (next === "armed") {
+                setStatus(null);
+                setTile("armed");
+                armTimer.current = setTimeout(() => setTile("idle"), ARM_TIMEOUT_MS);
+            }
+            return;
+        }
+
+        standDown();
+        setTile("sending");
+
+        let coordinates: Coordinates;
+        try {
+            coordinates = await getDeviceLocation();
+        } catch (error) {
+            setTile("idle");
+            setStatus(locationMessage(error));
+            return;
+        }
+
+        const result = await postSosAlert(coordinates);
+        setTile("idle");
+        setStatus(sosOutcome(result));
+    }
 
     return (
         <div className="relative">
@@ -90,22 +153,50 @@ export function SosButton() {
                         <span className="mt-1 block text-[13px] font-bold text-fg/70">Tap who you need</span>
                     </p>
 
-                    <div className="flex gap-2">
-                        {services.map((service, i) => (
-                            <Link
-                                key={service.label}
-                                href={service.href}
-                                aria-label={service.aria}
-                                onClick={() => setOpen(false)}
-                                className="flex w-16 animate-pop-in flex-col items-center gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-transform active:scale-90"
-                                style={{animationDelay: `${200 + i * 50}ms`}}
+                    <div className="flex flex-col items-center gap-2">
+                        <div className="flex gap-2">
+                            {services.map((service, i) => (
+                                <Link
+                                    key={service.label}
+                                    href={service.href}
+                                    aria-label={service.aria}
+                                    onClick={() => setOpen(false)}
+                                    className={TILE_SHELL}
+                                    style={{animationDelay: `${200 + i * 50}ms`}}
+                                >
+                                    <span className={`grid size-14 place-items-center rounded-full border ${service.circle}`}>
+                                        {service.icon}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-fg">{service.label}</span>
+                                </Link>
+                            ))}
+
+                            <button
+                                type="button"
+                                onClick={alertContacts}
+                                disabled={tile === "sending"}
+                                aria-label={TILE_ARIA[tile]}
+                                className={`${TILE_SHELL} disabled:opacity-60`}
+                                style={{animationDelay: "350ms"}}
                             >
-                                <span className={`grid size-14 place-items-center rounded-full border ${service.circle}`}>
-                                    {service.icon}
+                                <span
+                                    className={`grid size-14 place-items-center rounded-full border ${
+                                        tile === "idle"
+                                            ? "border-accent/30 bg-tint text-accent-deep"
+                                            : "animate-pulse border-danger/60 bg-danger/10 text-danger"
+                                    }`}
+                                >
+                                    <People />
                                 </span>
-                                <span className="text-[11px] font-semibold text-fg">{service.label}</span>
-                            </Link>
-                        ))}
+                                <span className="text-[11px] font-semibold leading-tight text-fg">{TILE_LABEL[tile]}</span>
+                            </button>
+                        </div>
+
+                        {/* Present on every render, empty included: a live region the
+                            browser only announces if it was already there. */}
+                        <p role="status" aria-live="polite" className="min-h-8 max-w-60 px-2 text-center text-[11px] font-semibold text-fg/80">
+                            {status}
+                        </p>
                     </div>
 
                     <button
