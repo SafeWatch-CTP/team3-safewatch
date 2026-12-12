@@ -22,8 +22,9 @@ Two facts about the code decide the shape. `apps/worker/src/index.ts` cannot
 run in Azure: its first act is `queueClient().createIfNotExists()`, which
 defaults to the Azurite emulator on localhost, and production has no storage
 account behind it. Meanwhile every loop is a thin wrapper over a function
-that runs one round and returns (`runIngestRound()`, `runSummaryRound()`,
-`runExpiryRound()` and `runSosEmailRound()`), each already covered by
+that runs one round and returns (`runIngestRound()`, `runReportPushRound()`,
+`runSummaryRound()`, `runExpiryRound()` and `runSosEmailRound()`), each
+already covered by
 integration tests, and none needs to run more often than every five minutes.
 
 ## Decision
@@ -33,9 +34,12 @@ A **Container Apps Job on a schedule** (`<app>-worker`, trigger `Schedule`,
 `apps/worker/src/once.ts`) runs one round of each loop per execution and
 exits.
 
-1. `once.ts` awaits `runIngestRound()`, `runSummaryRound()`,
-   `runExpiryRound()` and `runSosEmailRound()` in that order, so a round
-   summarizes what it just ingested and a slow mail server delays nothing
+1. `once.ts` awaits `runIngestRound()`, `runReportPushRound()`,
+   `runSummaryRound()`, `runExpiryRound()` and `runSosEmailRound()` in that
+   order, so the backstop for resident-report pushes
+   ([ADR-0022](0022-report-push-from-the-web-app.md)) runs before the slow
+   summary calls, a round
+   summarizes what it just ingested, and a slow mail server delays nothing
    else. A round that throws is logged and the next one still runs, so a
    summary provider outage cannot stop reports from expiring. The process
    exits non-zero if any round threw, so a bad execution reads as Failed
@@ -93,8 +97,9 @@ cadence unpredictable, and a route that ingests is a route someone can hit.
   out, because the SOS email round sweeps unsent logs. Each execution sweeps
   at most 100, oldest first, so a backlog spreads across executions, and a
   log that waits past the 15-minute staleness cap is never sent.
-  A resident-report push has no sweep, so it needs a production path of its
-  own before `WEB_PUSH_*` is set there.
+  Resident-report pushes need no queue: the web app sends them itself, and
+  the report-push round sweeps reports filed between 15 and 2 minutes ago
+  as a backstop ([ADR-0022](0022-report-push-from-the-web-app.md)).
 - **Accepted tradeoff**: nothing prunes the Redis geo index when a 311 row is
   closed, because `resolveMissing` runs for NWS only. That predates this
   decision and `public-feed-ingestion.md` still owns it.

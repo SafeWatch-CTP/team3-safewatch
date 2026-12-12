@@ -20,7 +20,7 @@ safety-relevant city reports — before live dispatch audio is available.
   saves a record, indexes its coordinates and returns the row it created.
 - `apps/worker/src/index.ts`: starts the polling loop alongside the job queue.
 - `apps/worker/src/once.ts`: runs one round of each worker loop (ingest,
-  summaries, expiry, SOS email), then exits. The entrypoint a scheduled job uses, where a process that never
+  report push, summaries, expiry, SOS email), then exits. The entrypoint a scheduled job uses, where a process that never
   ends has nowhere to run.
 - `Incident.externalId` (unique) and `Incident.source` in the Prisma schema
   carry the de-duplication key; no schema change.
