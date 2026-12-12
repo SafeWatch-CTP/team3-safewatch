@@ -22,12 +22,12 @@ export class NoEmergencyContactsError extends Error {
   }
 }
 
-// Thrown when the user triggered an SOS inside the cooldown window; the route
-// maps it to 409. docs/specs/alerts/sos-button.md
-export class SosRecentlyTriggeredError extends Error {
-  readonly code = "SOS_RECENTLY_TRIGGERED";
+// Thrown when the user already has an SOS nobody has resolved; the route maps
+// it to 409. docs/specs/alerts/sos-resolve.md
+export class SosAlreadyActiveError extends Error {
+  readonly code = "SOS_ALREADY_ACTIVE";
 
   constructor() {
-    super("Your emergency contacts were alerted less than a minute ago.");
+    super("An SOS is already active. Mark yourself safe before sending another.");
   }
 }

@@ -2,33 +2,77 @@ import { describe, expect, it } from "vitest";
 import { DeviceLocationError } from "../../apps/web/app/_components/device-location";
 import {
   locationMessage,
+  RESOLVED_MESSAGE,
   sosOutcome,
-  tapContacts,
+  tapTile,
+  tileBusy,
+  TILE_ARIA,
   TILE_LABEL,
+  type SosTileState,
 } from "../../apps/web/app/_components/sos-arming";
 
-// The contacts tile's rules: docs/specs/alerts/sos-button.md
-describe("tapContacts", () => {
+// The tile's rules: docs/specs/alerts/sos-button.md and sos-resolve.md
+describe("tapTile", () => {
   it("arms on the first tap and sends nothing", () => {
-    expect(tapContacts("idle")).toEqual({ next: "armed", send: false });
+    expect(tapTile("idle")).toEqual({ next: "armed", action: "none" });
   });
 
   it("sends on the second tap", () => {
-    expect(tapContacts("armed")).toEqual({ next: "sending", send: true });
+    expect(tapTile("armed")).toEqual({ next: "sending", action: "send" });
   });
 
-  it("ignores a tap that lands while a request is in flight", () => {
-    expect(tapContacts("sending")).toEqual({ next: "sending", send: false });
+  it("resolves an active SOS in one tap, because resolving reaches nobody", () => {
+    expect(tapTile("active")).toEqual({ next: "resolving", action: "resolve" });
   });
 
-  it("never sends from a state the user has not armed", () => {
-    expect(tapContacts("idle").send).toBe(false);
-    expect(tapContacts("sending").send).toBe(false);
+  it("does nothing while a request is in flight or the lookup is out", () => {
+    for (const state of ["checking", "sending", "resolving"] as const) {
+      expect(tapTile(state)).toEqual({ next: state, action: "none" });
+    }
   });
 
-  it("labels the armed tile as needing a second tap", () => {
+  it("only ever sends from the armed state", () => {
+    const states: SosTileState[] = ["checking", "idle", "armed", "sending", "active", "resolving"];
+    const senders = states.filter((state) => tapTile(state).action === "send");
+
+    expect(senders).toEqual(["armed"]);
+  });
+
+  it("only ever resolves from the active state", () => {
+    const states: SosTileState[] = ["checking", "idle", "armed", "sending", "active", "resolving"];
+    const resolvers = states.filter((state) => tapTile(state).action === "resolve");
+
+    expect(resolvers).toEqual(["active"]);
+  });
+});
+
+describe("tileBusy", () => {
+  it("locks the tile exactly while something is pending", () => {
+    const states: SosTileState[] = ["checking", "idle", "armed", "sending", "active", "resolving"];
+
+    expect(states.filter(tileBusy)).toEqual(["checking", "sending", "resolving"]);
+  });
+});
+
+describe("the tile's words", () => {
+  it("names both of the actions it offers", () => {
     expect(TILE_LABEL.idle).toBe("Alert contacts");
     expect(TILE_LABEL.armed).toContain("again");
+    expect(TILE_LABEL.active).toBe("Mark safe");
+  });
+
+  it("gives every state a label and a screen-reader line", () => {
+    const states: SosTileState[] = ["checking", "idle", "armed", "sending", "active", "resolving"];
+
+    for (const state of states) {
+      expect(TILE_LABEL[state]).toBeTruthy();
+      expect(TILE_ARIA[state]).toBeTruthy();
+    }
+  });
+
+  it("says what resolving did and did not do to the contacts", () => {
+    expect(RESOLVED_MESSAGE).toContain("marked safe");
+    expect(RESOLVED_MESSAGE).toContain("not emailed again");
   });
 });
 
@@ -52,17 +96,13 @@ describe("locationMessage", () => {
 
 describe("sosOutcome", () => {
   it("counts the contacts alerted, singular and plural", () => {
-    expect(sosOutcome({ ok: true, contactCount: 1 })).toBe("Alerted 1 contact.");
-    expect(sosOutcome({ ok: true, contactCount: 3 })).toBe("Alerted 3 contacts.");
+    expect(sosOutcome({ ok: true, alertId: "a1", contactCount: 1 })).toBe("Alerted 1 contact.");
+    expect(sosOutcome({ ok: true, alertId: "a1", contactCount: 3 })).toBe("Alerted 3 contacts.");
   });
 
   it("shows a failure's own message", () => {
-    expect(sosOutcome({ ok: false, alreadySent: false, message: "Add an emergency contact first." }))
-      .toBe("Add an emergency contact first.");
-  });
-
-  it("reports the cooldown as the contacts having been reached", () => {
-    expect(sosOutcome({ ok: false, alreadySent: true, message: "Your contacts were just alerted." }))
-      .toContain("just alerted");
+    expect(
+      sosOutcome({ ok: false, alreadyActive: false, message: "Add an emergency contact first." })
+    ).toBe("Add an emergency contact first.");
   });
 });

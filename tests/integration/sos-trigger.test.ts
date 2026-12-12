@@ -17,7 +17,7 @@ vi.mock("../../packages/services/src/queue", async (importOriginal) => ({
 describe("SOS alert trigger", () => {
   let prisma: any;
   let POST: any;
-  let SOS_COOLDOWN_MS: number;
+  let resolveSosAlert: any;
 
   const COORDS = { latitude: 40.7128, longitude: -74.006 };
 
@@ -39,7 +39,7 @@ describe("SOS alert trigger", () => {
 
     prisma = dbModule.prisma;
     POST = routeModule.POST;
-    SOS_COOLDOWN_MS = (await import("@project/domain")).SOS_COOLDOWN_MS;
+    resolveSosAlert = (await import("@project/domain")).resolveSosAlert;
   });
 
   beforeEach(async () => {
@@ -112,7 +112,7 @@ describe("SOS alert trigger", () => {
     expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
   });
 
-  it("returns 409 and writes no second alert when the same user triggers inside the cooldown", async () => {
+  it("returns 409 and writes no second alert while an SOS of this user's is unresolved", async () => {
     await prisma.emergencyContact.create({
       data: { firstName: "Avery", lastName: "Stone", phoneNumber: "+15550000010", userId: "sos-user" },
     });
@@ -122,28 +122,24 @@ describe("SOS alert trigger", () => {
     const second = await sos(COORDS);
 
     expect(second.status).toBe(409);
-    expect((await second.json()).error.code).toBe("SOS_RECENTLY_TRIGGERED");
+    expect((await second.json()).error.code).toBe("SOS_ALREADY_ACTIVE");
     expect(await prisma.alert.count()).toBe(1);
     expect(await prisma.alertLog.count()).toBe(1);
   });
 
-  it("lets the same user trigger again once the cooldown window has passed", async () => {
+  it("lets the same user trigger again once they have marked themselves safe", async () => {
     await prisma.emergencyContact.create({
       data: { firstName: "Avery", lastName: "Stone", phoneNumber: "+15550000010", userId: "sos-user" },
     });
 
     const first = await (await sos(COORDS)).json();
-    // Age the first alert past the window instead of waiting out a minute.
-    await prisma.alert.update({
-      where: { id: first.id },
-      data: { createdAt: new Date(Date.now() - SOS_COOLDOWN_MS - 1_000) },
-    });
+    await resolveSosAlert("sos-user", first.id);
 
     expect((await sos(COORDS)).status).toBe(201);
     expect(await prisma.alert.count()).toBe(2);
   });
 
-  it("does not let another user's recent SOS block this user", async () => {
+  it("does not let another user's active SOS block this user", async () => {
     await prisma.emergencyContact.create({
       data: { firstName: "Avery", lastName: "Stone", phoneNumber: "+15550000010", userId: "sos-user" },
     });
@@ -156,6 +152,7 @@ describe("SOS alert trigger", () => {
         body: "theirs",
         severity: "EMERGENCY",
         audience: "EMERGENCY_CONTACTS",
+        status: "ACTIVE",
         logs: { create: { emergencyContactId: theirs.id, channel: "EMAIL", status: "PENDING" } },
       },
     });
