@@ -11,16 +11,22 @@ const { indexIncident, getIncidentIdsInRadius } = vi.hoisted(() => ({
 }));
 vi.mock("../../packages/redis/src/index", () => ({ indexIncident, getIncidentIdsInRadius }));
 
-// The nearby push is handed to the worker through the queue. Tests have no
-// Azurite, so the job helper and the push switch are replaced.
-const { enqueueIncidentReported, push } = vi.hoisted(() => ({
-  enqueueIncidentReported: vi.fn(),
+// The route pushes to users nearby with after(), once the response is sent.
+// after() needs a real request scope, so it only collects the callback here:
+// a test can check nothing ran before the response, then run it. The push
+// itself is covered by report-push.test.ts.
+const { notifyAboutReport, scheduled, push } = vi.hoisted(() => ({
+  notifyAboutReport: vi.fn(),
+  scheduled: [] as Array<() => Promise<unknown>>,
   push: { on: false },
 }));
-vi.mock("../../packages/services/src/queue", async (importOriginal) => ({
+// `next` is installed for apps/web only, so the mock names the web app's copy:
+// a bare "next/server" doesn't resolve from tests/ and would mock nothing.
+vi.mock("../../apps/web/node_modules/next/server.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  enqueueIncidentReported,
+  after: (task: () => Promise<unknown>) => void scheduled.push(task),
 }));
+vi.mock("../../packages/nearby-push/src/index", () => ({ notifyAboutReport }));
 vi.mock("../../packages/services/src/web-push", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   webPushEnabled: () => push.on,
@@ -81,8 +87,9 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
 
     indexIncident.mockReset();
     indexIncident.mockResolvedValue(undefined);
-    enqueueIncidentReported.mockReset();
-    enqueueIncidentReported.mockResolvedValue(undefined);
+    notifyAboutReport.mockReset();
+    notifyAboutReport.mockResolvedValue({ matched: 0, sent: 0, failed: 0 });
+    scheduled.length = 0;
     push.on = false;
     authMock.mockReset();
     authMock.mockResolvedValue({ user: { id: "reporter" } });
@@ -193,49 +200,52 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
   });
 
   describe("the nearby push (docs/specs/alerts/nearby-incident-push.md)", () => {
-    it("queues exactly one incident.reported job for the new report", async () => {
+    it("pushes the new report exactly once, and only after the response", async () => {
       push.on = true;
 
       const response = await report(validReport);
 
       expect(response.status).toBe(201);
       const { id } = await response.json();
-      expect(enqueueIncidentReported).toHaveBeenCalledTimes(1);
-      expect(enqueueIncidentReported).toHaveBeenCalledWith(id);
+      expect(scheduled).toHaveLength(1);
+      expect(notifyAboutReport).not.toHaveBeenCalled();
+
+      await scheduled[0]();
+      expect(notifyAboutReport).toHaveBeenCalledTimes(1);
+      expect(notifyAboutReport).toHaveBeenCalledWith(id);
     });
 
-    it("still answers 201 with the report saved when the queue fails", async () => {
+    it("logs a push that throws, and the reporter still has their 201 and report", async () => {
       push.on = true;
-      enqueueIncidentReported.mockRejectedValue(new Error("queue unreachable"));
+      notifyAboutReport.mockRejectedValue(new Error("push service unreachable"));
       const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
       try {
         const response = await report(validReport);
-
         expect(response.status).toBe(201);
+
+        await expect(scheduled[0]()).resolves.toBeUndefined();
+        expect(logged).toHaveBeenCalledWith("incident-report-push-error", expect.anything());
         expect(await prisma.incident.count()).toBe(1);
-        await vi.waitFor(() =>
-          expect(logged).toHaveBeenCalledWith("incident-report-push-queue-error", expect.anything())
-        );
       } finally {
         logged.mockRestore();
       }
     });
 
-    it("queues nothing when push isn't configured", async () => {
+    it("schedules nothing when push isn't configured", async () => {
       const response = await report(validReport);
 
       expect(response.status).toBe(201);
-      expect(enqueueIncidentReported).not.toHaveBeenCalled();
+      expect(scheduled).toHaveLength(0);
     });
 
-    it("queues nothing for a report that fails validation", async () => {
+    it("schedules nothing for a report that fails validation", async () => {
       push.on = true;
 
       const response = await report({ ...validReport, title: "" });
 
       expect(response.status).toBe(400);
-      expect(enqueueIncidentReported).not.toHaveBeenCalled();
+      expect(scheduled).toHaveLength(0);
     });
   });
 

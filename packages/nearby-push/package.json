@@ -1,0 +1,22 @@
+{
+  "name": "@project/nearby-push",
+  "version": "1.0.0",
+  "description": "Nearby-incident matching and delivery, shared by the web app and the worker",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@project/db": "workspace:*",
+    "@project/log": "workspace:*",
+    "@project/redis": "workspace:*",
+    "@project/services": "workspace:*"
+  },
+  "private": true
+}

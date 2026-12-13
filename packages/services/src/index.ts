@@ -5,8 +5,6 @@
 export {
   queueClient,
   enqueue,
-  enqueueIncidentReported,
-  INCIDENT_REPORTED_JOB,
   enqueueSosTriggered,
   SOS_TRIGGERED_JOB,
   type JobMessage,
