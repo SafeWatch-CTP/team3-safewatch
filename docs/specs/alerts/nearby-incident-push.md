@@ -253,7 +253,7 @@ is and how far away, and opens the incident when tapped.
     permission and the service worker.
 - **Manual drill** (needs VAPID keys in `.env`, Upstash, and `pnpm dev`):
   1. Pick a 311 incident that is `ACTIVE` and still in the 311 feed: filed
-     in the last 72 hours and not yet closed. Only such a record comes back
+     in the last 48 hours and not yet closed. Only such a record comes back
      as a new incident and pushes. Sign in, and save a location on the home
      page within 1 mile of it.
   2. On `/alerts`, turn on the **Push** switch and allow notifications.

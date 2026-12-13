@@ -47,6 +47,18 @@ describe("public feed ingestion", () => {
     ...extra,
   });
 
+  // The fixture rows were created at 2026-10-28T06:05:57Z, so a round run at
+  // this instant still has them inside the 311 window.
+  const NOW = new Date("2026-10-28T12:00:00Z");
+  const HOUR_MS = 3_600_000;
+  const round = (sources: unknown, now: Date = NOW) => runIngestRound(sources, undefined, now);
+  const seed = (externalId: string, source: string, createdAt: Date, extra: Record<string, unknown> = {}) =>
+    prisma.incident.create({
+      data: { externalId, source, createdAt, title: "Seeded", category: "OTHER", severity: "LOW", latitude: 40.7, longitude: -74, ...extra },
+    });
+  const statusById = async () =>
+    Object.fromEntries((await prisma.incident.findMany()).map((i: any) => [i.externalId, i.status]));
+
   beforeAll(async () => {
     process.env.PGLITE_DATA_DIR = "memory://";
     delete process.env.DATABASE_URL;
@@ -130,8 +142,8 @@ describe("public feed ingestion", () => {
       nws: async () => [],
       nyc311: async () => parse311([row("9", "Damaged Tree")]),
     };
-    await runIngestRound(sources);
-    await runIngestRound(sources);
+    await round(sources);
+    await round(sources);
     const rows = await prisma.incident.findMany();
     expect(rows).toHaveLength(1);
     expect(rows[0].createdAt.toISOString()).toBe("2026-10-28T06:05:57.000Z");
@@ -140,8 +152,8 @@ describe("public feed ingestion", () => {
 
   it("updates status when 311 later reports the request closed", async () => {
     const open = parse311([row("5", "SAFETY")]);
-    await runIngestRound({ nws: async () => [], nyc311: async () => open });
-    await runIngestRound({ nws: async () => [], nyc311: async () => parse311([row("5", "SAFETY", { status: "Closed" })]) });
+    await round({ nws: async () => [], nyc311: async () => open });
+    await round({ nws: async () => [], nyc311: async () => parse311([row("5", "SAFETY", { status: "Closed" })]) });
     const [r] = await prisma.incident.findMany();
     expect(r.status).toBe("RESOLVED");
     expect(r.resolvedAt).not.toBeNull();
@@ -149,8 +161,8 @@ describe("public feed ingestion", () => {
 
   it("resolves an NWS incident that is no longer reported, but not other sources", async () => {
     const recs = await fetchNwsRecords(nwsGet([alert("gone", "Severe")]));
-    await runIngestRound({ nws: async () => recs, nyc311: async () => parse311([row("7", "SAFETY")]) });
-    await runIngestRound({ nws: async () => [], nyc311: async () => parse311([row("7", "SAFETY")]) });
+    await round({ nws: async () => recs, nyc311: async () => parse311([row("7", "SAFETY")]) });
+    await round({ nws: async () => [], nyc311: async () => parse311([row("7", "SAFETY")]) });
     const byId = Object.fromEntries((await prisma.incident.findMany()).map((i: any) => [i.externalId, i.status]));
     expect(byId["nws:gone"]).toBe("RESOLVED");
     expect(byId["nyc311:7"]).toBe("ACTIVE");
@@ -158,8 +170,8 @@ describe("public feed ingestion", () => {
 
   it("a failing source does not stop the other or leave NWS rows resolved", async () => {
     const recs = await fetchNwsRecords(nwsGet([alert("keep", "Severe")]));
-    await runIngestRound({ nws: async () => recs, nyc311: async () => [] });
-    await runIngestRound({
+    await round({ nws: async () => recs, nyc311: async () => [] });
+    await round({
       nws: async () => {
         throw new Error("nws down");
       },
@@ -170,9 +182,75 @@ describe("public feed ingestion", () => {
     expect(byId["nyc311:8"]).toBe("ACTIVE");
   });
 
+  it("ages out open 311 incidents at 48 hours, and only those", async () => {
+    const edge = new Date(NOW.getTime() - 48 * HOUR_MS);
+    await seed("nyc311:old", "nyc311", new Date(edge.getTime() - 1000));
+    await seed("nyc311:edge", "nyc311", edge);
+    await seed("nyc311:investigating", "nyc311", new Date(edge.getTime() - 1000), { status: "INVESTIGATING" });
+    await seed("nyc311:young", "nyc311", new Date(edge.getTime() + 1000));
+    await round({ nws: async () => [], nyc311: async () => [] });
+    expect(await statusById()).toEqual({
+      "nyc311:old": "RESOLVED",
+      "nyc311:edge": "RESOLVED",
+      "nyc311:investigating": "RESOLVED",
+      "nyc311:young": "ACTIVE",
+    });
+    const old = await prisma.incident.findUniqueOrThrow({ where: { externalId: "nyc311:old" } });
+    expect(old.resolvedAt?.toISOString()).toBe(NOW.toISOString());
+  });
+
+  it("leaves other sources and already-resolved 311 rows alone when aging out", async () => {
+    const longAgo = new Date(NOW.getTime() - 100 * HOUR_MS);
+    const resolvedAt = new Date(NOW.getTime() - 90 * HOUR_MS);
+    await seed("report:old", "USER_REPORT", longAgo);
+    await seed("demo:old", "DEMO_CAD", longAgo);
+    await seed("nyc311:closed", "nyc311", longAgo, { status: "RESOLVED", resolvedAt });
+    await round({ nws: async () => [], nyc311: async () => [] });
+    expect(await statusById()).toEqual({ "report:old": "ACTIVE", "demo:old": "ACTIVE", "nyc311:closed": "RESOLVED" });
+    const closed = await prisma.incident.findUniqueOrThrow({ where: { externalId: "nyc311:closed" } });
+    expect(closed.resolvedAt?.toISOString()).toBe(resolvedAt.toISOString());
+  });
+
+  it("ages out even when the 311 request fails that round", async () => {
+    await seed("nyc311:stale", "nyc311", new Date(NOW.getTime() - 49 * HOUR_MS));
+    await round({
+      nws: async () => [],
+      nyc311: async () => {
+        throw new Error("311 down");
+      },
+    });
+    expect(await statusById()).toEqual({ "nyc311:stale": "RESOLVED" });
+  });
+
+  it("never ages out a request the same round fetched", async () => {
+    // Older than the window by its own timestamp, yet in 311's response:
+    // the repeated New York hour can produce exactly this.
+    const stale = parse311([row("dst", "SAFETY", { created_date: "2026-10-26T01:30:00.000" })]);
+    await round({ nws: async () => [], nyc311: async () => stale });
+    expect(await statusById()).toEqual({ "nyc311:dst": "ACTIVE" });
+  });
+
+  it("gives the 311 fetch the round's own time", async () => {
+    const nyc311 = vi.fn(async () => []);
+    await round({ nws: async () => [], nyc311 });
+    expect(nyc311).toHaveBeenCalledWith(NOW);
+  });
+
+  it("asks 311 for exactly the window it ages out from", async () => {
+    const { fetch311Records, windowStart311 } = await import("../../apps/worker/src/ingest/nyc311");
+    expect(windowStart311(NOW).toISOString()).toBe(new Date(NOW.getTime() - 48 * HOUR_MS).toISOString());
+    let where = "";
+    await fetch311Records(async (_url: string, params?: Record<string, string | number>) => {
+      where = String(params?.$where);
+      return [];
+    }, NOW);
+    // 2026-10-26T12:00Z is 08:00 in New York (EDT); 311 compares local times.
+    expect(where).toContain("created_date > '2026-10-26T08:00:00'");
+  });
+
   it("still saves the incident when coordinate indexing fails", async () => {
     indexIncident.mockRejectedValueOnce(new Error("redis down"));
-    await runIngestRound({ nws: async () => [], nyc311: async () => parse311([row("6", "SAFETY")]) });
+    await round({ nws: async () => [], nyc311: async () => parse311([row("6", "SAFETY")]) });
     expect(await prisma.incident.count()).toBe(1);
   });
 });
