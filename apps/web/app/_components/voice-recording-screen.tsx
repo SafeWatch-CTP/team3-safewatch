@@ -3,7 +3,8 @@
 /**
  * THE RECORDING SCREEN
  * Opens on a tap and holds the gesture: the microphone disc is the control
- * that records, held with a pointer or with Space or Enter.
+ * that records, held with a pointer or with Space or Enter, or tapped once
+ * to start and again to stop.
  * Behavior: docs/specs/incidents/voice-report.md
  *
  * It is its own <dialog>, opened with showModal() and portalled to <body>.
@@ -42,8 +43,9 @@ function Mic({ className }: { className?: string }) {
   );
 }
 
-// Shown on the disc while it is held. Not a Stop control: the disc is the only
-// control, and releasing it is what stops the recording (voice-report.md).
+// Shown on the disc while it records. The disc stays the only control:
+// releasing a hold, or tapping again after a tap, is what stops it
+// (voice-report.md).
 function Square({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -56,6 +58,7 @@ export function VoiceRecordingScreen({
   open,
   status,
   seconds = 0,
+  latched = false,
   onHoldStart,
   onHoldEnd,
   onCancel,
@@ -63,6 +66,7 @@ export function VoiceRecordingScreen({
   open: boolean;
   status: RecorderState;
   seconds?: number;
+  latched?: boolean;
   onHoldStart: (key: number | string) => void;
   onHoldEnd: (key: number | string, discard?: boolean) => void;
   onCancel: () => void;
@@ -129,10 +133,17 @@ export function VoiceRecordingScreen({
   const headline = finishing
     ? "Finishing recording…"
     : recording
-      ? "Release to stop"
+      ? latched
+        ? "Recording. Tap to stop"
+        : "Release to stop"
       : status === "requesting"
         ? "Allow microphone access…"
-        : "Hold to record";
+        : "Hold to record, or tap to start";
+
+  // A plain button, not a toggle: what a press does depends on how long it
+  // lasts, which a pressed state cannot say. The name says what pressing
+  // does now.
+  const discName = recording ? (latched ? "Stop recording" : "Recording. Release to stop") : "Start recording";
 
   // The animation sits on the <dialog> itself, as components/bottom-sheet.tsx
   // does it: showModal() flips the element from display:none to block, and
@@ -181,8 +192,7 @@ export function VoiceRecordingScreen({
         <button
           ref={mic}
           type="button"
-          aria-label="Hold to record"
-          aria-pressed={recording}
+          aria-label={discName}
           disabled={finishing}
           className={`mx-auto mb-4 mt-6 grid size-[132px] touch-none select-none place-items-center rounded-full border-[12px] text-white transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${
             recording ? "scale-105 border-accent/30 bg-accent-deep" : "border-tint bg-accent"
@@ -197,6 +207,14 @@ export function VoiceRecordingScreen({
           onPointerCancel={(e) => onHoldEnd(e.pointerId, true)}
           onLostPointerCapture={(e) => onHoldEnd(e.pointerId, true)}
           onContextMenu={(e) => e.preventDefault()}
+          // A click with no pointer behind it (detail 0) is assistive tech
+          // that activates without pointer events. Space and Enter can't
+          // reach here: their key handlers cancel the click. Treat it as a tap.
+          onClick={(e) => {
+            if (e.detail !== 0) return;
+            onHoldStart("activate");
+            onHoldEnd("activate");
+          }}
           onKeyDown={(e) => {
             if (e.key === " " || e.key === "Enter") {
               e.preventDefault();
