@@ -64,15 +64,18 @@ function People() {
 
 const services: {label: string; icon: ReactNode; href: string; aria: string; tone: string}[] = [
     {label: "EMS", icon: <MedicalCross />, href: "tel:911", aria: "Call EMS",
-        tone: "border-emerald-300/70 bg-emerald-50 text-emerald-700"},
+        tone: "border-accent/30 bg-tint text-accent-deep"},
     {label: "Police", icon: <Shield />, href: "tel:911", aria: "Call police",
-        tone: "border-sky-300/70 bg-sky-50 text-sky-700"},
+        tone: "border-accent/30 bg-tint text-accent-deep"},
     {label: "Fire", icon: <Flame />, href: "tel:911", aria: "Call fire department",
-        tone: "border-orange-300/70 bg-orange-50 text-orange-700"},
+        tone: "border-accent/30 bg-tint text-accent-deep"},
 ];
 
 // Big rounded squares in a 2x2 grid: easy to hit with a shaking thumb.
-const TILE_SHELL = "flex aspect-square w-full animate-pop-in flex-col items-center justify-center gap-2 rounded-3xl border-2 p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-transform active:scale-95";
+// The three 911 tiles share the brand tint and are told apart by icon and
+// label, not by hue (design-system.md: one hue carries the app). Radii step
+// inward from the dial's rounded-3xl.
+const TILE_SHELL = "flex aspect-square w-full animate-pop-in flex-col items-center justify-center gap-2 rounded-2xl border-2 p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-transform active:scale-95";
 
 export function SosButton() {
     const [open, setOpen] = useState(false);
@@ -211,8 +214,8 @@ export function SosButton() {
                 aria-labelledby="sos-title"
                 className="m-auto overflow-visible bg-transparent p-0 text-fg backdrop:animate-fade-in backdrop:bg-scrim-alert/55 backdrop:backdrop-blur-[3px]"
             >
-                <div className="relative flex w-[min(92vw,360px)] animate-jump-up flex-col items-center gap-4 rounded-[32px] bg-dial p-5 ring-1 ring-accent/25 shadow-[0_24px_70px_rgba(16,26,58,0.45)]">
-                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-[32px] bg-danger/20 blur-2xl" />
+                <div className="relative flex w-[min(92vw,360px)] animate-jump-up flex-col items-center gap-4 rounded-3xl bg-dial p-5 ring-1 ring-accent/25 shadow-[0_24px_70px_rgba(16,26,58,0.45)]">
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-danger/20 blur-2xl" />
                     <h2 id="sos-title" className="text-center font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-danger">Emergency</h2>
 
                     <div className="flex w-full flex-col items-center">
@@ -238,9 +241,9 @@ export function SosButton() {
                                 aria-label={TILE_ARIA[tile]}
                                 className={`${TILE_SHELL} disabled:opacity-60 ${
                                     tile === "idle" || tile === "checking"
-                                        ? "border-accent/30 bg-tint text-accent-deep"
+                                        ? "border-accent/30 bg-surface text-accent-deep"
                                         : tile === "active"
-                                          ? "border-emerald-400/70 bg-emerald-50 text-emerald-700"
+                                          ? "border-success/60 bg-success/10 text-success"
                                           : "animate-pulse border-danger/60 bg-danger/10 text-danger"
                                 }`}
                                 style={{animationDelay: "350ms"}}
