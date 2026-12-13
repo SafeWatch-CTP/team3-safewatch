@@ -151,7 +151,7 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
     // Never overwrites what the person typed: it fills an empty field and
     // appends on its own line otherwise. Spec: voice-transcription.md
     setDescription((current) => (current.trim() ? `${current.trimEnd()}\n${result.text}` : result.text));
-    setNotice("Transcribed. Check it reads right before you send it.");
+    setNotice("Transcription completed. Confirm transcribed text before submitting your report.");
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
