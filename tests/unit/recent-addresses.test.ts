@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  labelForPoint,
   loadRecentAddresses,
   rememberAddress,
   type AddressStorage,
@@ -92,5 +93,19 @@ describe("recent addresses", () => {
       },
     };
     expect(rememberAddress(full, USER, address("home"))).toEqual([address("home")]);
+  });
+});
+
+describe("labelForPoint", () => {
+  const recent = [address("350 5th Ave", 40.748817, -73.985428), address("1 Main St", 40.7, -73.9)];
+
+  it("names the saved point when Redis returns it slightly rounded", () => {
+    expect(labelForPoint(recent, { latitude: 40.74881745, longitude: -73.98542881 })).toBe("350 5th Ave");
+  });
+
+  it("has no name for a point no recent address is near", () => {
+    // About 30m north of the first address: a different building.
+    expect(labelForPoint(recent, { latitude: 40.74909, longitude: -73.985428 })).toBeNull();
+    expect(labelForPoint([], { latitude: 40.7, longitude: -73.9 })).toBeNull();
   });
 });
