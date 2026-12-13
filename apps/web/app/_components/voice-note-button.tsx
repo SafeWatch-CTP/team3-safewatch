@@ -165,7 +165,7 @@ export function VoiceNoteButton({
         <Mic className="size-7 shrink-0" />
         <span>
           <strong className="block text-[15px] font-semibold">Record a voice note</strong>
-          <small className="mt-0.5 block text-[12px] opacity-90">Then type what you said.</small>
+          <small className="mt-0.5 block text-[12px] opacity-90">We&apos;ll turn it into text for you.</small>
         </span>
       </button>
 
