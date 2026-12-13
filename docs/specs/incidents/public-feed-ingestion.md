@@ -21,10 +21,12 @@ is available.
   saves their records and hands the round's new incidents to the nearby push.
 - `apps/worker/src/incidents.ts`: `upsertIncident`, the single write path that
   saves a record, indexes coordinates when present and returns the row it
-  created.
+  created;
+  `resolveMissing` and `resolveAgedOut`, which close a source's incidents that
+  it no longer reports.
 - `apps/worker/src/index.ts`: starts the polling loop alongside the job queue.
-- `apps/worker/src/once.ts`: runs one round of ingest and one of summaries,
-  then exits. The entrypoint a scheduled job uses, where a process that never
+- `apps/worker/src/once.ts`: runs one round of each worker loop (ingest,
+  report push, summaries, expiry, SOS email), then exits. The entrypoint a scheduled job uses, where a process that never
   ends has nowhere to run.
 - `Incident.externalId` (unique) and `Incident.source` in the Prisma schema
   carry the de-duplication key. Incident coordinates are nullable so alerts
@@ -53,7 +55,7 @@ reaches the web app.
   `RESOLVED`.
 
 **NYC 311** (`source = "nyc311"`).
-- Requests service requests created in the last 72 hours, newest first, up to
+- Requests service requests created in the last 48 hours, newest first, up to
   500 per round.
 - Only these complaint types are ingested, each with a fixed category; every
   other type is ignored because it is not a safety event:
@@ -71,6 +73,13 @@ reaches the web app.
 - A request without usable latitude and longitude is skipped.
 - A request whose 311 status is "Closed" is saved as `RESOLVED`; every other
   status is `ACTIVE`.
+- **Aging out.** Every round, after the 311 records are saved, each open
+  (`ACTIVE` or `INVESTIGATING`) 311 incident whose `createdAt` is 48 hours or
+  more before now is set to `RESOLVED`, with `resolvedAt` set to now, unless
+  that round's 311 response included it. It leaves the Feed and the map from
+  then on. The fetch and the age-out use the same round time. This runs even
+  when the 311 request failed that round, because it needs only the clock and
+  the database. Incidents from other sources are never aged out here.
 
 **MTA service alerts** (`source = "mta"`).
 - Requests the current MTA service-alert GTFS-Realtime feed. Its entity id is
@@ -122,20 +131,31 @@ reaches the web app.
 | 311 request "Traffic Signal Condition" with coordinates | A `TRAFFIC_HAZARD` / `LOW` incident, `createdAt` = the 311 creation time |
 | 311 request of an allowed type without coordinates | Skipped |
 | The 311 service times out | Logged; NWS still ingests; next round retries |
-| 311 returns exactly 500 rows | Only those 500 are processed; older ones are picked up only if still within 72 hours of a later round |
+| 311 returns exactly 500 rows | Only those 500 are processed; older ones are picked up only if still within 48 hours of a later round |
 | MTA alert for one known subway stop, during its active period | One `TRAFFIC_HAZARD` / `LOW` incident with the stop's coordinates and an `MTA` label |
 | MTA alert affecting multiple stops | One feed incident with no map pin; no arbitrary point is chosen |
 | MTA alert disappears from a successfully fetched feed | Its incident becomes `RESOLVED` |
 | MTA stops archive is unavailable | The alert is still ingested for the feed without coordinates |
 | MTA updates an existing entity | The existing incident's text is refreshed; no duplicate is created and no push is sent |
+| An open "Damaged Tree" incident created 48 hours and 1 second ago | Set to `RESOLVED` on the next round and leaves the Feed |
+| An open 311 incident created 47 hours and 59 minutes ago, still open on 311 | Stays `ACTIVE` |
+| A 311 incident that was already `RESOLVED` before it turned 48 hours old | Unchanged; its `resolvedAt` keeps its original time |
+| A resident report or NWS alert older than 48 hours that is still open | Unchanged by this step (expiry and NWS resolution own those) |
+| The 311 service times out in a round | Aging out still runs; open 311 incidents older than 48 hours are resolved |
+| 311 returns a request whose own time is just past 48 hours (New York's repeated hour when daylight saving ends) | Saved and kept `ACTIVE` that round; it ages out once 311 stops returning it |
 
 ## Verify
 - `pnpm vitest run tests/integration/public-feed-ingestion.test.ts` covers
   the parsing, mapping, de-duplication and failure cases against fixture
-  responses (no network).
+  responses (no network), including aging out at 48 hours minus and plus one
+  second, leaving other sources and already-resolved rows alone, and aging out
+  in a round whose 311 request fails.
 - `pnpm vitest run tests/unit/mta-ingestion.test.ts` covers the GTFS-Realtime
   alert parser, active-period boundaries, stop-coordinate mapping and the
   feed-only fallback.
+- Production, after a deploy: once the next scheduled worker run has
+  finished, no open `nyc311` incident is older than 48 hours, and the Feed
+  shows no "Live" 311 card older than two days.
 - Manual: `pnpm dev`, wait one round, open `/incident_feed` and confirm cards
   with `source` `nyc311` (check with `pnpm prisma studio` or the incident
   detail page) and `MTA` labels appear; a stop-specific MTA alert also has a
@@ -154,6 +174,26 @@ reaches the web app.
   minutes keeps the alerts current without needing a persistent stream.
 - MTA service alerts are operational transit notices, not verified
   emergencies. They stay `LOW` and do not send nearby push notifications.
+- **311 incidents age out at the edge of the request window.** The worker
+  asks only for requests from the last 48 hours, so it never learns that an
+  older one was closed. Without aging out, a request still open at 48 hours
+  stays `ACTIVE` in SafeWatch forever. NWS can resolve whatever its feed stops
+  listing, because that feed lists every active alert; a 311 request leaving
+  the window says nothing about whether the city closed it, so the cutoff is
+  age, not absence. The cost is that a request the city still has open after
+  two days leaves the Feed. Asking 311 about each aged-out request by id
+  would keep those accurate, at the price of extra calls every round.
+- **The window is 48 hours** so the Feed reads as current: a two-day-old
+  complaint is rarely still news to someone nearby. 311 data arrives up to
+  about a day late, so a request is typically live in SafeWatch for about a
+  day before it ages out. It also keeps each round well under the 500-row
+  limit.
+- The cutoff uses the same 48 hours, the same round time and the same
+  `createdAt` as the request window, so a request is either fetched and kept
+  current or aged out, never both, and an aged-out request is never fetched
+  again to reopen it. 311 is queried in New York local time, which repeats an
+  hour when daylight saving ends, so a round never ages out a request it just
+  fetched.
 - NWS is queried for the whole state, so alerts far from New York City (for
   example the Adirondacks) appear in the Feed; the Feed has no region filter
   yet. NWS alerts are zone-based and rarely carry a polygon, so the pin is the
@@ -163,5 +203,6 @@ reaches the web app.
 - Live dispatch audio (`apps/worker/src/scanner.ts`): not built yet.
 - Other cities or sources: only New York City.
 - Reverse-geocoding NWS alerts that have no address.
+- Asking 311 for the current status of requests older than 48 hours.
 - Filtering the feed by source: the Feed filters by category only, see
   [incident-feed.md](incident-feed.md).

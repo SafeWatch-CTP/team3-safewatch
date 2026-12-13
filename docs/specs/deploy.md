@@ -34,28 +34,51 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   it never migrates.
 - The worker runs on its own schedule, not with the deploy: a Container Apps
   Job (`<app>-worker`, `*/5 * * * *`, no retries) starts the same web image
-  with `apps/worker/src/once.ts` as its command, runs one ingest round and
-  one summary round, and exits
-  ([ADR-0018](../adr/0018-worker-on-a-schedule.md)). A deploy points the job
-  at the new image and never waits for it: the readiness gate covers the web
-  app, which is what serves. The long-running `apps/worker/src/index.ts` is
-  for `pnpm dev` only, because it polls a job queue nothing writes to and
-  only Azurite answers.
+  with `apps/worker/src/once.ts` as its command. Each execution runs one
+  round each of ingest, report push, summaries, expiry and SOS email, in
+  that order, and
+  exits ([ADR-0018](../adr/0018-worker-on-a-schedule.md)). A round that
+  throws is logged and the rounds after it still run; the execution then
+  exits non-zero, so it reads as Failed. A deploy points the job at the new
+  image and never waits for it: the readiness gate covers the web app, which
+  is what serves.
+- The long-running `apps/worker/src/index.ts` is for `pnpm dev` only. It
+  polls a job queue that only Azurite serves, and production has no storage
+  account behind it. The one job the web app queues, `sos.triggered`,
+  therefore has no consumer in production. With `SMTP_URL` and `EMAIL_FROM` set on the
+  worker job, an SOS email still goes out on an execution's sweep, within
+  that sweep's 100-log batch and 15-minute staleness cap
+  ([sos-email](alerts/sos-email.md)). Without them the logs stay `PENDING`.
+  A queue call that fails is logged, and the request it follows still
+  succeeds.
+- The web app sends a resident report's pushes itself, after the report's
+  `201` is sent; the worker's report-push round is a backstop sweep for
+  users a send never reached. It does not retry a user whose alert was
+  already recorded, even as `PENDING` or `FAILED`
+  ([ADR-0022](../adr/0022-report-push-from-the-web-app.md),
+  [nearby-incident-push](alerts/nearby-incident-push.md)).
 - Secrets (`DATABASE_URL`, `AUTH_SECRET`, `GITHUB_ID`, `GITHUB_SECRET`,
   `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) live in Container
   Apps secrets, referenced by env vars (`secretref:`); the migrate job
   holds its own copy of `database-url`, and so does the worker job, together
-  with the Upstash pair and whichever of `SUMMARY_*` and `WEB_PUSH_*` that
-  job is meant to use: rotating any of them reaches three resources.
+  with the Upstash pair and whichever of `SUMMARY_*`, `SMTP_URL` /
+  `EMAIL_FROM` and `WEB_PUSH_*` that job is meant to use: rotating any of
+  them reaches three resources. The app holds its own copy of
+  `SUMMARY_API_KEY` and `SUMMARY_BASE_URL`, with `TRANSCRIBE_MODEL`, for
+  voice-note transcription, which runs in the web app.
   Before deployment, verify that
   the job’s `DATABASE_URL` and the app’s database URL target the same
   database; update both when rotating it. The readiness probe verifies the
   local fixture in sample mode and validates the configured Overpass URL
   without contacting the provider. `SAFETY_FACILITIES_OVERPASS_URL`
   selects the deployed facility provider and is a non-secret environment
-  variable. The `WEB_PUSH_*` variables stay unset in production until the
-  worker is deployed ([ADR-0017](../adr/0017-web-push-notifications.md));
-  when they are set, `WEB_PUSH_PRIVATE_KEY` is a secret. The probe cannot prove migrations ran against the app’s database;
+  variable. Push is off until the `WEB_PUSH_*` variables are set on both
+  the app and the worker job, with the same production key pair
+  ([ADR-0017](../adr/0017-web-push-notifications.md)): provisioning leaves
+  them unset, and the runbook's push step sets them. Until then neither
+  the immediate send nor the backstop runs. `WEB_PUSH_PRIVATE_KEY` is a
+  secret. Set all three in one update: a partial set fails the readiness
+  probe, so that revision never takes traffic. The probe cannot prove migrations ran against the app’s database;
   `.env.example` documents every variable; readiness and liveness probes
   point at /api/health.
 - `PG_POOL_MAX=1` in production — a B1ms or shared Postgres has few connections to spare.
@@ -67,7 +90,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 | broken database connection settings detected by readiness | never ready; old revision keeps traffic; workflow red. GitHub OAuth credentials need separate sign-in verification; database reachability does not confirm sign-in works |
 | migration fails | job execution fails; no revision created; old revision keeps serving; workflow red |
 | a worker execution fails | that execution is Failed with its own logs; serving is untouched; the next tick runs five minutes later |
-| the worker job doesn't exist | the deploy warns and continues; the web app ships; no city incidents are ingested |
+| one worker round throws (a summary provider down, say) | the rounds after it still run; the execution is Failed; the failed round's work waits for the next tick |
+| the worker job doesn't exist | the deploy warns and continues; the web app ships; no city incidents are ingested, no resident report expires and no SOS email is sent |
 | migration succeeds, revision never ready | old code serves the new schema (expand-only makes that safe); workflow red |
 | image can't be pulled (GHCR package private) | revision never starts; old revision keeps traffic; workflow red |
 | image build fails | workflow red; nothing deploys |
@@ -79,17 +103,18 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - GHCR, not ACR — free for public repos. The package is public so Container
   Apps can pull it without stored credentials. On first deployment, make
   the newly published package public **before the migration job runs**, or
-  configure durable GHCR pull credentials on **both** the migration job
-  and the Container App. A first attempt that publishes a private package
+  configure durable GHCR pull credentials on the migration job, the worker
+  job **and** the Container App. A first attempt that publishes a private package
   can fail at Migrate; make it public before retrying.
   `docker/build-push-action` builds and pushes the image, then
   `azure/container-apps-deploy-action` deploys that image after migration.
   The separate `docker/login-action` authenticates the build runner to
   GHCR; the deploy action receives no registry credentials, so it does not
   store the short-lived `GITHUB_TOKEN` on the app.
-- Container Apps consumption, min replicas 0 (scale-to-zero is the default
-  posture), max replicas 1; anything needing always-on gets its own
-  discussion.
+- Container Apps consumption, min replicas 1, max replicas 1: one web
+  replica always runs, so no visitor waits on a cold start of roughly 30
+  seconds. See [ADR-0021](../adr/0021-web-app-always-on.md). The jobs
+  still scale to zero between executions.
 - The workflow's multi-line steps live in `.github/scripts/` (`preflight.sh`,
   `migrate.sh`, `wait-ready.sh`), runnable by hand after `az login` with the same env vars.
   `provision-production.sh` there creates the Azure resources the workflow
@@ -118,20 +143,31 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 
 ## Verify
 
-- The broken-revision drill, run on purpose periodically, including from
-  scale-to-zero: deploy a revision with a bad `DATABASE_URL`, watch the old
+- The broken-revision drill, run on purpose periodically: deploy a revision with a bad `DATABASE_URL`, watch the old
   revision keep serving, and watch the workflow go red.
 - A one-line PR reaches the live URL in < 10 minutes, untouched by hands.
 - `curl https://<app>/api/health` says `db: "ok"`,
   `safetyFacilities.status: "configured"` and `geocoder.status: "configured"`.
+- `az containerapp show -n <app> -g <rg> --query properties.template.scale`
+  shows `minReplicas: 1`, and after an hour with no visitors the first page
+  loads in under a second.
 - `az containerapp job execution list -n <app>-worker -g <rg>` shows recent
   executions `Succeeded`, and the feed holds incidents a city source wrote,
   not only self-reported ones.
+- On the live URL, a resident report filed more than 2 hours ago that
+  nobody confirmed reads Expired within one more tick.
+- `pnpm vitest run tests/unit/worker-once.test.ts`: the rounds run in
+  order, a round that throws doesn't stop the ones after it, and the run
+  reports failure when any round threw.
 
 ## Key ADRs
 
 - [ADR-0013](../adr/0013-readiness-probe-gates-traffic.md) — the readiness
   probe, not the workflow, decides when a revision gets traffic.
+- [ADR-0021](../adr/0021-web-app-always-on.md) — one web replica always
+  runs, so no visitor meets a cold start.
+- [ADR-0022](../adr/0022-report-push-from-the-web-app.md) — the web app
+  pushes resident reports itself; the worker sweeps as a backstop.
 - [ADR-0014](../adr/0014-migrate-in-a-container-apps-job.md) — migrations
   run in a Container Apps Job before each deploy.
 - [ADR-0008](../adr/0008-azurite-seam.md) — the same code talks to local

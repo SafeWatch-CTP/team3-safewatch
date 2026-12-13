@@ -20,24 +20,32 @@ timer when precomputation arrives", an epic that has not started.
 
 Two facts about the code decide the shape. `apps/worker/src/index.ts` cannot
 run in Azure: its first act is `queueClient().createIfNotExists()`, which
-defaults to the Azurite emulator on localhost, and nothing in the repo calls
-`enqueue`, so the queue it polls has no producer and needs no storage account.
-Meanwhile both loops are thin wrappers over functions that run one round and
-return, `runIngestRound()` and `runSummaryRound()`, each already covered by
-integration tests, and both intervals are five minutes.
+defaults to the Azurite emulator on localhost, and production has no storage
+account behind it. Meanwhile every loop is a thin wrapper over a function
+that runs one round and returns (`runIngestRound()`, `runReportPushRound()`,
+`runSummaryRound()`, `runExpiryRound()` and `runSosEmailRound()`), each
+already covered by
+integration tests, and none needs to run more often than every five minutes.
 
 ## Decision
 
 A **Container Apps Job on a schedule** (`<app>-worker`, trigger `Schedule`,
 `*/5 * * * *`, same environment, same image, command
-`apps/worker/src/once.ts`) runs one ingest round and one summary round per
-execution and exits.
+`apps/worker/src/once.ts`) runs one round of each loop per execution and
+exits.
 
-1. `once.ts` awaits `runIngestRound()` then `runSummaryRound()`, so a round
-   summarizes what it just ingested. It disconnects Prisma in a `finally`,
-   because a held connection pool keeps the process alive until the replica
-   timeout kills it, and exits non-zero on a throw so a bad execution reads
-   as Failed rather than Succeeded.
+1. `once.ts` awaits `runIngestRound()`, `runReportPushRound()`,
+   `runSummaryRound()`, `runExpiryRound()` and `runSosEmailRound()` in that
+   order, so the backstop for resident-report pushes
+   ([ADR-0022](0022-report-push-from-the-web-app.md)) runs before the slow
+   summary calls, a round
+   summarizes what it just ingested, and a slow mail server delays nothing
+   else. A round that throws is logged and the next one still runs, so a
+   summary provider outage cannot stop reports from expiring. The process
+   exits non-zero if any round threw, so a bad execution reads as Failed
+   rather than Succeeded. It disconnects Prisma in a `finally`, because a
+   held connection pool keeps the process alive until the replica timeout
+   kills it.
 2. The deploy workflow points the job at each new image, as it already does
    for the migrate job, but does not gate the deploy on it. A missing worker
    job is a warning: the web app has to stay deployable in a repo that has
@@ -50,8 +58,9 @@ execution and exits.
 **Runner-up: an always-on replica running `index.ts`.** One `min-replicas 1`
 container app, no new entrypoint, and the module-level caches stay warm.
 Rejected because it contradicts the scale-to-zero posture for a process that
-sleeps between five-minute ticks, and it keeps the dead queue poll alive,
-which means provisioning a storage account for a queue nothing writes to.
+sleeps between five-minute ticks, and its queue poll means provisioning a
+storage account, all to save at most one tick of latency on the two jobs the
+web app queues.
 
 **Also considered: the Functions timer `deploy.md` foreshadowed.** A second
 runtime, a second build pipeline and a second deployment story for two
@@ -83,6 +92,14 @@ cadence unpredictable, and a route that ingests is a route someone can hit.
   than retrying immediately. `--replica-retry-limit 0` is deliberate: a round
   that fails on a lost database would fail again a second later, and
   retrying only stacks executions.
+- **Accepted tradeoff**: the jobs the web app queues have no consumer in
+  production. With `SMTP_URL` and `EMAIL_FROM` set, an SOS email still goes
+  out, because the SOS email round sweeps unsent logs. Each execution sweeps
+  at most 100, oldest first, so a backlog spreads across executions, and a
+  log that waits past the 15-minute staleness cap is never sent.
+  Resident-report pushes need no queue: the web app sends them itself, and
+  the report-push round sweeps reports filed between 15 and 2 minutes ago
+  as a backstop ([ADR-0022](0022-report-push-from-the-web-app.md)).
 - **Accepted tradeoff**: nothing prunes the Redis geo index when a 311 row is
   closed, because `resolveMissing` runs for NWS only. That predates this
   decision and `public-feed-ingestion.md` still owns it.

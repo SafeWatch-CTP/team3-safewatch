@@ -39,10 +39,11 @@ export async function enqueue(type: string, payload: Record<string, unknown>): P
   await q.sendMessage(encodeJobMessage(msg));
   log.info({ type, queue: q.name }, "queued job");
 }
-/** A resident filed a report: docs/specs/alerts/nearby-incident-push.md */
-export const INCIDENT_REPORTED_JOB = "incident.reported";
+// A user pressed SOS: docs/specs/alerts/sos-email.md
+export const SOS_TRIGGERED_JOB = "sos.triggered";
 
-// Only the id travels: the worker re-reads the report itself.
-export function enqueueIncidentReported(incidentId: string): Promise<void> {
-  return enqueue(INCIDENT_REPORTED_JOB, { incidentId });
+// Only the id travels: the worker re-reads the alert, it logs  and the
+// contacts, so a stale or forged message cannot change who gets emailed.
+export function enqueueSosTriggered(alertId: string): Promise<void> {
+  return enqueue(SOS_TRIGGERED_JOB, { alertId });
 }

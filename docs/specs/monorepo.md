@@ -19,6 +19,8 @@ packages/                       # shared libraries
 ├── db/                         #   Prisma schema + client + apply-migrations
 ├── services/                   #   external adapters (Azure, OpenStreetMap)
 ├── domain/                     #   Zod schemas + queries (web-only)
+├── redis/                      #   Upstash client + geo index
+├── nearby-push/                #   nearby-incident matching + delivery (web + worker)
 ├── log/                        #   pino logger
 └── auth/                       #   GitHub OAuth + database-backed sessions
 ```

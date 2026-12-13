@@ -17,6 +17,7 @@ enum AlertLifecycleStatus {
 
 enum DeliveryStatus {
     PENDING
+    SENDING // Claimed by a dispatch round, not yet settled
     SENT
     DELIVERED
     FAILED
@@ -25,7 +26,8 @@ enum DeliveryStatus {
 enum DeliveryChannel {
     PUSH //Push notifications
     SMS //Text notifications
-    IN_APP //While using app
+    IN_APP //While using 
+    EMAIL // SOS to emergency contacts
 }
 
 enum TargetAudience {

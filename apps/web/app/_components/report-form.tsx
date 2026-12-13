@@ -245,7 +245,7 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
           disabled={busy}
           aria-required="true"
           aria-describedby={errorId}
-          placeholder="Downed power line across the sidewalk"
+          placeholder="Short description of incident"
           className="w-full rounded-[14px] border border-border bg-tint/35 px-4 py-3 text-[15px] text-fg transition-colors placeholder:text-muted hover:border-accent/25 focus:border-accent/40 focus:bg-tint/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         />
       </div>
@@ -283,13 +283,12 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
 
       <VoiceNoteButton disabled={busy} onAudioReady={receiveAudio} onError={setError} />
 
-      <p className="text-xs leading-relaxed text-muted" role="status">
+      <p className="text-xs leading-relaxed text-muted empty:hidden" role="status">
         {busy
           ? status === "locating"
             ? "Finding your location…"
             : "Sending…"
-          : notice ||
-            "Tap to open the recorder, then hold the microphone while you speak."}
+          : notice}
       </p>
 
       {error && (
@@ -307,7 +306,7 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
             </>
           </Glyph>
         </span>
-        Your current location, read when you submit
+        Your Current Location
       </span>
 
       <button
@@ -315,12 +314,8 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
         disabled={!category || busy}
         className="w-full rounded-[16px] bg-accent py-3.5 font-bold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:bg-tint disabled:text-muted"
       >
-        {!category ? "Pick a type to continue" : "Submit community report"}
+        {!category ? "Choose an incident type to continue" : "Submit community report"}
       </button>
-
-      <p className="text-[11px] leading-snug text-muted">
-        Your report is marked unverified until a public agency confirms it.
-      </p>
     </form>
   );
 }

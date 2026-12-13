@@ -94,7 +94,7 @@ what it does, for when it fails partway.
    az containerapp create -n "$APP" -g "$RG" --environment "$ENV" \
      --image mcr.microsoft.com/k8se/quickstart:latest \
      --ingress external --target-port 3000 \
-     --min-replicas 0 --max-replicas 1 --revisions-mode single \
+     --min-replicas 1 --max-replicas 1 --revisions-mode single \
      --secrets database-url="$DATABASE_URL" auth-secret="$AUTH_SECRET" \
        github-id=unset github-secret=unset \
        upstash-url="$UPSTASH_URL" upstash-token="$UPSTASH_TOKEN" \
@@ -139,30 +139,90 @@ what it does, for when it fails partway.
    ```
 10. Create the worker job. Nothing ingests city incidents without it
     (ADR-0018). Its name must be `$APP-worker`, and the deploy points it at
-    each new image. Its secrets come from the app, so all three resources
-    reach the same database and the same Redis.
+    each new image. Everything it needs comes from the app, so all three
+    resources reach the same database and the same Redis, and pull the
+    image the same way:
+    - **Environment**: read from the app, so this step works after the
+      script, where only `APP` and `RG` are exported.
+    - **Image**: the one the app's latest ready revision runs, so the job
+      never starts on code that isn't serving, and works from its first
+      tick. On a first provision, before any deploy, the app runs no
+      `ghcr.io` image yet and the job starts on a placeholder until step 13.
+    - **Pull credentials**: copied only if the app has them. A public
+      package needs none. A private one, which is where a first deploy
+      leaves it until step 12, needs the same `ghcr.io` login as the app,
+      or every execution fails to pull.
+
+    In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first. Otherwise
+    Git Bash rewrites `/app/...` into a Windows path, and every execution
+    fails to find `once.ts`.
     ```bash
-    DB=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='database-url'].value | [0]" -o tsv)
-    RURL=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='upstash-url'].value | [0]" -o tsv)
-    RTOK=$(az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='upstash-token'].value | [0]" -o tsv)
+    secret() { az containerapp secret list -n "$APP" -g "$RG" --show-values --query "[?name=='$1'].value | [0]" -o tsv; }
+    ENV=$(az containerapp show -n "$APP" -g "$RG" --query properties.environmentId -o tsv | sed 's#.*/##')
+    # The latest *ready* revision, not properties.template: that is the latest
+    # created one, which may be a revision that never passed its probe.
+    READY=$(az containerapp show -n "$APP" -g "$RG" --query properties.latestReadyRevisionName -o tsv)
+    IMAGE=""
+    [ -n "$READY" ] && IMAGE=$(az containerapp revision show -n "$APP" -g "$RG" --revision "$READY" --query "properties.template.containers[0].image" -o tsv)
+    case "$IMAGE" in ghcr.io/*) ;; *) IMAGE=mcr.microsoft.com/k8se/quickstart-jobs:latest ;; esac
+    REG=$(az containerapp show -n "$APP" -g "$RG" --query "properties.configuration.registries[?server=='ghcr.io'] | [0]" -o json)
+    REG_ARGS=()
+    if [ -n "$REG" ] && [ "$REG" != "null" ]; then
+      REG_ARGS=(--registry-server ghcr.io
+        --registry-username "$(echo "$REG" | jq -r .username)"
+        --registry-password "$(secret "$(echo "$REG" | jq -r .passwordSecretRef)")")
+    fi
+    DB=$(secret database-url); RURL=$(secret upstash-url); RTOK=$(secret upstash-token)
     az containerapp job create -n "$APP-worker" -g "$RG" --environment "$ENV" \
       --trigger-type Schedule --cron-expression "*/5 * * * *" \
       --replica-timeout 600 --replica-retry-limit 0 \
       --parallelism 1 --replica-completion-count 1 --cpu 0.5 --memory 1Gi \
-      --image mcr.microsoft.com/k8se/quickstart-jobs:latest \
+      --image "$IMAGE" "${REG_ARGS[@]}" \
       --command "/app/apps/worker/node_modules/.bin/tsx" \
       --args "/app/apps/worker/src/once.ts" \
       --secrets database-url="$DB" upstash-url="$RURL" upstash-token="$RTOK" \
       --env-vars DATABASE_URL=secretref:database-url \
         UPSTASH_REDIS_REST_URL=secretref:upstash-url \
         UPSTASH_REDIS_REST_TOKEN=secretref:upstash-token \
-        PG_POOL_MAX=1 LOG_LEVEL=info
-    unset DB RURL RTOK
+        PG_POOL_MAX=1 LOG_LEVEL=info -o none
+    unset DB RURL RTOK REG REG_ARGS
     ```
-    Real AI briefs and delivered pushes need more on this job
-    (`az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
+    If the image is a `ghcr.io` one, check the job now instead of waiting
+    for the schedule. `az containerapp job start -n "$APP-worker" -g "$RG"`
+    runs one execution. About a minute later,
+    `az containerapp job execution list -n "$APP-worker" -g "$RG" -o table`
+    should show it `Succeeded`. An execution that stays `Running` with no
+    logs usually means a failed pull: compare the job's registries with the
+    app's.
+    Real AI briefs and SOS emails need more on this job (`SUMMARY_*`,
+    `SMTP_URL` / `EMAIL_FROM`:
+    `az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
     plus the matching env vars). Unset, summaries fall back to the
-    deterministic stand-in and pushes are skipped.
+    deterministic stand-in and SOS email logs stay `PENDING`. Expiry needs
+    nothing beyond the database. Voice-note transcription runs in the web
+    app, not here: it needs `SUMMARY_API_KEY` (as a secret),
+    `SUMMARY_BASE_URL` and `TRANSCRIBE_MODEL` on the **app**
+    (`az containerapp secret set` / `az containerapp update --set-env-vars`).
+
+    Push needs one production key pair on **both** the app and this job
+    (ADR-0017). Make it on your own machine, and never reuse a developer's:
+    `pnpm --filter @project/services exec web-push generate-vapid-keys`.
+    Use a `mailto:` subject the team reads. Then, with each value entered at
+    a hidden prompt:
+    ```bash
+    read -s -p "WEB_PUSH_PUBLIC_KEY: " PUB; echo
+    read -s -p "WEB_PUSH_PRIVATE_KEY: " PRIV; echo
+    SUBJ="mailto:team-address@example.com"
+    VARS=(WEB_PUSH_PUBLIC_KEY="$PUB" WEB_PUSH_PRIVATE_KEY=secretref:web-push-private-key WEB_PUSH_SUBJECT="$SUBJ")
+    az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets web-push-private-key="$PRIV" -o none
+    az containerapp job update -n "$APP-worker" -g "$RG" --set-env-vars "${VARS[@]}" -o none
+    az containerapp secret set -n "$APP" -g "$RG" --secrets web-push-private-key="$PRIV" -o none
+    az containerapp update -n "$APP" -g "$RG" --set-env-vars "${VARS[@]}" -o none
+    unset PUB PRIV SUBJ VARS
+    ```
+    The app's update starts a new revision. `/api/health` should then show
+    `push.source: "web-push"`. If a typo leaves the set partial, the
+    revision fails its probe and the old one keeps serving.
 11. Run the deploy: `gh workflow run deploy.yml --ref main`. Expect it to
     build and push the image, then fail at "Migrate". The new package is
     private, so Azure can't pull it yet.

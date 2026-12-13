@@ -1,12 +1,15 @@
 "use client";
 
 /**
- * PUSH NOTIFICATIONS SWITCH (top of /alerts)
+ * PUSH NOTIFICATIONS SWITCH (beside the /alerts title)
  * Spec: docs/specs/alerts/nearby-incident-push.md
  *
  * Turns push on or off for this browser. The work lives in
  * push-subscription.ts; this component only holds the state and words.
  * publicKey is null when the server has no VAPID keys.
+ *
+ * Renders two flex items for page.tsx's header row: the switch, and a
+ * full-width status line that wraps below it when it has something to say.
  */
 
 import {useEffect, useState} from 'react';
@@ -37,42 +40,44 @@ export function PushToggle({publicKey}: {publicKey: string | null}) {
     };
 
     const state = status?.state;
+    const on = state === "on";
     const canAct = !busy && (state === "off" || state === "on");
+    // Until the browser answers, a disabled switch holds the space.
+    const showSwitch = status === null || state === "off" || state === "on";
 
     return (
-        <section
-            aria-labelledby="push-heading"
-            className="space-y-3 rounded-3xl border border-white/70 bg-panel/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(47,85,232,0.15)] backdrop-blur-2xl backdrop-saturate-125"
-        >
-            <div className="flex items-center justify-between gap-4">
-                <div className="space-y-1">
-                    <h2 id="push-heading" className="text-base font-semibold text-fg">
-                        Push notifications
-                    </h2>
-                    <p className="text-sm leading-normal text-fg/75">
-                        {state === "on"
-                            ? "On for this browser. You'll get a notification when an incident is reported within 1 mile of your saved location."
-                            : "Get a notification when an incident is reported within 1 mile of your saved location."}
-                    </p>
-                </div>
-                {(state === "off" || state === "on") && (
-                    <button
-                        type="button"
-                        disabled={!canAct}
-                        onClick={() =>
-                            act(() =>
-                                state === "on" ? turnOffPush(browserPush()) : turnOnPush(browserPush(), publicKey)
-                            )
-                        }
-                        className="shrink-0 rounded-full bg-linear-to-r from-accent to-accent-deep px-4 py-2 text-sm font-medium text-white shadow-[0_2px_8px_rgba(47,85,232,0.3)] transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        <>
+            {showSwitch && (
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={on}
+                    aria-label="Push notifications"
+                    aria-busy={busy}
+                    disabled={!canAct}
+                    onClick={() =>
+                        act(() => (on ? turnOffPush(browserPush()) : turnOnPush(browserPush(), publicKey)))
+                    }
+                    className="flex shrink-0 items-center gap-2 rounded-full py-1 pr-1 pl-3 text-sm font-medium text-fg transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                    <span aria-hidden="true">Push Notifications</span>
+                    <span
+                        aria-hidden="true"
+                        className={`relative h-6 w-11 rounded-full transition-colors motion-reduce:transition-none ${on ? "bg-linear-to-r from-accent to-accent-deep" : "bg-fg/20"}`}
                     >
-                        {busy ? "Working…" : state === "on" ? "Turn off" : "Turn on"}
-                    </button>
-                )}
-            </div>
-            <p role="status" aria-live="polite" className="text-sm text-fg/75 empty:hidden">
+                        <span
+                            className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${on ? "translate-x-5" : ""}`}
+                        />
+                    </span>
+                </button>
+            )}
+            <p
+                role="status"
+                aria-live="polite"
+                className={`basis-full text-sm text-fg/75 empty:hidden ${status === null ? "sr-only" : ""}`}
+            >
                 {status === null ? "Checking this browser…" : (status.message ?? "")}
             </p>
-        </section>
+        </>
     );
 }

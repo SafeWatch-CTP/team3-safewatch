@@ -4,9 +4,22 @@ vi.mock("../../packages/auth/src/auth", () => ({
   auth: async () => ({ user: { id: "sos-user" } }),
 }));
 
+// The dispatch job is handed to the worker through the queue. Tests have no
+// Azurite, so the job helper is replaced: without this the Azure SDK retries
+// against a queue that isn't there until the test times out. What the job then
+// does is covered by sos-email.test.ts.
+const { enqueueSosTriggered } = vi.hoisted(() => ({ enqueueSosTriggered: vi.fn() }));
+vi.mock("../../packages/services/src/queue", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  enqueueSosTriggered,
+}));
+
 describe("SOS alert trigger", () => {
   let prisma: any;
   let POST: any;
+  let resolveSosAlert: any;
+
+  const COORDS = { latitude: 40.7128, longitude: -74.006 };
 
   const sos = (body: unknown) =>
     POST(
@@ -26,6 +39,7 @@ describe("SOS alert trigger", () => {
 
     prisma = dbModule.prisma;
     POST = routeModule.POST;
+    resolveSosAlert = (await import("@project/domain")).resolveSosAlert;
   });
 
   beforeEach(async () => {
@@ -53,7 +67,7 @@ describe("SOS alert trigger", () => {
     });
   });
 
-  it("creates an EMERGENCY alert with one pending SMS log per contact of the current user", async () => {
+  it("creates an EMERGENCY alert with one pending EMAIL log per contact of the current user", async () => {
     const mine = await Promise.all(
       ["+15550000010", "+15550000011"].map((phoneNumber) =>
         prisma.emergencyContact.create({
@@ -76,7 +90,7 @@ describe("SOS alert trigger", () => {
     expect(logs.map((l: any) => l.emergencyContactId).sort()).toEqual(
       mine.map((c: any) => c.id).sort()
     );
-    expect(logs.every((l: any) => l.channel === "SMS" && l.status === "PENDING")).toBe(true);
+    expect(logs.every((l: any) => l.channel === "EMAIL" && l.status === "PENDING")).toBe(true);
   });
 
   it("rejects out-of-range coordinates with 400 and writes nothing", async () => {
@@ -96,6 +110,57 @@ describe("SOS alert trigger", () => {
 
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("returns 409 and writes no second alert while an SOS of this user's is unresolved", async () => {
+    await prisma.emergencyContact.create({
+      data: { firstName: "Avery", lastName: "Stone", phoneNumber: "+15550000010", userId: "sos-user" },
+    });
+
+    expect((await sos(COORDS)).status).toBe(201);
+
+    const second = await sos(COORDS);
+
+    expect(second.status).toBe(409);
+    expect((await second.json()).error.code).toBe("SOS_ALREADY_ACTIVE");
+    expect(await prisma.alert.count()).toBe(1);
+    expect(await prisma.alertLog.count()).toBe(1);
+  });
+
+  it("lets the same user trigger again once they have marked themselves safe", async () => {
+    await prisma.emergencyContact.create({
+      data: { firstName: "Avery", lastName: "Stone", phoneNumber: "+15550000010", userId: "sos-user" },
+    });
+
+    const first = await (await sos(COORDS)).json();
+    await resolveSosAlert("sos-user", first.id);
+
+    expect((await sos(COORDS)).status).toBe(201);
+    expect(await prisma.alert.count()).toBe(2);
+  });
+
+  it("does not let another user's active SOS block this user", async () => {
+    await prisma.emergencyContact.create({
+      data: { firstName: "Avery", lastName: "Stone", phoneNumber: "+15550000010", userId: "sos-user" },
+    });
+    const theirs = await prisma.emergencyContact.findFirstOrThrow({
+      where: { userId: "other-user" },
+    });
+    await prisma.alert.create({
+      data: {
+        title: "SOS alert",
+        body: "theirs",
+        severity: "EMERGENCY",
+        audience: "EMERGENCY_CONTACTS",
+        status: "ACTIVE",
+        logs: { create: { emergencyContactId: theirs.id, channel: "EMAIL", status: "PENDING" } },
+      },
+    });
+
+    const response = await sos(COORDS);
+
+    expect(response.status).toBe(201);
+    expect(await prisma.alert.count()).toBe(2);
   });
 
   it("returns 409 when the current user has no emergency contacts and writes nothing", async () => {

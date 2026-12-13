@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed
+Proposed. Where resident-report pushes are sent from:
+[ADR-0022](0022-report-push-from-the-web-app.md).
 
 ## Context
 

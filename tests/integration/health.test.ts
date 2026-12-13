@@ -24,6 +24,8 @@ describe("GET /api/health", () => {
     vi.stubEnv("WEB_PUSH_PUBLIC_KEY", "");
     vi.stubEnv("WEB_PUSH_PRIVATE_KEY", "");
     vi.stubEnv("WEB_PUSH_SUBJECT", "");
+    vi.stubEnv("SMTP_URL", "");
+    vi.stubEnv("EMAIL_FROM", "");
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
   });
@@ -43,6 +45,7 @@ describe("GET /api/health", () => {
       safetyFacilities: { source: "sample", status: "ok" },
       geocoder: { source: "sample", status: "ok" },
       push: { source: "off", status: "ok" },
+      email: { source: "off", status: "ok" },
     });
   });
 
@@ -58,6 +61,7 @@ describe("GET /api/health", () => {
       safetyFacilities: { source: "overpass", status: "error" },
       geocoder: { source: "sample", status: "ok" },
       push: { source: "off", status: "ok" },
+      email: { source: "off", status: "ok" },
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -84,6 +88,7 @@ describe("GET /api/health", () => {
       safetyFacilities: { source: "sample", status: "ok" },
       geocoder: { source: "photon", status: "error" },
       push: { source: "off", status: "ok" },
+      email: { source: "off", status: "ok" },
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -101,6 +106,7 @@ describe("GET /api/health", () => {
       safetyFacilities: { source: "overpass", status: "configured" },
       geocoder: { source: "sample", status: "ok" },
       push: { source: "off", status: "ok" },
+      email: { source: "off", status: "ok"},
     });
   });
 

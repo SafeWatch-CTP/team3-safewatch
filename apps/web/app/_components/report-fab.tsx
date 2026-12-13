@@ -53,7 +53,7 @@ export function ReportFab() {
         </span>
       </button>
 
-      <BottomSheet open={open} onClose={() => setOpen(false)} title="What's happening?" tone="surface">
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Report an Incident" tone="surface">
         <ReportForm onDone={() => setOpen(false)} />
       </BottomSheet>
     </>

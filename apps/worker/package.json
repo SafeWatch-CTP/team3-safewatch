@@ -13,6 +13,7 @@
     "@project/db": "workspace:*",
     "@project/log": "workspace:*",
     "@project/redis": "workspace:*",
+    "@project/nearby-push": "workspace:*",
     "@project/services": "workspace:*",
     "axios": "^1.20.0",
     "fflate": "0.8.2",

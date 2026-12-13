@@ -26,8 +26,8 @@ Every incident comes from NWS or 311; a person standing in front of a hazard the
 - Validation failure: 400 VALIDATION_ERROR with the first zod issue's message, and nothing written.
 - The system sets, never the client: source, status = ACTIVE, createdAt, ttlExpiresAt, the reporter id. externalId stays null — it's the city-feed dedupe key. verifiedAt stays null, which is what makes it a community report rather than a confirmed one.
 - The row is written and its coordinates indexed in Redis. Copy the worker's posture at incidents.ts:24-28: the index failing is logged, not fatal, because Postgres is the source of truth. Say that explicitly, because the alternative (failing the request) is a defensible choice someone will otherwise "fix".
-- The form is reached from a round control on the home map, above the bottom navigation and clear of the SOS dial in its centre. The home page renders the map only for a signed-in user, so a caller who can see the control holds a session. The sheet is a `<dialog>` opened with showModal(), which is what gives it Escape to close and keyboard focus kept inside.
-- The control is a disc carrying a megaphone, with the word "Report" under it, in the bottom navigation's own dark blue gradient so the two read as one set of controls. It is deliberately not red: red is the app's emergency colour and belongs to the SOS dial, and a report is not an emergency call.
+- The form is reached from a round control on the home map, above the bottom navigation and clear of the SOS dial in its center; from 768px the navigation is a rail on the left, so the control sits near the bottom-right corner of the map, clear of the OpenStreetMap attribution. The home page renders the map only for a signed-in user, so a caller who can see the control holds a session. The sheet is a `<dialog>` opened with showModal(), which is what gives it Escape to close and keyboard focus kept inside.
+- The control is a disc carrying a megaphone, with the word "Report" under it, in the bottom navigation's own dark blue gradient so the two read as one set of controls. It is deliberately not red: red is the app's emergency color and belongs to the SOS dial, and a report is not an emergency call.
 - Coordinates come from the device at submit time, not from a map pick: the form has no address field, so `address` stays null on a report and keeps carrying the ingested feeds' value. Permission refused is reported in the form, and nothing is sent.
 - Category is picked from six tiles, each standing for one enum value: Fire, Traffic, Crime, Weather,
   Medical and Other. The tiles are the person's words; the enum values are the schema's. UNCATEGORIZED
@@ -59,6 +59,7 @@ Visibility: other users see it on the feed's next 60-second refresh, not instant
   - Report a hazard in the first browser and confirm the response is 201 and the card appears immediately in its own feed.
   - Without touching the second browser, wait up to 60 seconds and confirm the pin and the feed card appear there.
   - Keyboard only: Tab reaches the Report button, every field in the form and the submit control, Enter follows them, and every stop shows a visible outline.
+  - At 768px and 1280px, the Report button sits near the bottom-right of the map without covering the OpenStreetMap attribution, and at 360px it is still above the nav dock.
   - Submit with an empty title and confirm the form reports it without clearing the other fields.
   - Stop the database and submit: the form shows the error state and the page does not crash.
 

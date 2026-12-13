@@ -21,3 +21,13 @@ export class NoEmergencyContactsError extends Error {
     super("Add at least one emergency contact before triggering an SOS alert.");
   }
 }
+
+// Thrown when the user already has an SOS nobody has resolved; the route maps
+// it to 409. docs/specs/alerts/sos-resolve.md
+export class SosAlreadyActiveError extends Error {
+  readonly code = "SOS_ALREADY_ACTIVE";
+
+  constructor() {
+    super("An SOS is already active. Mark yourself safe before sending another.");
+  }
+}

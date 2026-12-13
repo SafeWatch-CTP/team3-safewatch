@@ -114,17 +114,39 @@ in the root `.env` and that you restarted.
 
 ## 5. Try push with two users
 
-You need two users signed in at the same time, which means two GitHub
-accounts. Borrow a teammate's or use a second account of your own. Use two
-separate browser profiles on your own computer, for example Chrome and
-Firefox, both on `http://localhost:3000`.
+You need two users signed in at the same time. With two GitHub accounts
+(a teammate's, or a second one of your own), use two separate browser
+profiles on your own computer, for example Chrome and Firefox, both on
+`http://localhost:3000`.
+
+With one GitHub account, sign in as the seeded demo user in an incognito
+window instead. Sessions live in the database, so you can add one for it
+on your **local** database only, never production:
+
+```bash
+pnpm db:seed
+cd apps/migrate && pnpm exec tsx -e "
+(async () => {
+  const { prisma } = await import('@project/db');
+  const token = require('node:crypto').randomBytes(32).toString('hex');
+  await prisma.session.create({ data: { sessionToken: token, userId: 'demo-user', expires: new Date(Date.now() + 7 * 864e5) } });
+  console.log(token);
+  await prisma.\$disconnect();
+})();"
+```
+
+In the incognito window, open DevTools → *Application* → *Cookies* →
+`http://localhost:3000`, add a cookie named `authjs.session-token` with the
+printed token and path `/`, and refresh. That window is browser A, the
+reporter. Your normal window is browser B: Chrome turns push off in
+incognito, so the receiver can't be the incognito one.
 
 Phones won't work for this locally. Browsers only allow push on HTTPS or on
 `localhost`, and a phone that opens your laptop's network address
 (`http://192.168.x.x:3000`) gets neither, so it can't turn push on.
 
 1. Sign in as a different GitHub user in each browser.
-2. In both, open the Alerts page, press **Turn on** and allow
+2. In both, open the Alerts page, turn on the **Push** switch and allow
    notifications.
 3. In both, save a location on the home page, within a mile of each other.
 4. In browser A, file a report. Within a few seconds, browser B gets a
@@ -133,6 +155,10 @@ Phones won't work for this locally. Browsers only allow push on HTTPS or on
    nothing, because people aren't notified about their own reports.
 5. Tap the notification in B. It opens the report, and the alert is listed
    on B's Alerts page.
+
+The web app sends that push the moment the report is filed. The worker
+also checks every minute for reports filed 2 to 15 minutes ago that never
+reached someone; normally it finds nothing to send.
 
 ## Before you push code
 

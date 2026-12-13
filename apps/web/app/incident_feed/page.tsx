@@ -54,9 +54,6 @@ export default async function IncidentsPage({
               <span className="font-semibold text-[#3B5BDB]">Incident</span>{" "}
               <span className="font-extrabold text-[#1A1A1C]">Feed</span>
             </h1>
-            <p className="mt-2 max-w-[290px] text-[15px] font-normal leading-[1.45] text-[#374151]">
-              Here&apos;s everything that&apos;s happened near your current location.
-            </p>
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-surface/70 px-3 py-1.5">
               <svg
                 width="13"

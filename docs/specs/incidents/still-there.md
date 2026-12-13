@@ -40,8 +40,10 @@ already open and close them.
   position request, the counts line and the live status message.
 - `apps/web/app/incident_feed/mark-request.ts`: the browser's `PUT` and
   `DELETE`, the wording of the counts line and of each result.
-- `apps/worker/src/expiry.ts`: `startExpiryLoop`, the pass that expires
-  unconfirmed resident reports. It is started from `apps/worker/src/index.ts`.
+- `apps/worker/src/expiry.ts`: `runExpiryRound`, the pass that expires
+  unconfirmed resident reports. `apps/worker/src/index.ts` runs it every 5
+  minutes in `pnpm dev`; `apps/worker/src/once.ts` runs it once per
+  scheduled execution in production ([deploy](../deploy.md)).
 
 ## Behavior
 

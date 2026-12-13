@@ -66,7 +66,7 @@ describe("nearby incident push", () => {
     prisma = (await import("@project/db")).prisma;
     ({ runIngestRound } = await import("../../apps/worker/src/ingest/run"));
     ({ notifyNearbyUsers, matchNearby, formatMiles, NEARBY_PUSH_RADIUS_METERS, DELIVERY_CONCURRENCY } = await import(
-      "../../apps/worker/src/nearby-push"
+      "../../packages/nearby-push/src/matcher"
     ));
   });
 

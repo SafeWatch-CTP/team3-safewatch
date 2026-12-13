@@ -1,7 +1,18 @@
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
-import { NoEmergencyContactsError, triggerSosAlert, triggerSosAlertSchema } from "@project/domain";
+import {
+  NoEmergencyContactsError,
+  SosAlreadyActiveError,
+  triggerSosAlert,
+  triggerSosAlertSchema,
+} from "@project/domain";
+import { enqueueSosTriggered } from "@project/services";
 
 export const dynamic = "force-dynamic";
+
+// An SOS answer never waits on the queue. A queue that is slow or unreachable
+// costs this much and no more; the worker's sweep is what still delivers the
+// logs. docs/specs/alerts/sos-email.md
+const ENQUEUE_TIMEOUT_MS = 2_000;
 
 export async function POST(request: Request) {
   try {
@@ -32,9 +43,26 @@ export async function POST(request: Request) {
     }
 
     const alert = await triggerSosAlert(userId, parsed.data);
+
+    // Queued after the commit, and never fatal: a queue outage must not turn a
+    // recorded SOS into a 500, and the next sweep picks the logs up anyway.
+    // docs/specs/alerts/sos-email.md
+    try {
+      await Promise.race([
+        enqueueSosTriggered(alert.id),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("enqueue timed out")), ENQUEUE_TIMEOUT_MS)
+        ),
+      ]);
+    } catch (error) {
+      console.error("sos-enqueue-error", error);
+    }
+
     return Response.json(alert, { status: 201 });
   } catch (error) {
-    if (error instanceof NoEmergencyContactsError) {
+    // Both are the user being told why this SOS was not recorded, not a
+    // fault: 409 and the one error shape. docs/specs/alerts/sos-resolve.md
+    if (error instanceof NoEmergencyContactsError || error instanceof SosAlreadyActiveError) {
       return Response.json(
         { error: { code: error.code, message: error.message } },
         { status: 409 }

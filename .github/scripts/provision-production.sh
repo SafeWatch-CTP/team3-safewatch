@@ -133,7 +133,7 @@ if [ "$APP_EXISTS" = no ]; then
   az containerapp create -n "$APP" -g "$RG" --environment "$ENV" -o none \
     --image mcr.microsoft.com/k8se/quickstart:latest \
     --ingress external --target-port 3000 \
-    --min-replicas 0 --max-replicas 1 --revisions-mode single \
+    --min-replicas 1 --max-replicas 1 --revisions-mode single \
     --secrets database-url="$DATABASE_URL" auth-secret="$AUTH_SECRET" \
       github-id=unset github-secret=unset \
       upstash-url="$UPSTASH_URL" upstash-token="$UPSTASH_TOKEN" \

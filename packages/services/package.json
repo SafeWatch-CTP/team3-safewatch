@@ -14,11 +14,13 @@
     "@azure/storage-blob": "^12.26.0",
     "@azure/storage-queue": "^12.25.0",
     "@project/log": "workspace:*",
+    "nodemailer": "^10.6.6",
     "openai": "^7.69.0",
     "pg": "^8.13.0",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.11.0",
     "@types/web-push": "^3.6.4",
     "vitest": "^4.0.0"
