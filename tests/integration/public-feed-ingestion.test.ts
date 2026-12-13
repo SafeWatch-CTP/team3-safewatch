@@ -222,6 +222,20 @@ describe("public feed ingestion", () => {
     expect(await statusById()).toEqual({ "nyc311:stale": "RESOLVED" });
   });
 
+  it("never ages out a request the same round fetched", async () => {
+    // Older than the window by its own timestamp, yet in 311's response:
+    // the repeated New York hour can produce exactly this.
+    const stale = parse311([row("dst", "SAFETY", { created_date: "2026-10-26T01:30:00.000" })]);
+    await round({ nws: async () => [], nyc311: async () => stale });
+    expect(await statusById()).toEqual({ "nyc311:dst": "ACTIVE" });
+  });
+
+  it("gives the 311 fetch the round's own time", async () => {
+    const nyc311 = vi.fn(async () => []);
+    await round({ nws: async () => [], nyc311 });
+    expect(nyc311).toHaveBeenCalledWith(NOW);
+  });
+
   it("asks 311 for exactly the window it ages out from", async () => {
     const { fetch311Records, windowStart311 } = await import("../../apps/worker/src/ingest/nyc311");
     expect(windowStart311(NOW).toISOString()).toBe(new Date(NOW.getTime() - 48 * HOUR_MS).toISOString());

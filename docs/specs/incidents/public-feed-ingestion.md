@@ -70,8 +70,9 @@ the web app.
   status is `ACTIVE`.
 - **Aging out.** Every round, after the 311 records are saved, each open
   (`ACTIVE` or `INVESTIGATING`) 311 incident whose `createdAt` is 48 hours or
-  more before now is set to `RESOLVED`, with `resolvedAt` set to now. It
-  leaves the Feed and the map from then on. This runs even
+  more before now is set to `RESOLVED`, with `resolvedAt` set to now, unless
+  that round's 311 response included it. It leaves the Feed and the map from
+  then on. The fetch and the age-out use the same round time. This runs even
   when the 311 request failed that round, because it needs only the clock and
   the database. Incidents from other sources are never aged out here.
 
@@ -109,6 +110,7 @@ the web app.
 | A 311 incident that was already `RESOLVED` before it turned 48 hours old | Unchanged; its `resolvedAt` keeps its original time |
 | A resident report or NWS alert older than 48 hours that is still open | Unchanged by this step (expiry and NWS resolution own those) |
 | The 311 service times out in a round | Aging out still runs; open 311 incidents older than 48 hours are resolved |
+| 311 returns a request whose own time is just past 48 hours (New York's repeated hour when daylight saving ends) | Saved and kept `ACTIVE` that round; it ages out once 311 stops returning it |
 
 ## Verify
 - `pnpm vitest run tests/integration/public-feed-ingestion.test.ts` covers
@@ -144,9 +146,12 @@ the web app.
   about a day late, so a request is typically live in SafeWatch for about a
   day before it ages out. It also keeps each round well under the 500-row
   limit.
-- The cutoff uses the same 48 hours and the same `createdAt` as the request
-  window, so a request is either fetched and kept current or aged out, never
-  both, and an aged-out request is never fetched again to reopen it.
+- The cutoff uses the same 48 hours, the same round time and the same
+  `createdAt` as the request window, so a request is either fetched and kept
+  current or aged out, never both, and an aged-out request is never fetched
+  again to reopen it. 311 is queried in New York local time, which repeats an
+  hour when daylight saving ends, so a round never ages out a request it just
+  fetched.
 - Polling rather than push: neither source offers push. 5 minutes stays well
   under both services' rate limits.
 - NWS is queried for the whole state, so alerts far from New York City (for

@@ -44,11 +44,17 @@ export async function resolveMissing(source: string, currentExternalIds: string[
 /**
  * Resolves a source's open incidents created at or before `createdBefore`:
  * ones the source's request window no longer covers, so no later round
- * would ever see them close.
+ * would ever see them close. `keep` holds the externalIds the round just
+ * fetched; those are current by definition and are never aged out.
  */
-export async function resolveAgedOut(source: string, createdBefore: Date, now: Date = new Date()) {
+export async function resolveAgedOut(source: string, createdBefore: Date, now: Date = new Date(), keep: string[] = []) {
     const { count } = await prisma.incident.updateMany({
-        where: { source, status: { in: ["ACTIVE", "INVESTIGATING"] }, createdAt: { lte: createdBefore } },
+        where: {
+            source,
+            status: { in: ["ACTIVE", "INVESTIGATING"] },
+            createdAt: { lte: createdBefore },
+            ...(keep.length > 0 ? { externalId: { notIn: keep } } : {}),
+        },
         data: { status: "RESOLVED", resolvedAt: now },
     });
     return count;

@@ -28,14 +28,15 @@ async function save(records: IngestRecord[], created: Incident[]) {
 
 export interface IngestSources {
   nws: () => Promise<IngestRecord[]>;
-  nyc311: () => Promise<IngestRecord[]>;
+  /** Receives the round's time, so the fetch window and the age-out share one cutoff. */
+  nyc311: (now: Date) => Promise<IngestRecord[]>;
 }
 
 /** Receives the incidents a round created: docs/specs/alerts/nearby-incident-push.md */
 export type NotifyCreated = (incidents: Incident[]) => Promise<NearbyPushSummary>;
 
 export async function runIngestRound(
-  sources: IngestSources = { nws: fetchNwsRecords, nyc311: fetch311Records },
+  sources: IngestSources = { nws: fetchNwsRecords, nyc311: (now) => fetch311Records(undefined, now) },
   notify: NotifyCreated = notifyNearbyUsers,
   now: Date = new Date()
 ) {
@@ -48,17 +49,21 @@ export async function runIngestRound(
   } catch (err) {
     log.error({ err: String(err), source: "nws" }, "ingest round failed — will retry");
   }
+  let fetched311: string[] = [];
   try {
-    const records = await sources.nyc311();
+    const records = await sources.nyc311(now);
+    fetched311 = records.map((r) => r.externalId);
     const created = await save(records, createdThisRound);
     log.info({ source: "nyc311", fetched: records.length, created }, "ingest round done");
   } catch (err) {
     log.error({ err: String(err), source: "nyc311" }, "ingest round failed — will retry");
   }
   // Outside the fetch's try: it needs only the clock and the database, so a
-  // round whose 311 request failed still ages requests out.
+  // round whose 311 request failed still ages requests out. What this round
+  // fetched is kept: in New York's repeated hour when daylight saving ends,
+  // a local-time cutoff can let 311 return a row just past the UTC one.
   try {
-    const agedOut = await resolveAgedOut("nyc311", windowStart311(now), now);
+    const agedOut = await resolveAgedOut("nyc311", windowStart311(now), now, fetched311);
     if (agedOut > 0) log.info({ source: "nyc311", agedOut }, "311 incidents aged out");
   } catch (err) {
     log.error({ err: String(err), source: "nyc311" }, "311 age-out failed — will retry");
