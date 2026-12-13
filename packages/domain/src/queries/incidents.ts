@@ -192,6 +192,59 @@ export type RecentIncident = {
 // Pages get this boolean, never the raw source string.
 const isCommunityReport = (source: string | null) => source === USER_REPORT_SOURCE;
 
+const recentIncidentSelect = {
+  id: true,
+  title: true,
+  status: true,
+  description: true,
+  severity: true,
+  category: true,
+  address: true,
+  latitude: true,
+  longitude: true,
+  createdAt: true,
+  updatedAt: true,
+  aiSummary: true,
+  source: true,
+  _count: { select: { updates: true } },
+} as const;
+
+const newestFirst = [{ createdAt: "desc" as const }, { id: "desc" as const }];
+
+type RecentIncidentRow = Omit<RecentIncident, "updateCount" | "isCommunityReport" | "sourceLabel"> & {
+  source: string | null;
+  _count: { updates: number };
+};
+
+// _count is flattened and source turned into a boolean here, so callers
+// never carry Prisma's shape or the internal source names.
+function toRecentIncident({ _count, source, ...incident }: RecentIncidentRow): RecentIncident {
+  return {
+    ...incident,
+    updateCount: _count.updates,
+    isCommunityReport: isCommunityReport(source),
+    sourceLabel: publicSourceLabel(source),
+  };
+}
+
+export type LocatedIncident = RecentIncident & { latitude: number; longitude: number };
+
+// The map's pins: docs/specs/incidents/incident-map.md. The coordinate filter
+// is in the query so location-less MTA alerts can't take the 50 places.
+export async function listMapIncidents(): Promise<LocatedIncident[]> {
+  const rows = await prisma.incident.findMany({
+    where: {
+      status: { in: [IncidentStatus.ACTIVE, IncidentStatus.INVESTIGATING] },
+      latitude: { not: null },
+      longitude: { not: null },
+    },
+    select: recentIncidentSelect,
+    orderBy: newestFirst,
+    take: RECENT_INCIDENTS_LIMIT,
+  });
+  return rows.map(toRecentIncident).filter(hasCoordinates);
+}
+
 export async function listRecentIncidents(
   input: ListRecentIncidentsInput = {}
 ): Promise<RecentIncident[]> {
@@ -219,34 +272,12 @@ export async function listIncidentFeedPage(input: IncidentFeedPageInput = {}) {
         ],
       } : {}),
     },
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      description: true,
-      severity: true,
-      category: true,
-      address: true,
-      latitude: true,
-      longitude: true,
-      createdAt: true,
-      updatedAt: true,
-      aiSummary: true,
-      source: true,
-      _count: { select: { updates: true } },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: recentIncidentSelect,
+    orderBy: newestFirst,
     take: RECENT_INCIDENTS_LIMIT + 1,
   });
 
-  // _count is flattened and source turned into a boolean here, so callers
-  // never carry Prisma's shape or the internal source names.
-  const incidents: RecentIncident[] = rows.slice(0, RECENT_INCIDENTS_LIMIT).map(({ _count, source, ...incident }) => ({
-    ...incident,
-    updateCount: _count.updates,
-    isCommunityReport: isCommunityReport(source),
-    sourceLabel: publicSourceLabel(source),
-  }));
+  const incidents = rows.slice(0, RECENT_INCIDENTS_LIMIT).map(toRecentIncident);
   const last = incidents.at(-1);
   return {
     incidents,

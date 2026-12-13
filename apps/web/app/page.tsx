@@ -1,5 +1,5 @@
 import { auth, signIn } from "@project/auth/auth";
-import { getSavedLocation, hasCoordinates, listRecentIncidents } from "@project/domain";
+import { getSavedLocation, listMapIncidents } from "@project/domain";
 import { Suspense } from "react";
 import { SectionErrorBoundary } from "./_components/section-error-boundary";
 import { getAuthErrorNotice } from "./_components/auth-error-notice";
@@ -76,13 +76,13 @@ export default async function Home({
 async function MapHome({ userId }: { userId: string }) {
   // Both reads at once; a Redis failure yields no pin, not a failed page.
   const [incidents, savedLocation] = await Promise.all([
-    listRecentIncidents(),
+    listMapIncidents(),
     getSavedLocation(userId),
   ]);
 
   // Only what the map draws crosses to the client; the refresh route cuts
   // the same fields.
-  const mapIncidents = incidents.filter(hasCoordinates).map(toMapIncident);
+  const mapIncidents = incidents.map(toMapIncident);
 
   return (
     <MapScreen
