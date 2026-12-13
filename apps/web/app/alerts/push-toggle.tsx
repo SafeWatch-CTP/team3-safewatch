@@ -45,16 +45,9 @@ export function PushToggle({publicKey}: {publicKey: string | null}) {
             className="space-y-3 rounded-3xl border border-white/70 bg-panel/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(47,85,232,0.15)] backdrop-blur-2xl backdrop-saturate-125"
         >
             <div className="flex items-center justify-between gap-4">
-                <div className="space-y-1">
-                    <h2 id="push-heading" className="text-base font-semibold text-fg">
-                        Push notifications
-                    </h2>
-                    <p className="text-sm leading-normal text-fg/75">
-                        {state === "on"
-                            ? "On for this browser. You'll get a notification when an incident is reported within 1 mile of your saved location."
-                            : "Get a notification when an incident is reported within 1 mile of your saved location."}
-                    </p>
-                </div>
+                <h2 id="push-heading" className="text-base font-semibold text-fg">
+                    Push notifications
+                </h2>
                 {(state === "off" || state === "on") && (
                     <button
                         type="button"

@@ -59,9 +59,6 @@ export function AlertsPanel({alerts, now}: {alerts: AlertFeedItem[]; now: Date})
                     <span className="font-medium text-accent">Alerts</span><br />
                     <span className="font-light text-fg">Feed</span>
                 </h1>
-                <p className="mt-2 text-sm font-medium leading-[1.5] text-fg/75">
-                    Catch up on anything you missed while you were away.
-                </p>
             </header>
 
             <div className="flex w-full gap-1 rounded-full border border-white/60 bg-surface/50 p-1 shadow-[inset_0_1px_2px_rgba(47,85,232,0.08)]">

@@ -44,8 +44,8 @@ is and how far away, and opens the incident when tapped.
 - **Turning push on.** On `/alerts`, a signed-in user presses **Turn on**.
   The browser asks for notification permission. When it is granted, the page
   registers `/sw.js`, subscribes with the server's VAPID public key and sends
-  the subscription to `PUT /api/v1/push/subscription`. The control then
-  reads **On for this browser** with a **Turn off** button.
+  the subscription to `PUT /api/v1/push/subscription`. The control's
+  button then reads **Turn off**.
 - **Denying permission.** If permission is denied, the control says
   notifications are blocked for this site and how to allow them. If the
   prompt is dismissed, the control stays off. Nothing else in the app
