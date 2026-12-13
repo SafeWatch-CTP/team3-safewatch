@@ -15,7 +15,7 @@ doesn't lose anything.
   inside a Suspense boundary and a section error boundary
 - `apps/web/app/_components/map-screen.tsx`: the full-bleed frame, the
   screen-reader heading and summary, the skip link, and the layer that
-  floats the location bar and sign-out over the map
+  floats the location bar over the map
 - `apps/web/app/_components/incident-map-fullscreen.tsx`: client boundary
   that loads the map only in the browser, with a placeholder that fills the
   frame
@@ -109,8 +109,8 @@ doesn't lose anything.
 
 **The screen**
 - The map is the home screen. It fills the viewport, behind a floating
-  layer that holds the location bar, sign-out, the map controls, the
-  facility key and its switch. There is no page scroll and no feed on this
+  layer that holds the location bar, the map controls, the facility key and
+  its switch. Sign-out is on the Contacts tab, not here. There is no page scroll and no feed on this
   screen; the feed lives in the Feed tab.
 - Because the map is a picture, the screen carries a screen-reader-only
   heading ("Active incidents map") and a summary naming how many incidents
