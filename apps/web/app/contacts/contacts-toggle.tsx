@@ -78,8 +78,14 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
 
                 The panel is a fixed-height flex column so the header holds
                 still and only the content below it scrolls — at twenty
-                contacts, Edit would otherwise scroll off the top. */}
-            <div className="-mx-6 -mt-12 flex h-dvh flex-col gap-3 border-b border-white/70 bg-panel/70 px-2 pt-4 pb-24 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(54,88,231,0.15)] backdrop-blur-2xl backdrop-saturate-125 md:-mx-2 md:mt-0 md:h-[calc(100dvh-5.5rem)] md:gap-5 md:rounded-3xl md:border md:p-4 lg:mx-0 lg:h-dvh lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-6 lg:py-5">
+                contacts, Edit would otherwise scroll off the top.
+
+                Under 30rem of height (a phone held sideways, 400% zoom) that
+                trade fails: the header alone can fill the screen and leave
+                the list no height at all. There the panel grows to fit and
+                the page scrolls instead (contact-management.md). The !
+                outranks the md and lg heights above. */}
+            <div className="-mx-6 -mt-12 flex h-dvh flex-col gap-3 border-b border-white/70 bg-panel/70 px-2 pt-4 pb-24 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(54,88,231,0.15)] backdrop-blur-2xl backdrop-saturate-125 md:-mx-2 md:mt-0 md:h-[calc(100dvh-5.5rem)] md:gap-5 md:rounded-3xl md:border md:p-4 lg:mx-0 lg:h-dvh lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-6 lg:py-5 [@media(max-height:30rem)]:h-auto! [@media(max-height:30rem)]:min-h-dvh">
                 <ContactsHeader editMode={editMode} onEdit={() => setEditMode(!editMode)} />
 
                 {/* min-h-0 is what lets a flex child actually scroll: without
@@ -92,7 +98,7 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
                     right. The circle card fills the panel's height; the
                     people card stops after its footer and scrolls its rows
                     inside itself. */}
-                <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-6 lg:overflow-hidden">
+                <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-6 lg:overflow-hidden [@media(max-height:30rem)]:flex-none! [@media(max-height:30rem)]:overflow-visible!">
                     {/* Hidden in edit mode: that mode is for working through
                         the rows you have, not adding another. With no contacts
                         there is no ring to put the button in, so it stands on
