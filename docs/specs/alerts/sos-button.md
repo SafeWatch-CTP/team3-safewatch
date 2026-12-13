@@ -24,6 +24,10 @@ A user in danger needs one reachable control that tells every person on their em
 - Sending asks the browser for the device location first, then POSTs those coordinates to `/api/v1/alerts`. No message is sent; the body is the coordinates only.
 - The outcome is written into the dial as one line of text, in an `aria-live="polite"` region so a screen reader announces it: the number
   of contacts alerted on success, or a specific reason on failure. The dial stays open; only `Cancel` closes it.
+- Opening the dial moves focus to its `Emergency` heading, not to the
+  first tile. The first tile is a `tel:` link to 911, so focus there would
+  put a call one stray double-tap or Enter away. From the heading, a screen
+  reader or Tab moves on to the tiles in reading order.
 - Opening or closing the dial returns the tile to idle and clears the outcome line. An armed tile is never already armed when the dial next opens, and a request the user walked away from never leaves its line waiting in the next emergency.
 - Every failure resolves to a sentence a user can act on, not a generic error. Location refused, no contacts saved, signed out, offline, and a request that never answers are distinct messages.
 - `sos-request.ts` bounds the request at `SOS_TIMEOUT_MS` (10 seconds) and resolves every outcome, a request that never answers included, so the tile cannot be left reading `Sending…` forever.
@@ -43,6 +47,8 @@ A user in danger needs one reachable control that tells every person on their em
 
 | State / input | Behavior |
 |---|---|
+| Dial opened with Enter on the SOS button | Focus is on the `Emergency` heading; pressing Enter again places no call |
+| Dial opened with VoiceOver or TalkBack | The heading `Emergency` is read first; the next swipe reaches `Call EMS` |
 | Idle tile activated once | Reads `Tap again to send`; no request made |
 | Armed tile left alone for 4 seconds | Returns to idle; no request made |
 | Armed tile activated again, user has 2 contacts | 201; dial reads that 2 contacts were alerted |
@@ -59,7 +65,10 @@ A user in danger needs one reachable control that tells every person on their em
   tests/integration/sos-resolve.test.ts tests/unit/sos-request.test.ts
   tests/unit/sos-arming.test.ts`.
 - Manual drill with `pnpm dev` running, signed in, with one contact that has an email address: open the dial, tap `Alert contacts` once and confirm nothing is sent, wait 4 seconds and confirm it disarms. Tap twice and confirm the dial reports the contact count and that one `AlertLog` row per contact reaches `SENT`. Tap twice again immediately and confirm the dial says an SOS is already active and that no second `Alert` row exists.
-- Keyboard-only pass: tab to the tile, press Enter twice, same result; the outcome line is announced.
+- Keyboard-only pass: open the dial with Enter and confirm focus is on the
+  `Emergency` heading with its outline showing, and that a second Enter
+  dials nothing. Tab to the tile, press Enter twice, same result; the
+  outcome line is announced.
 - Denied-location drill: refuse the browser's location prompt and confirm the dial explains it instead of failing silently.
 
 ## Constraints & decisions
