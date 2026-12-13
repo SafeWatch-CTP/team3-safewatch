@@ -4,8 +4,16 @@ import type { HttpGet, IngestRecord } from "./types";
 import { defaultGet } from "./nws";
 
 const URL_311 = "https://data.cityofnewyork.us/resource/erm2-nwe9.json";
-const WINDOW_HOURS = 72;
+const WINDOW_HOURS = 48;
 const ROW_LIMIT = 500;
+
+/**
+ * The oldest creation time the worker still asks 311 about. Requests older
+ * than this are never fetched again, so the round ages them out instead.
+ */
+export function windowStart311(now: Date): Date {
+  return new Date(now.getTime() - WINDOW_HOURS * 3_600_000);
+}
 
 // 311 timestamps carry no zone; they are New York wall-clock time.
 export function newYorkLocalToDate(s: string): Date {
@@ -60,7 +68,7 @@ export function parse311(rows: any[]): IngestRecord[] {
 }
 
 export async function fetch311Records(get: HttpGet = defaultGet, now = new Date()): Promise<IngestRecord[]> {
-  const since = new Date(now.getTime() - WINDOW_HOURS * 3_600_000);
+  const since = windowStart311(now);
   const sinceNy = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "medium" })
     .format(since).replace(" ", "T");
   const types = Object.keys(ALLOWED_311).map((t) => `'${t}'`).join(",");

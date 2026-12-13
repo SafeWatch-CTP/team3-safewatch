@@ -1,10 +1,10 @@
 // Polling loop for public feeds: docs/specs/incidents/public-feed-ingestion.md
 import type { Incident } from "@project/db";
 import { log } from "@project/log";
-import { upsertIncident, resolveMissing } from "../incidents";
+import { upsertIncident, resolveMissing, resolveAgedOut } from "../incidents";
 import { notifyNearbyUsers, type NearbyPushSummary } from "@project/nearby-push";
 import { fetchNwsRecords } from "./nws";
-import { fetch311Records } from "./nyc311";
+import { fetch311Records, windowStart311 } from "./nyc311";
 import type { IngestRecord } from "./types";
 
 export const INGEST_INTERVAL_MS = 5 * 60_000;
@@ -36,7 +36,8 @@ export type NotifyCreated = (incidents: Incident[]) => Promise<NearbyPushSummary
 
 export async function runIngestRound(
   sources: IngestSources = { nws: fetchNwsRecords, nyc311: fetch311Records },
-  notify: NotifyCreated = notifyNearbyUsers
+  notify: NotifyCreated = notifyNearbyUsers,
+  now: Date = new Date()
 ) {
   const createdThisRound: Incident[] = [];
   try {
@@ -53,6 +54,14 @@ export async function runIngestRound(
     log.info({ source: "nyc311", fetched: records.length, created }, "ingest round done");
   } catch (err) {
     log.error({ err: String(err), source: "nyc311" }, "ingest round failed — will retry");
+  }
+  // Outside the fetch's try: it needs only the clock and the database, so a
+  // round whose 311 request failed still ages requests out.
+  try {
+    const agedOut = await resolveAgedOut("nyc311", windowStart311(now), now);
+    if (agedOut > 0) log.info({ source: "nyc311", agedOut }, "311 incidents aged out");
+  } catch (err) {
+    log.error({ err: String(err), source: "nyc311" }, "311 age-out failed — will retry");
   }
 
   if (createdThisRound.length === 0) return;

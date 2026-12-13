@@ -42,6 +42,19 @@ export async function resolveMissing(source: string, currentExternalIds: string[
 }
 
 /**
+ * Resolves a source's open incidents created at or before `createdBefore`:
+ * ones the source's request window no longer covers, so no later round
+ * would ever see them close.
+ */
+export async function resolveAgedOut(source: string, createdBefore: Date, now: Date = new Date()) {
+    const { count } = await prisma.incident.updateMany({
+        where: { source, status: { in: ["ACTIVE", "INVESTIGATING"] }, createdAt: { lte: createdBefore } },
+        data: { status: "RESOLVED", resolvedAt: now },
+    });
+    return count;
+}
+
+/**
  * Persists a new incident to PostgreSQL and indexes its coordinates in Redis.
  * Called by the scanner when the CAD feed reports a new event.
  */
