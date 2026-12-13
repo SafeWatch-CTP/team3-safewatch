@@ -21,6 +21,7 @@
     "@project/db": "workspace:*",
     "@project/domain": "workspace:*",
     "@project/log": "workspace:*",
+    "@project/nearby-push": "workspace:*",
     "@project/redis": "workspace:*",
     "@project/services": "workspace:*",
     "leaflet": "^1.9.4",

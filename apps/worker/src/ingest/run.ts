@@ -2,7 +2,7 @@
 import type { Incident } from "@project/db";
 import { log } from "@project/log";
 import { upsertIncident, resolveMissing } from "../incidents";
-import { notifyNearbyUsers, type NearbyPushSummary } from "../nearby-push";
+import { notifyNearbyUsers, type NearbyPushSummary } from "@project/nearby-push";
 import { fetchNwsRecords } from "./nws";
 import { fetch311Records } from "./nyc311";
 import type { IngestRecord } from "./types";

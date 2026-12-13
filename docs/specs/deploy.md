@@ -35,7 +35,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - The worker runs on its own schedule, not with the deploy: a Container Apps
   Job (`<app>-worker`, `*/5 * * * *`, no retries) starts the same web image
   with `apps/worker/src/once.ts` as its command. Each execution runs one
-  round each of ingest, summaries, expiry and SOS email, in that order, and
+  round each of ingest, report push, summaries, expiry and SOS email, in
+  that order, and
   exits ([ADR-0018](../adr/0018-worker-on-a-schedule.md)). A round that
   throws is logged and the rounds after it still run; the execution then
   exits non-zero, so it reads as Failed. A deploy points the job at the new
@@ -43,14 +44,19 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   is what serves.
 - The long-running `apps/worker/src/index.ts` is for `pnpm dev` only. It
   polls a job queue that only Azurite serves, and production has no storage
-  account behind it. The web app's two queued jobs therefore have no
-  consumer in production. With `SMTP_URL` and `EMAIL_FROM` set on the
+  account behind it. The one job the web app queues, `sos.triggered`,
+  therefore has no consumer in production. With `SMTP_URL` and `EMAIL_FROM` set on the
   worker job, an SOS email still goes out on an execution's sweep, within
   that sweep's 100-log batch and 15-minute staleness cap
-  ([sos-email](alerts/sos-email.md)). Without them the logs stay `PENDING`. A resident-report
-  push has no production path, which is why `WEB_PUSH_*` stays unset there
-  ([nearby-incident-push](alerts/nearby-incident-push.md)). A queue call
-  that fails is logged, and the request it follows still succeeds.
+  ([sos-email](alerts/sos-email.md)). Without them the logs stay `PENDING`.
+  A queue call that fails is logged, and the request it follows still
+  succeeds.
+- The web app sends a resident report's pushes itself, after the report's
+  `201` is sent; the worker's report-push round is a backstop sweep for
+  users a send never reached. It does not retry a user whose alert was
+  already recorded, even as `PENDING` or `FAILED`
+  ([ADR-0022](../adr/0022-report-push-from-the-web-app.md),
+  [nearby-incident-push](alerts/nearby-incident-push.md)).
 - Secrets (`DATABASE_URL`, `AUTH_SECRET`, `GITHUB_ID`, `GITHUB_SECRET`,
   `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) live in Container
   Apps secrets, referenced by env vars (`secretref:`); the migrate job
@@ -64,10 +70,13 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   local fixture in sample mode and validates the configured Overpass URL
   without contacting the provider. `SAFETY_FACILITIES_OVERPASS_URL`
   selects the deployed facility provider and is a non-secret environment
-  variable. The `WEB_PUSH_*` variables stay unset in production until
-  resident-report pushes have a production path
-  ([ADR-0017](../adr/0017-web-push-notifications.md)); when they are set,
-  `WEB_PUSH_PRIVATE_KEY` is a secret. The probe cannot prove migrations ran against the app’s database;
+  variable. Push is off until the `WEB_PUSH_*` variables are set on both
+  the app and the worker job, with the same production key pair
+  ([ADR-0017](../adr/0017-web-push-notifications.md)): provisioning leaves
+  them unset, and the runbook's push step sets them. Until then neither
+  the immediate send nor the backstop runs. `WEB_PUSH_PRIVATE_KEY` is a
+  secret. Set all three in one update: a partial set fails the readiness
+  probe, so that revision never takes traffic. The probe cannot prove migrations ran against the app’s database;
   `.env.example` documents every variable; readiness and liveness probes
   point at /api/health.
 - `PG_POOL_MAX=1` in production — a B1ms or shared Postgres has few connections to spare.
@@ -155,6 +164,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   probe, not the workflow, decides when a revision gets traffic.
 - [ADR-0021](../adr/0021-web-app-always-on.md) — one web replica always
   runs, so no visitor meets a cold start.
+- [ADR-0022](../adr/0022-report-push-from-the-web-app.md) — the web app
+  pushes resident reports itself; the worker sweeps as a backstop.
 - [ADR-0014](../adr/0014-migrate-in-a-container-apps-job.md) — migrations
   run in a Container Apps Job before each deploy.
 - [ADR-0008](../adr/0008-azurite-seam.md) — the same code talks to local

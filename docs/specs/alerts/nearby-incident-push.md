@@ -26,14 +26,19 @@ is and how far away, and opens the incident when tapped.
   `sendWebPush`, `webPushHealth`). See [ADR-0017](../../adr/0017-web-push-notifications.md)
 - `packages/redis/src/geo.ts`: `getUserLocations`, saved locations for many
   users in one call
-- `apps/worker/src/nearby-push.ts`: matching and delivery
+- `packages/nearby-push/`: matching, wording and delivery, shared by the web
+  app and the worker because no app imports another
+  ([monorepo](../monorepo.md)). `notifyNearbyUsers` matches and delivers;
+  `notifyAboutReport` re-reads one resident report and passes it on with the
+  reporter excluded; `runReportPushRound` is the backstop sweep. See
+  [ADR-0022](../../adr/0022-report-push-from-the-web-app.md)
 - `apps/worker/src/ingest/run.ts`: passes each round's newly created
   incidents to `notifyNearbyUsers`
-- `apps/web/app/api/v1/incidents/route.ts`: after a resident files a report,
-  queues an `incident.reported` job
-- `apps/worker/src/report-push.ts`: handles `incident.reported`, re-reads the
-  report and passes it to `notifyNearbyUsers`, excluding the reporter
-- `apps/worker/src/index.ts`: routes queue messages by `type`
+- `apps/web/app/api/v1/incidents/route.ts`: once the `201` is sent, runs
+  `notifyAboutReport` for the new report with Next.js `after()`
+- `apps/worker/src/rounds.ts`: runs the sweep once per scheduled execution
+  (production); `apps/worker/src/index.ts` runs it every 60 seconds
+  (`pnpm dev`)
 
 ## Behavior
 - **Turning push on.** On `/alerts`, a signed-in user presses **Turn on**.
@@ -95,7 +100,8 @@ is and how far away, and opens the incident when tapped.
     otherwise.
   - **Tag:** the incident, so a repeat replaces the shown notification
     instead of stacking.
-- **Record.** Before sending, the worker writes an `Alert` for the
+- **Record.** Before sending, the sender (the worker for an ingested
+  incident, the web app or the worker for a resident report) writes an `Alert` for the
   incident and that user (audience `GEOFENCED_ZONE`, severity mapped from
   the incident) together with one `AlertLog` (`userId`, channel `PUSH`,
   status `PENDING`). Both are written in one statement. After sending, the
@@ -104,23 +110,36 @@ is and how far away, and opens the incident when tapped.
   ([alert-feed](alert-feed.md)) whatever its delivery status.
 - **Expired subscriptions.** A subscription whose push service answers `404`
   or `410` has expired and is deleted. So is a stored endpoint that isn't on
-  a known push service: the worker never sends to it.
-- **Ownership at send time.** Just before sending, the worker re-reads which
+  a known push service: the sender never sends to it.
+- **Ownership at send time.** Just before sending, the sender re-reads which
   of the user's endpoints are still theirs. An endpoint that moved to
   another user since the round began is not sent to. If none remain, nothing
   is written.
 - **Isolation.** A failure to match, write or send for one user never stops
   the others. A failure of the whole step never fails the ingest round: it
   is logged and the incidents stay saved.
-- **Push turned off on the server.** With push not configured, the worker
+- **Push turned off on the server.** With push not configured, the sender
   skips matching entirely and writes nothing.
 - **Resident reports.** A report filed with `POST /api/v1/incidents`
   ([self-report](../incidents/self-report.md)) is a second trigger. It goes
   through the same matching, delivery, record, expiry, ownership and
   isolation rules as an ingested incident, with these differences:
-  - **Trigger.** Once the report is saved, the web app queues one job,
-    `{ type: "incident.reported", incidentId }`. The worker takes it from the
-    queue, usually within seconds, and matches that one report.
+  - **Trigger: an immediate send, and a backstop.** Both end in the same
+    call to the matcher, with the reporter excluded. The same two paths run
+    in `pnpm dev` and in production.
+    - **Immediate (web app).** Once the report is saved and the `201` has
+      gone to the reporter, the web app runs the matcher for that one
+      report in the same process. Nearby users get the push within seconds
+      of the report being filed.
+    - **Backstop sweep (worker).** The worker runs one report-push round
+      every 60 seconds in `pnpm dev` and once per scheduled execution in
+      production ([deploy](../deploy.md)). It reads every resident report
+      filed **between 15 and 2 minutes ago** that is still `ACTIVE` or
+      `INVESTIGATING`, oldest first, and matches each one. Normally the
+      immediate send has already reached everyone, and the sweep sends
+      nothing. It exists for a report whose immediate send never ran or
+      never finished, for example when a deploy replaced the web app's
+      replica mid-send. Such a report pushes 2 to about 7 minutes late.
   - **The reporter is excluded.** The user who filed the report never gets
     a push or an `Alert` for it, even when they are subscribed and their
     saved location is within the mile.
@@ -141,21 +160,30 @@ is and how far away, and opens the incident when tapped.
       `<title> within 100 ft. of your location`, with no direction.
     - Severity is not in the text. The tap target and tag are the same as for
       an ingested incident.
-  - **Re-read before matching.** The worker loads the report by id when it
-    handles the job. It matches nothing when the id is unknown, when the
+  - **Re-read before matching.** Both paths load the report by id before
+    matching it. The sweep re-reads each report when its turn comes, not
+    only when it selects the batch, and checks its age against the time
+    then, so a report that closed or passed 15 minutes while an earlier one
+    was sending is skipped. They match nothing when the id is unknown, when the
     incident is not a resident report, or when it is no longer `ACTIVE` or
     `INVESTIGATING` (for example, the reporter already closed it with
     [still-there](../incidents/still-there.md)).
   - **At most one alert per user.** A user who already has an `Alert` for
-    the report is skipped, so a job that is delivered twice sends nothing
-    twice.
-  - **Filing never waits on push.** The job is queued after the report is
-    saved. A failure to queue it is logged, and the request still answers
-    `201` with the report. The report keeps no record that its push was lost.
-  - **Push off.** When the web app has no push configuration, it queues
-    nothing.
-  - A report is pushed once, when it is filed. A later **Still there** does
-    not send it again.
+    the report is skipped, so the sweep after an immediate send, or two
+    sweeps that both see a report, send nothing twice.
+  - **Filing never waits on push.** The immediate send starts after the
+    `201` is sent. A failure in it is logged as `incident-report-push-error`
+    and changes nothing for the reporter. The report keeps no record that
+    its push failed. The sweep recovers it only for users who have no
+    `Alert` for the report yet: a send that stopped after writing a user's
+    `PENDING` record, or that recorded `FAILED`, is not retried, per
+    **Record first, then send** below.
+  - **Push off.** When the web app has no push configuration, it sends
+    nothing. When the worker has none, the sweep reads nothing.
+  - A report is only pushed in the 15 minutes after it is filed. A later
+    **Still there** does not send it again. A user who saves a location
+    near it, or turns push on, within those 15 minutes can still get it on
+    a later sweep; after that, nobody does.
 
 ## Examples
 
@@ -183,10 +211,18 @@ is and how far away, and opens the incident when tapped.
 | Report exactly 1 mile away | Body `<title> approximately 5,300 ft. <direction> of your location` |
 | The reporter is subscribed and their saved location is 0.1 mi from their own report | Nothing sent to them, nothing written for them |
 | Subscribed user 1.2 mi from a resident's report | Nothing |
-| Queueing the job fails | `201` with the report; the failure is logged; no push |
-| The reporter closes the report before the worker handles the job | Nothing sent |
-| The same `incident.reported` job is handled twice | The second run sends nothing and writes nothing |
+| A report is filed near a subscribed user | `201` to the reporter; the push arrives within seconds |
+| The immediate send throws before recording anyone | `201` already sent; the failure is logged; the sweep sends the push 2–7 min later |
+| The immediate send stops after recording a user's `PENDING` alert | That user's row stays `PENDING` in `/alerts`; the sweep skips them |
+| The same report is passed to `notifyAboutReport` twice | The second run sends nothing and writes nothing |
 | Someone marks the report **Still there** | No second push |
+| Sweep: a report filed 4 min ago, already sent immediately | Nothing sent or written |
+| Sweep: a report filed 4 min ago whose immediate send never ran, user 0.3 mi away | One push and one `Alert`, worded as above |
+| Sweep: a report filed 1 min ago, not yet sent | Nothing yet: inside the 2-minute grace |
+| Sweep: a report filed 16 min ago that nothing has sent | Nothing: outside the window |
+| Sweep: a report filed 4 min ago and already closed | Nothing |
+| Sweep: an official incident created 4 min ago | Nothing: ingest already matched it |
+| Sweep with push not configured on the worker | Nothing read, nothing sent |
 
 ## Verify
 - `pnpm test` covers the examples above:
@@ -194,15 +230,23 @@ is and how far away, and opens the incident when tapped.
     a real ingest round, with the push sender stubbed and saved locations
     faked.
   - `tests/integration/push-subscription.test.ts`: the routes.
-  - `tests/integration/report-push.test.ts`: the `incident.reported`
-    handler, with three users (one near, one far, and the reporter, who is
+  - `tests/integration/report-push.test.ts`: `notifyAboutReport`, with
+    three users (one near, one far, and the reporter, who is
     also near). Only the near user gets one `Alert` + `AlertLog`; the title
     is `Community report` and the body has the expected feet and direction;
-    a second run of the same job
+    a second run for the same report
     writes nothing; a closed report pushes nothing.
-  - `tests/integration/self-report.test.ts`: filing queues exactly one
-    `incident.reported` job for the new id, and a queue that throws still
-    answers `201` with the report saved.
+  - `tests/integration/report-push-round.test.ts`: the sweep, against
+    PGlite with a fixed clock: the sweep examples above, including both
+    window edges (2 and 15 minutes), that the reporter is excluded, that
+    an immediate send followed by a sweep writes one `Alert`, and that a
+    report closed or aged past 15 minutes while an earlier one was sending
+    is skipped.
+  - `tests/unit/worker-once.test.ts`: the report-push round runs once per
+    execution, after ingest.
+  - `tests/integration/self-report.test.ts`: filing schedules exactly one
+    `notifyAboutReport` for the new id after the response, none when push is
+    off, and a send that throws still leaves the `201` and the report.
   - `tests/unit/push-subscription.test.ts`: the browser side, with fakes for
     permission and the service worker.
 - **Manual drill** (needs VAPID keys in `.env`, Upstash, and `pnpm dev`):
@@ -230,6 +274,10 @@ is and how far away, and opens the incident when tapped.
      another report. Nothing arrives.
 - `curl -s localhost:3000/api/health` shows `push.source` as `web-push` with
   keys set, and as `off` without them.
+- **Production drill** (the live URL, two browsers or phones signed in as
+  different users): `/api/health` shows `push.source: "web-push"`. Run the
+  resident-report drill above. B's notification arrives within seconds, as
+  it does locally, and A gets nothing.
 
 ## Constraints & decisions
 - **The radius is fixed at 1 mile.** That is much tighter than the nearby
@@ -280,21 +328,47 @@ is and how far away, and opens the incident when tapped.
 - **`Profile.pushToken` is not used.** A user can have several browsers, and
   each Web Push subscription needs an endpoint plus two keys. A single
   column can't hold that.
-- **Production stays off until resident reports have a production path.**
-  The scheduled worker ([deploy](../deploy.md)) runs ingest-time matching,
-  but the `incident.reported` job travels through a queue that only
-  `pnpm dev` serves. Leave the `WEB_PUSH_*` variables unset in production,
-  so the control says push isn't set up instead of taking subscriptions
-  whose resident-report pushes never arrive.
-
-- **The worker sends every push; the web app only queues.** Sending from the
-  request would hold the reporter's `201` behind up to one 10-second timeout
-  per match, and would split "who sends push" across two processes. The job
-  carries only the incident id. The worker re-reads everything else, so a
-  stale or forged message can't change what is sent.
-- **The report path is idempotent; ingest doesn't need to be.** The queue
-  delivers at least once: a worker that stops after sending and before
-  deleting the message gets it again. Skipping users who already hold an
+- **The same VAPID key pair goes on the app and the worker job.** The app
+  hands its public key to the browser, and both processes sign with the
+  matching private key. A push signed with a different pair is rejected
+  by the push service. Production uses its own pair, never a developer's.
+- **Resident reports send from the web app; ingested incidents from the
+  worker.** When a report is filed, the web app's process is already awake
+  and holds the report; in production it is the only process that is.
+  Waiting for the worker's next tick cost up to 5 minutes, and a queue with
+  a consumer always running would need a storage account and a second
+  always-on process. `after()` keeps the reporter's `201` from waiting on
+  any of it. Both processes call the same package, so "who sends" is
+  split across two processes while "how" is not.
+  See [ADR-0022](../../adr/0022-report-push-from-the-web-app.md).
+- **The sweep waits 2 minutes.** The per-user check reads before it
+  writes, so an immediate send and a sweep running on the same report at
+  the same moment could both send. Delivery runs 8 at a time with a
+  10-second timeout each, so an immediate send finishes long before 2
+  minutes for the number of subscribers this app has. Starting at 2
+  minutes keeps the two paths apart without a lock. It narrows the race;
+  it doesn't close it: an immediate send to more than about 100 nearby
+  users whose push services all answer slowly could still be running when
+  the sweep reaches the same report, and a user then could get two
+  alerts. A unique claim per report and user would close it, at the cost
+  of a schema change this scale doesn't need.
+- **15 minutes is the sweep window.** It covers one tick plus a failed or
+  slow execution, so a report filed just after one execution is still
+  caught by the next, or the one after it. It matches the SOS email
+  staleness cap ([sos-email](sos-email.md)). A push about a report more
+  than 15 minutes old reads as news it no longer is.
+- **The immediate send shares the web app's database connection.**
+  Production runs `PG_POOL_MAX=1`, so while a report's pushes are being
+  recorded, other requests wait for the connection. With the handful of
+  subscribers this app has, that is milliseconds. At a scale where it
+  isn't, sending belongs back in a worker fed by a real queue.
+- **It does not depend on the app staying warm.** The report's own request
+  is what wakes a replica, and `after()` runs in that replica.
+  [ADR-0021](../../adr/0021-web-app-always-on.md) only removes the cold
+  start before the `201`.
+- **The report path is idempotent; ingest doesn't need to be.** The sweep
+  sees every report from the last 15 minutes again, including ones the
+  immediate send already reached. Skipping users who already hold an
   `Alert` for the incident makes that repeat harmless. Ingest passes each
   incident once, from one process, so it keeps no such check.
 - **The reporter is excluded by `reporterId`, not by distance.** They are

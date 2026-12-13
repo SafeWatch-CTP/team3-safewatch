@@ -199,9 +199,27 @@ what it does, for when it fails partway.
     `az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
     plus the matching env vars). Unset, summaries fall back to the
     deterministic stand-in and SOS email logs stay `PENDING`. Expiry needs
-    nothing beyond the database. Leave `WEB_PUSH_*` unset on both the app
-    and this job: resident-report pushes have no production path yet
-    ([nearby-incident-push](../specs/alerts/nearby-incident-push.md)).
+    nothing beyond the database.
+
+    Push needs one production key pair on **both** the app and this job
+    (ADR-0017). Make it on your own machine, and never reuse a developer's:
+    `pnpm --filter @project/services exec web-push generate-vapid-keys`.
+    Use a `mailto:` subject the team reads. Then, with each value entered at
+    a hidden prompt:
+    ```bash
+    read -s -p "WEB_PUSH_PUBLIC_KEY: " PUB; echo
+    read -s -p "WEB_PUSH_PRIVATE_KEY: " PRIV; echo
+    SUBJ="mailto:team-address@example.com"
+    VARS=(WEB_PUSH_PUBLIC_KEY="$PUB" WEB_PUSH_PRIVATE_KEY=secretref:web-push-private-key WEB_PUSH_SUBJECT="$SUBJ")
+    az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets web-push-private-key="$PRIV" -o none
+    az containerapp job update -n "$APP-worker" -g "$RG" --set-env-vars "${VARS[@]}" -o none
+    az containerapp secret set -n "$APP" -g "$RG" --secrets web-push-private-key="$PRIV" -o none
+    az containerapp update -n "$APP" -g "$RG" --set-env-vars "${VARS[@]}" -o none
+    unset PUB PRIV SUBJ VARS
+    ```
+    The app's update starts a new revision. `/api/health` should then show
+    `push.source: "web-push"`. If a typo leaves the set partial, the
+    revision fails its probe and the old one keeps serving.
 11. Run the deploy: `gh workflow run deploy.yml --ref main`. Expect it to
     build and push the image, then fail at "Migrate". The new package is
     private, so Azure can't pull it yet.

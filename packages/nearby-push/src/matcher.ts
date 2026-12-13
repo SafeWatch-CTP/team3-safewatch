@@ -1,4 +1,6 @@
 // Push to users near a new incident: docs/specs/alerts/nearby-incident-push.md
+// Called by the worker for ingested incidents and, through report.ts, by the
+// web app and the worker's sweep for resident reports (ADR-0022).
 import {
   AlertSeverity,
   DeliveryChannel,
@@ -151,7 +153,8 @@ export function reportPushFor(
 /**
  * How a resident's report differs from an ingested incident: the reporter is
  * never matched, the wording is `reportPushFor`, and a user who already holds
- * an alert for it is skipped, so a redelivered job sends nothing twice.
+ * an alert for it is skipped, so the sweep sends nothing the immediate send
+ * already sent.
  */
 export type ReportOptions = { reporterId: string | null };
 
@@ -162,7 +165,7 @@ export interface NearbyPushDeps {
 }
 
 // Lazily bound, so a test that replaces one module never touches the others.
-const defaultDeps: NearbyPushDeps = {
+export const defaultDeps: NearbyPushDeps = {
   enabled: () => webPushEnabled(),
   locate: (userIds) => getUserLocations(userIds),
   send: (target, payload) => sendWebPush(target, payload),
@@ -235,7 +238,8 @@ async function deliver(
   deps: NearbyPushDeps,
   report?: ReportOptions
 ): Promise<"sent" | "failed" | "skipped"> {
-  // The queue delivers at least once; ingest passes each incident once.
+  // The sweep sees reports the immediate send already reached; ingest passes
+  // each incident once.
   if (report) {
     const already = await prisma.alertLog.count({
       where: { userId: match.userId, alert: { incidentId: incident.id } },
@@ -259,7 +263,7 @@ async function deliver(
     ? reportPushFor(incident, match.distanceMeters, match.bearingDegrees)
     : pushFor(incident, match.distanceMeters);
 
-  // Alert and its log in one statement, before anything is sent: a worker
+  // Alert and its log in one statement, before anything is sent: a sender
   // that dies mid-send leaves a PENDING row that /alerts still shows.
   const alert = await prisma.alert.create({
     data: {

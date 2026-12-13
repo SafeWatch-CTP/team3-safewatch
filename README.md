@@ -99,9 +99,11 @@ commands are in `package.json`.
 
 A pnpm/Turborepo monorepo in TypeScript:
 
-- **Web app:** Next.js with Leaflet maps.
-- **Worker:** ingests the public feeds, writes AI summaries, sends push
-  notifications and expires resident reports nobody has confirmed.
+- **Web app:** Next.js with Leaflet maps. Pushes a resident's report to
+  nearby users the moment it is filed.
+- **Worker:** ingests the public feeds, writes AI summaries, pushes new city
+  incidents to nearby users and expires resident reports nobody has
+  confirmed.
 - **Data:** Postgres via Prisma holds users, incidents, alerts and contacts.
   Upstash Redis keeps the geo index used for "near me" lookups.
 

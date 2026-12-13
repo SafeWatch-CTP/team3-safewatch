@@ -11,9 +11,9 @@ vi.mock("../../packages/redis/src/index", () => ({
 }));
 
 // A resident's report pushed to users nearby: docs/specs/alerts/nearby-incident-push.md
-describe("push for a resident's report (incident.reported)", () => {
+describe("push for a resident's report (notifyAboutReport)", () => {
   let prisma: any;
-  let handleIncidentReported: any;
+  let notifyAboutReport: any;
   let bearingDegrees: any;
   let compassPoint: any;
   let roundedFeet: any;
@@ -31,7 +31,7 @@ describe("push for a resident's report (incident.reported)", () => {
     locate: async (userIds: string[]) => new Map([...locations].filter(([userId]) => userIds.includes(userId))),
     send,
   };
-  const handle = (incidentId: unknown) => handleIncidentReported({ type: "incident.reported", incidentId }, deps);
+  const handle = (incidentId: string) => notifyAboutReport(incidentId, deps);
 
   const user = async (id: string, where?: { latitude: number; longitude: number }) => {
     await prisma.user.upsert({ where: { id }, create: { id, email: `${id}@safewatch.test` }, update: {} });
@@ -57,8 +57,8 @@ describe("push for a resident's report (incident.reported)", () => {
     process.env.PGLITE_DATA_DIR = "memory://";
     delete process.env.DATABASE_URL;
     prisma = (await import("@project/db")).prisma;
-    ({ handleIncidentReported } = await import("../../apps/worker/src/report-push"));
-    ({ bearingDegrees, compassPoint, roundedFeet } = await import("../../apps/worker/src/nearby-push"));
+    ({ notifyAboutReport } = await import("../../packages/nearby-push/src/report"));
+    ({ bearingDegrees, compassPoint, roundedFeet } = await import("../../packages/nearby-push/src/matcher"));
   });
 
   beforeEach(async () => {
@@ -102,7 +102,7 @@ describe("push for a resident's report (incident.reported)", () => {
     expect(alerts[0].logs.map((log: any) => [log.userId, log.status])).toEqual([["near", "SENT"]]);
   });
 
-  it("sends nothing and writes nothing when the same job is handled twice", async () => {
+  it("sends nothing and writes nothing when the same report is passed twice", async () => {
     await user("near", SOUTH_OF_SCENE);
     const report = await fileReport();
 
@@ -114,7 +114,7 @@ describe("push for a resident's report (incident.reported)", () => {
     expect(await prisma.alertLog.count()).toBe(1);
   });
 
-  it("sends nothing for a report already closed when the job runs", async () => {
+  it("sends nothing for a report already closed when it runs", async () => {
     await user("near", SOUTH_OF_SCENE);
     const resolved = await fileReport({ status: "RESOLVED" });
     const expired = await fileReport({ status: "EXPIRED" });
@@ -126,13 +126,12 @@ describe("push for a resident's report (incident.reported)", () => {
     expect(await prisma.alert.count()).toBe(0);
   });
 
-  it("sends nothing for an incident that isn't a resident report, an unknown id, or no id", async () => {
+  it("sends nothing for an incident that isn't a resident report, or an unknown id", async () => {
     await user("near", SOUTH_OF_SCENE);
     const official = await fileReport({ source: "nyc311", reporterId: null });
 
     await handle(official.id);
     await handle("no-such-incident");
-    await handle(undefined);
 
     expect(send).not.toHaveBeenCalled();
     expect(await prisma.alert.count()).toBe(0);
@@ -145,6 +144,21 @@ describe("push for a resident's report (incident.reported)", () => {
     await handle(report.id);
 
     expect(send.mock.calls[0][1].body).toBe("Downed tree within 100 ft. of your location");
+  });
+
+  it("reads nothing and sends nothing when push isn't configured", async () => {
+    await user("near", SOUTH_OF_SCENE);
+    const report = await fileReport();
+    const read = vi.spyOn(prisma.incident, "findUnique");
+
+    try {
+      await notifyAboutReport(report.id, { ...deps, enabled: () => false });
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+    expect(send).not.toHaveBeenCalled();
+    expect(await prisma.alert.count()).toBe(0);
   });
 
   it("still pushes a report whose reporter account is gone", async () => {

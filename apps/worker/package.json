@@ -12,6 +12,7 @@
   "dependencies": {
     "@project/db": "workspace:*",
     "@project/log": "workspace:*",
+    "@project/nearby-push": "workspace:*",
     "@project/services": "workspace:*",
     "axios": "^1.20.0",
     "hls-parser": "^0.16.1",

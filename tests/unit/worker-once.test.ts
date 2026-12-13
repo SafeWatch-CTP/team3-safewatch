@@ -6,6 +6,9 @@ const calls: string[] = [];
 vi.mock("../../apps/worker/src/ingest/run", () => ({
   runIngestRound: vi.fn(async () => void calls.push("ingest")),
 }));
+vi.mock("../../packages/nearby-push/src/index", () => ({
+  runReportPushRound: vi.fn(async () => void calls.push("report-push")),
+}));
 vi.mock("../../apps/worker/src/summaries", () => ({
   runSummaryRound: vi.fn(async () => void calls.push("summary")),
 }));
@@ -31,10 +34,10 @@ beforeEach(() => {
 });
 
 describe("ONCE_ROUNDS", () => {
-  it("runs ingest, summaries, expiry and SOS email, in that order", async () => {
+  it("runs ingest, report push, summaries, expiry and SOS email, in that order", async () => {
     const result = await runRounds(ONCE_ROUNDS, quiet());
 
-    expect(calls).toEqual(["ingest", "summary", "expiry", "sos-email"]);
+    expect(calls).toEqual(["ingest", "report-push", "summary", "expiry", "sos-email"]);
     expect(result.failed).toEqual([]);
   });
 
@@ -44,7 +47,7 @@ describe("ONCE_ROUNDS", () => {
 
     const result = await runRounds(ONCE_ROUNDS, logger);
 
-    expect(calls).toEqual(["ingest", "expiry", "sos-email"]);
+    expect(calls).toEqual(["ingest", "report-push", "expiry", "sos-email"]);
     expect(result.failed).toEqual(["summary"]);
     expect(logger.error).toHaveBeenCalledWith(
       { round: "summary", err: "Error: provider down" },
