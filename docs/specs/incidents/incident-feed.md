@@ -25,6 +25,9 @@ for the full story, without reading raw dispatch data.
   (`mapping.ts`).
 - `apps/web/app/incident_feed/feed-refresh.tsx`: the 60-second refresh and the
   "Refresh" button.
+- `apps/web/app/incident_feed/feed-location.tsx`: the header's location pill;
+  `labelForPoint` in `apps/web/app/_components/recent-addresses.ts` names the
+  saved point.
 - `apps/web/app/incident_feed/relative-time.ts`, `relative-time-label.tsx`: the
   relative-time wording and the self-updating label.
 - `apps/web/app/incident_feed/labels.ts`: the display words for categories,
@@ -53,6 +56,15 @@ sent to the landing page.
 **Feed — `/incident_feed`**
 - Lists incidents whose status is `ACTIVE` or `INVESTIGATING`, newest first
   by `createdAt` and then id, initially 50. Severity does not affect the order.
+- **Location pill.** Under the title, a pill names the user's saved location
+  (see [user-location](../location/user-location.md)). The server stores only
+  coordinates, so the words are the address from this browser's recent list
+  that lies within about 11m of the saved point; with no such address
+  (a device or coordinate save, another browser, cleared storage) it reads
+  "Your saved location". With nothing saved, or the store unreachable, it
+  reads "No location saved". Its link, "Change" or "Set location", opens the
+  map, whose location bar sets it. The pill is information only: the feed is
+  not filtered or sorted by distance, so it shows no distance.
 - **Load more.** When older matching incidents exist, a "Load more" button
   appends up to 50 at a time, in the same order, until none remain. It keeps
   the selected category and search term; a category or search change starts
@@ -197,6 +209,9 @@ sent to the landing page.
 |---|---|
 | Three active incidents created 2 min, 40 min and 3 hr ago | `/incident_feed` lists them in that order, labelled "2 mins ago", "40 mins ago", "3 hrs ago" |
 | A CRITICAL incident from yesterday and a LOW incident from a minute ago | The LOW one is listed first (newest wins, not severity) |
+| Saved "350 5th Avenue, Manhattan, New York" from the map's address field | The pill reads that address, with "Change" |
+| Saved with "Use my location" | The pill reads "Your saved location", with "Change" |
+| Nothing saved | The pill reads "No location saved", with "Set location" |
 | `?category=FIRE`, one FIRE and two MEDICAL incidents | Only the FIRE card; "Fire" is `aria-current`; the chips read Fire 1, Medical 2, All 3 |
 | An incident with three updates, last edited 6 minutes after it was reported | Its card footer reads "… · 3 reports · Updated 6 mins ago" |
 | An incident with no updates, never edited | Its card footer shows the created time alone |
@@ -237,6 +252,8 @@ sent to the landing page.
   schema rules.
 - Manual check with `pnpm dev` running and some seeded incidents:
   - Open `/incident_feed` and confirm newest-first order and relative labels.
+  - Save an address on the map, open the feed: the pill names it. Save with
+    "Use my location": it reads "Your saved location".
   - With more than 50 matching incidents, use "Load more" and confirm up to
     50 additional cards appear; refresh and confirm the loaded depth remains.
   - Search by a word in a title, description and address, including an
