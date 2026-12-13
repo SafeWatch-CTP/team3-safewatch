@@ -16,6 +16,7 @@
  */
 
 import {useState} from 'react';
+import type {ReactNode} from 'react';
 import {ContactForm} from './contacts-form'
 import {ContactsHeader} from './contacts-header';
 import {ContactsList} from './contacts-list';
@@ -26,7 +27,7 @@ import {ContactsOrbit} from './contacts-orbit';
 // Which form the sheet is holding, if any.
 type Sheet = {kind: 'add'} | {kind: 'edit'; contact: SelectedContact};
 
-export function ContactsToggle({contacts}: {contacts: Contact[]}) {
+export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?: ReactNode}) {
     const [editMode, setEditMode] = useState(false);
     const [sheet, setSheet] = useState<Sheet | null>(null);
 
@@ -113,6 +114,11 @@ export function ContactsToggle({contacts}: {contacts: Contact[]}) {
                             editMode={editMode}
                             onSelect={(contact) => setSheet({kind: 'edit', contact})}
                         />
+
+                        {/* Log out sits under the people, never under a form:
+                            the form is a sheet over this screen, so nothing
+                            puts it within a thumb's reach of Save. */}
+                        {footer && <div className="mt-4 shrink-0">{footer}</div>}
                     </div>
                 </div>
             </div>

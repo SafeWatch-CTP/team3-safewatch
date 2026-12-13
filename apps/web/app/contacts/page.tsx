@@ -20,6 +20,7 @@
 import {AuthenticationRequiredError, currentUserId} from '@project/auth';
 import {listEmergencyContacts} from '@project/domain';
 import {redirect} from 'next/navigation';
+import {LogoutButton} from '../_components/logout-button';
 import {ContactsToggle} from './contacts-toggle';
 
 
@@ -49,7 +50,9 @@ export default async function ContactsPage() {
         // here — so the panel reaches the window on three sides (ADR-0023).
         // Change the body's padding and change these.
         <main className= "px-2 pt-2 space-y-6 md:mx-auto md:max-w-3xl lg:-mt-10 lg:-mr-8 lg:-mb-10 lg:max-w-none lg:px-0 lg:pt-0">
-            <ContactsToggle contacts = {contacts} />
+            {/* Sign-out is a server action, so the server page renders it and
+                the client toggle only places it. */}
+            <ContactsToggle contacts = {contacts} footer = {<LogoutButton className="w-full" />} />
         </main>
     );
 }

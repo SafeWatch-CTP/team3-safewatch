@@ -1,6 +1,6 @@
 import { signOut } from "@project/auth/auth";
 
-export function LogoutButton() {
+export function LogoutButton({ className = "" }: { className?: string }) {
   return (
     <form
       action={async () => {
@@ -10,9 +10,9 @@ export function LogoutButton() {
     >
       <button
         type="submit"
-        className="rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-panel focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
+        className={`min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${className}`}
       >
-        Logout
+        Log out
       </button>
     </form>
   );

@@ -25,8 +25,10 @@ prefill available profile details.
 - A user with a phone number on file proceeds to the main dashboard. A new user
   or returning user without a phone number is sent to `/signup` to complete
   their profile before accessing the dashboard.
-- Signed-in users can sign out from both the dashboard and `/signup`; signing
-  out invalidates the Auth.js session and returns them to the landing page.
+- Signed-in users can sign out from the Contacts tab (a "Log out" button under
+  the contact list) and from `/signup`; signing out invalidates the Auth.js
+  session and returns them to the landing page. The home map carries no
+  sign-out control.
 - `/signup` is available only to signed-in users who still need a phone number.
   The form is prefilled with the GitHub name when available and updates the
   session user's name and phone through `PATCH /api/user/profile`.

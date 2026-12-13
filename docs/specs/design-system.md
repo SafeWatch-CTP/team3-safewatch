@@ -275,7 +275,7 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   this cleanup. Everything else in `apps/web/app`, the incident detail view
   and the map popups included, passes.
 - **Keyboard pass.** Tab through `/contacts` from the top: title, tabs, Edit,
-  every row, every call button, the nav, SOS. Every stop shows a visible
+  every row, every call button, Log out, the nav, SOS. Every stop shows a visible
   outline. A stop that shows nothing is the defect this drill exists to catch.
 - **Width pass.** In the browser's responsive mode at 360px, 768px and
   1280px wide, open home, incident feed, an incident's detail, alerts,
@@ -283,7 +283,7 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   At 1280px the nav is a rail and the home map fills the space beside it.
   Repeat on a real phone.
 - **Desktop keyboard pass.** At 1280px, Tab from the top of home: the
-  map's skip link, pins and controls, the location bar and Logout, then the
+  map's skip link, pins and controls, the location bar, then the
   rail's tabs and SOS. Every stop shows an outline. The nav comes after the
   page content in Tab order at every width; Shift+Tab from the top reaches it
   first.
