@@ -85,6 +85,7 @@ export function SosButton() {
     // the lookup on open.
     const [activeId, setActiveId] = useState<string | null>(null);
     const ref = useRef<HTMLDialogElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
     const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const standDown = useCallback(() => {
@@ -95,7 +96,13 @@ export function SosButton() {
     useEffect(() => {
         const dialog = ref.current;
         if (!dialog) return;
-        if (open && !dialog.open) dialog.showModal();
+        // showModal would focus the first focusable thing, the EMS tel: link,
+        // leaving a 911 call one stray Enter or double-tap away. The heading
+        // takes focus instead (docs/specs/alerts/sos-button.md).
+        if (open && !dialog.open) {
+            dialog.showModal();
+            titleRef.current?.focus();
+        }
         if (!open && dialog.open) dialog.close();
     }, [open]);
 
@@ -221,7 +228,7 @@ export function SosButton() {
                 <div className="relative animate-jump-up">
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-danger/20 blur-2xl" />
                 <div className="relative flex max-h-[calc(100dvh-2rem)] w-[min(92vw,360px)] flex-col items-center gap-4 overflow-y-auto overscroll-contain rounded-3xl bg-dial p-5 ring-1 ring-accent/25 shadow-[0_24px_70px_rgba(16,26,58,0.45)]">
-                    <h2 id="sos-title" className="text-center font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-danger">Emergency</h2>
+                    <h2 id="sos-title" ref={titleRef} tabIndex={-1} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent text-center font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-danger">Emergency</h2>
 
                     <div className="flex w-full flex-col items-center">
                         <div className="grid w-full grid-cols-2 gap-3">

@@ -74,8 +74,12 @@ export function SignUpForm({ initialName }: { initialName: string }) {
   };
 
   return (
-    <main className="fixed inset-0 flex flex-col items-center justify-center bg-gray-50 p-6 dark:bg-gray-900">
-      <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-8 shadow-md dark:bg-gray-800">
+    // Scrolls when the card is taller than the screen (docs/specs/auth/github-oauth.md):
+    // my-auto centres the card only while it fits, where justify-center would
+    // push its top out of reach. The padding clears the nav: the dock on
+    // phones (bottom-3 plus its height), the 160px rail from md.
+    <main className="fixed inset-0 flex flex-col items-center overflow-y-auto overscroll-contain bg-gray-50 p-6 pb-28 md:pb-6 md:pl-46 dark:bg-gray-900">
+      <div className="my-auto w-full max-w-md space-y-6 rounded-xl bg-white p-8 shadow-md dark:bg-gray-800">
         <header className="space-y-2 text-center">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
             Complete Your Profile
