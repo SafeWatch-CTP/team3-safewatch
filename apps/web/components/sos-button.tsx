@@ -215,7 +215,7 @@ export function SosButton() {
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-[32px] bg-danger/20 blur-2xl" />
                     <h2 id="sos-title" className="text-center font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-danger">Emergency</h2>
 
-                    <div className="flex w-full flex-col items-center gap-2">
+                    <div className="flex w-full flex-col items-center">
                         <div className="grid w-full grid-cols-2 gap-3">
                             {services.map((service, i) => (
                                 <Link
@@ -252,7 +252,7 @@ export function SosButton() {
 
                         {/* Present on every render, empty included: a live region the
                             browser only announces if it was already there. */}
-                        <p role="status" aria-live="polite" className="min-h-8 w-full px-2 text-center text-[13px] font-semibold text-fg/80">
+                        <p role="status" aria-live="polite" className="w-full px-2 text-center text-[13px] font-semibold text-fg/80 not-empty:mt-2">
                             {status}
                         </p>
                     </div>
