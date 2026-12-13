@@ -44,12 +44,25 @@ export function FeedRefresh() {
   );
 }
 
-export function FeedFilterButton({ onClick }: { onClick?: () => void }) {
+// The filters are the category chips below the search; this takes focus to
+// the selected one (or the first), which also scrolls the grid into view.
+function focusCategoryFilter() {
+  const grid = document.getElementById(CATEGORY_FILTER_ID);
+  const chip =
+    grid?.querySelector<HTMLElement>('[aria-current="true"], [aria-pressed="true"]') ??
+    grid?.querySelector<HTMLElement>("a, button");
+  chip?.focus();
+}
+
+export const CATEGORY_FILTER_ID = "category-filter";
+
+export function FeedFilterButton() {
   return (
     <button
       type="button"
       aria-label="Filters"
-      onClick={onClick}
+      aria-controls={CATEGORY_FILTER_ID}
+      onClick={focusCategoryFilter}
       className="flex size-11 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#1A1A1C] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F2F2F7] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A1A1C]"
     >
       <svg

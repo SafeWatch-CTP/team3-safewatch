@@ -71,12 +71,16 @@ export default async function Home({
 
   // The map streams in behind a skeleton the same size; a failed read
   // replaces it with the retry card rather than the whole page.
+  // <main> with no classes: the map frame is position:fixed, so the
+  // landmark adds no box of its own.
   return (
-    <SectionErrorBoundary title="the incident map">
-      <Suspense fallback={<MapScreenSkeleton />}>
-        <MapHome userId={session.user.id} />
-      </Suspense>
-    </SectionErrorBoundary>
+    <main>
+      <SectionErrorBoundary title="the incident map">
+        <Suspense fallback={<MapScreenSkeleton />}>
+          <MapHome userId={session.user.id} />
+        </Suspense>
+      </SectionErrorBoundary>
+    </main>
   );
 }
 

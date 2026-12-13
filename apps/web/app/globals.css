@@ -85,7 +85,10 @@
 /* The spring entrances (jump-up especially) are exactly the kind of motion
    that triggers vestibular symptoms, so honour the OS setting. */
 @media (prefers-reduced-motion: reduce) {
+  /* The delay too: a staggered entrance (the SOS tiles, the contact ring)
+     uses `backwards` fill, so it would sit invisible for its whole delay. */
   *, *::before, *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

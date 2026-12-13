@@ -251,8 +251,7 @@ function KeepClearOfOverlays() {
       const overlays = Array.from(document.querySelectorAll("[data-map-overlay]"), boxOf);
       const { dx, dy } = panToClear(boxOf(target), frame, overlayInsets(frame, overlays));
       if (dx === 0 && dy === 0) return;
-      const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      map.panBy([dx, dy], { animate });
+      map.panBy([dx, dy], { animate: !reducedMotion() });
     }
 
     function onFocusIn(event: FocusEvent) {
@@ -486,6 +485,18 @@ function UserPopupBody({
   );
 }
 
+// Leaflet animates zooms, flights and fits by default; a user who asked the
+// system for less motion gets each move as a jump. Read at the moment of the
+// move, so changing the setting needs no reload.
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function flyOrJump(map: L.Map, point: [number, number], zoom: number) {
+  if (reducedMotion()) map.setView(point, zoom, { animate: false });
+  else map.flyTo(point, zoom);
+}
+
 // Recentres once per save. The page load case passes no target, because a
 // view zoomed to the pin would hide every incident that is not nearby.
 function UserViewport({ target }: { target: { point: Coordinates; nonce: number } | null }) {
@@ -493,7 +504,7 @@ function UserViewport({ target }: { target: { point: Coordinates; nonce: number 
 
   useEffect(() => {
     if (!target) return;
-    map.flyTo([target.point.latitude, target.point.longitude], RECENTER_ZOOM);
+    flyOrJump(map, [target.point.latitude, target.point.longitude], RECENTER_ZOOM);
   }, [target, map]);
 
   return null;
@@ -505,7 +516,10 @@ function FacilityViewport({ facilityState }: { facilityState: FacilityState }) {
   useEffect(() => {
     if (facilityState.status !== "ready") return;
     if (facilityState.facilities.length > 0) {
-      map.fitBounds(facilityBounds(facilityState.facilities), FACILITY_FIT_OPTIONS);
+      map.fitBounds(facilityBounds(facilityState.facilities), {
+        ...FACILITY_FIT_OPTIONS,
+        animate: !reducedMotion(),
+      });
     }
   }, [facilityState, map]);
 
@@ -664,7 +678,7 @@ function MapControls() {
     setLocateError(null);
     try {
       const { latitude, longitude } = await getDeviceLocation();
-      map.flyTo([latitude, longitude], RECENTER_ZOOM);
+      flyOrJump(map, [latitude, longitude], RECENTER_ZOOM);
     } catch {
       setLocateError("Your device location isn't available right now.");
     }
@@ -679,7 +693,7 @@ function MapControls() {
         <div className={`${CONTROL_PANEL} overflow-hidden`}>
           <button
             type="button"
-            onClick={() => map.zoomIn()}
+            onClick={() => map.zoomIn(1, { animate: !reducedMotion() })}
             aria-label="Zoom in"
             className={ZOOM_BUTTON}
           >
@@ -688,7 +702,7 @@ function MapControls() {
           <div aria-hidden="true" className="mx-2 h-px bg-white/25" />
           <button
             type="button"
-            onClick={() => map.zoomOut()}
+            onClick={() => map.zoomOut(1, { animate: !reducedMotion() })}
             aria-label="Zoom out"
             className={ZOOM_BUTTON}
           >
@@ -828,6 +842,9 @@ export function IncidentMapLeaflet({
   // MapContainer reads its view only when it mounts; computing it once says
   // so. A refresh never refits the map.
   const [view] = useState(() => initialView(incidents, savedLocation));
+  // Leaflet reads its animation options once, at mount: these cover the
+  // gestures (double-tap, pinch) that no call site below can pass animate to.
+  const [calm] = useState(reducedMotion);
   // A new icon object makes react-leaflet replace the pin's element, which
   // would drop focus from it. Icons are cached per incident object, and a
   // refresh (mergeIncidents) keeps the object of every unchanged incident,
@@ -930,6 +947,9 @@ export function IncidentMapLeaflet({
         {...viewProps}
         scrollWheelZoom={false}
         zoomControl={false}
+        zoomAnimation={!calm}
+        markerZoomAnimation={!calm}
+        fadeAnimation={!calm}
         className="incident-map isolate h-full w-full [&_.leaflet-bottom]:mb-24 md:[&_.leaflet-bottom]:mb-0"
       >
         <MapControls />
