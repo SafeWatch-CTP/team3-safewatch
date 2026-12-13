@@ -61,6 +61,8 @@ export function browserPush(): PushBrowser | null {
 
 const MESSAGES = {
   unsupported: "This browser can't receive push notifications.",
+  unsupportedApple:
+    "On iPhone and iPad, push works from the Home Screen: tap Share, then Add to Home Screen, and open SafeWatch from there.",
   unconfigured: "Push notifications aren't set up on this server.",
   denied:
     "Notifications are blocked for SafeWatch in this browser. Allow them in the browser's site settings, then turn this on.",
@@ -116,9 +118,21 @@ function subscriptionBody(subscription: BrowserSubscription) {
   return { endpoint: json.endpoint ?? subscription.endpoint, keys: json.keys ?? {} };
 }
 
+type DeviceHints = { userAgent: string; maxTouchPoints: number };
+
+/**
+ * Why push is missing. iOS offers it only to Home Screen apps, so an iPhone
+ * or iPad (iPadOS reports itself as a Mac, with touch) gets the way there.
+ */
+export function unsupportedMessage(device: DeviceHints | null = typeof navigator === "undefined" ? null : navigator): string {
+  if (!device) return MESSAGES.unsupported;
+  const apple = /iPhone|iPad|iPod/.test(device.userAgent) || (/Macintosh/.test(device.userAgent) && device.maxTouchPoints > 1);
+  return apple ? MESSAGES.unsupportedApple : MESSAGES.unsupported;
+}
+
 // The states that hold before anything is asked of the user.
 function precondition(browser: PushBrowser | null, publicKey: string | null): PushStatus | null {
-  if (!browser) return { state: "unsupported", message: MESSAGES.unsupported };
+  if (!browser) return { state: "unsupported", message: unsupportedMessage() };
   if (!publicKey) return { state: "unconfigured", message: MESSAGES.unconfigured };
   if (browser.permission() === "denied") return { state: "denied", message: MESSAGES.denied };
   return null;
@@ -190,7 +204,7 @@ export async function turnOnPush(
 
 /** Tells the server to stop, then unsubscribes this browser. */
 export async function turnOffPush(browser: PushBrowser | null, timeoutMs = REQUEST_TIMEOUT_MS): Promise<PushStatus> {
-  if (!browser) return { state: "unsupported", message: MESSAGES.unsupported };
+  if (!browser) return { state: "unsupported", message: unsupportedMessage() };
 
   let subscription: BrowserSubscription | null | undefined;
   try {

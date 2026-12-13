@@ -15,9 +15,9 @@ is and how far away, and opens the incident when tapped.
   service worker, subscribe, unsubscribe, resync) and its two requests
 - `apps/web/app/manifest.ts`: the web app manifest, so iPhone and iPad can
   add SafeWatch to the Home Screen as an app, where push is allowed
-- `apps/web/app/app-icon/[size]/route.tsx` and `apps/web/app/apple-icon.tsx`:
+- `apps/web/app/app-icon/[size]/route.ts` and `apps/web/app/apple-icon.ts`:
   the app icons the manifest and the Home Screen use, drawn at request time
-  (`app-icon/art.tsx`)
+  (`app-icon/art.ts`)
 - `apps/web/public/sw.js`: the service worker that shows a push and opens
   its incident on tap
 - `apps/web/app/api/v1/push/subscription/route.ts`: `PUT` and `DELETE`
