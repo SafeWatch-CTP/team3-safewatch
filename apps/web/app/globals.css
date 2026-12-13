@@ -330,8 +330,8 @@ dialog[open].coachmark {
   color: var(--color-surface);
 }
 
-/* facility markers use a letter instead of an icon */
-.map-blurb__facility { border-radius: 50%; font-size: 14px; font-weight: 700; }
+/* facility markers: a round tile, telling them apart from incident tiles */
+.map-blurb__facility { border-radius: 50%; }
 
 .map-blurb__heading { min-width: 0; flex: 1; }
 

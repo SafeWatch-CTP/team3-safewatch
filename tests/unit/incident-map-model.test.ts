@@ -6,8 +6,10 @@ import {
   categoryGlyphSvg,
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
+  FACILITY_GLYPH,
   FACILITY_ORDER,
   FACILITY_PIN,
+  facilityGlyphSvg,
   SEVERITY_ORDER,
   SEVERITY_PIN,
   categoryLabel,
@@ -67,7 +69,17 @@ describe("facility pins", () => {
     expect(facilityPinName({ kind: "FIRE_STATION", name: null })).toBe("Fire station");
   });
 
-  it("keeps each white pin letter at accessible contrast", () => {
+  it("never rely on color alone: each type has its own symbol, unlike any incident glyph", () => {
+    const facility = FACILITY_ORDER.map((kind) => JSON.stringify(FACILITY_GLYPH[kind]));
+    expect(new Set(facility).size).toBe(FACILITY_ORDER.length);
+    const incident = Object.values(CATEGORY_GLYPH).map((glyph) => JSON.stringify(glyph));
+    for (const glyph of facility) expect(incident).not.toContain(glyph);
+    for (const kind of FACILITY_ORDER) {
+      expect(facilityGlyphSvg(kind)).toMatch(/^<svg [^>]*aria-hidden="true">(<path d="[^"]+"\/>)+<\/svg>$/);
+    }
+  });
+
+  it("keeps each white pin symbol at accessible contrast", () => {
     for (const pin of Object.values(FACILITY_PIN)) {
       expect(contrast(pin.color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     }

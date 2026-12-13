@@ -1,6 +1,6 @@
 "use client";
 
-// Names the P/F/E control the first time the map is seen in a session.
+// Names the facility control the first time the map is seen in a session.
 // Behavior: docs/specs/incidents/facilities-coachmark.md.
 import { useEffect, useRef, useState } from "react";
 import {
@@ -58,7 +58,7 @@ export function FacilitiesCoachmark() {
         if (event.target === ref.current) ref.current?.close();
       }}
     >
-      {/* Directly above the P/F/E switch at every width, pointer aimed down.
+      {/* Directly above the facility switch at every width, pointer aimed down.
           The switch is the last visible child of the bottom-left stack
           (inset-x-3 bottom-28 md:bottom-3 in incident-map-leaflet.tsx) and is
           48px tall and 128px wide. The stack clears the nav dock under md, so

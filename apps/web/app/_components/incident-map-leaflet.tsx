@@ -12,6 +12,7 @@ import type { SafetyFacility, SafetyFacilitySource } from "@project/services";
 import {
   FACILITY_ORDER,
   FACILITY_PIN,
+  facilityGlyphSvg,
   MAX_FIT_ZOOM,
   SEVERITY_PIN,
   categoryGlyphSvg,
@@ -26,7 +27,7 @@ import {
   userPinName,
   type MapIncident,
 } from "./incident-map-model";
-import { CategoryGlyph } from "./category-glyph";
+import { CategoryGlyph, FacilityGlyph } from "./category-glyph";
 import { CommunityReportLabel } from "./community-report-label";
 import { getDeviceLocation, type Coordinates } from "./device-location";
 
@@ -111,11 +112,11 @@ function pinIcon(incident: MapIncident): L.DivIcon {
 }
 
 function facilityIcon(facility: SafetyFacility): L.DivIcon {
-  const { letter, color } = FACILITY_PIN[facility.kind];
+  const { color } = FACILITY_PIN[facility.kind];
   return L.divIcon({
     className: "incident-pin facility-pin",
     html:
-      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${letter}</span>` +
+      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${facilityGlyphSvg(facility.kind)}</span>` +
       `<span class="incident-pin__name">${escapeHtml(facilityPinName(facility))}</span>`,
     iconSize: [PIN_SIZE, PIN_SIZE],
     iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
@@ -347,7 +348,7 @@ function FacilityPopupBody({
   isOpen: boolean;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const { label, letter } = FACILITY_PIN[facility.kind];
+  const { label } = FACILITY_PIN[facility.kind];
   const title = facility.name ?? label;
 
   useEffect(() => {
@@ -357,7 +358,9 @@ function FacilityPopupBody({
   return (
     <div className="map-blurb">
       <div className="map-blurb__header">
-        <span className="map-blurb__icon map-blurb__facility" aria-hidden="true">{letter}</span>
+        <span className="map-blurb__icon map-blurb__facility" aria-hidden="true">
+          <FacilityGlyph kind={facility.kind} size={20} />
+        </span>
         <div className="map-blurb__heading">
           <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">{title}</h3>
           <p className="map-blurb__subtitle">{label}</p>
@@ -466,19 +469,19 @@ function LocateGlyph() {
   );
 }
 
-function KeyDot({ letter, color }: { letter: string; color: string }) {
+function KeyDot({ kind }: { kind: SafetyFacility["kind"] }) {
   return (
     <span
       aria-hidden="true"
-      style={{ backgroundColor: color }}
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+      style={{ backgroundColor: FACILITY_PIN[kind].color }}
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-white"
     >
-      {letter}
+      <FacilityGlyph kind={kind} size={16} />
     </span>
   );
 }
 
-// The key the control column's letters need (incident-map.md). It takes the
+// The key the control column's symbols need (incident-map.md). It takes the
 // chrome's navy, because it explains the chrome rather than the page, and it
 // is w-fit in the bottom-left so it never covers the middle of the map.
 function FacilityKey({
@@ -512,7 +515,7 @@ function FacilityKey({
       <ul className="mt-3 space-y-2.5 text-sm">
         {FACILITY_ORDER.map((kind) => (
           <li key={kind} className="flex items-center gap-2.5">
-            <KeyDot letter={FACILITY_PIN[kind].letter} color={FACILITY_PIN[kind].color} />
+            <KeyDot kind={kind} />
             {FACILITY_PIN[kind].label}
           </li>
         ))}
@@ -550,7 +553,7 @@ function FacilityPill({
     >
       <span className="sr-only">Show facilities on the map</span>
       {FACILITY_ORDER.map((kind) => (
-        <KeyDot key={kind} letter={FACILITY_PIN[kind].letter} color={FACILITY_PIN[kind].color} />
+        <KeyDot key={kind} kind={kind} />
       ))}
     </button>
   );
