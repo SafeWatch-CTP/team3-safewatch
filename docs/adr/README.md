@@ -30,4 +30,4 @@ ADR that supersedes it.
 | 0020 | [SOS reaches emergency contacts over SMTP, off by default](0020-sos-email-provider.md) | Proposed |
 | 0021 | [The web app keeps one replica running](0021-web-app-always-on.md) | Proposed |
 | 0022 | [Resident-report pushes are sent from the web app, after the response](0022-report-push-from-the-web-app.md) | Proposed |
-| 0023 | [The desktop shell — a full-height rail, and screens that state their own width](0023-the-desktop-shell.md) | Proposed |
+| 0023 | [The desktop shell — a full-height rail, and screens that state their own width](0023-the-desktop-shell.md) | Accepted |
