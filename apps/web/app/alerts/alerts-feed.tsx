@@ -6,7 +6,8 @@
  * can be reused for the short alerts strip on the home page.
  *
  * Rows use the same card as the contacts list so the two screens match. The
- * pill says the emergency type; the color says the severity.
+ * pill says the emergency type; the severity is a word on the time line, and
+ * its color repeats it for those who can see it.
  *
  * `now` is the server's render instant and is passed straight through to
  * RelativeTime, which owns the "8m ago" label and keeps it current.
@@ -43,6 +44,15 @@ const SEVERITY_GLOW: Record<AlertSeverity, {card: string; badge: string}> = {
     },
 };
 
+// Printed beside the arrival time. The hues alone don't separate the levels:
+// emergency and critical fills are 1.07:1 against each other.
+const SEVERITY_LABEL: Record<AlertSeverity, string> = {
+    EMERGENCY: "Emergency",
+    CRITICAL: "Critical",
+    WARNING: "Warning",
+    INFO: "Info",
+};
+
 // SEVERE_WEATHER reads as "SEVERE WEATHER" in the pill, which is already
 // uppercased by its own styling.
 const typeLabel = (type: AlertType) => type.replace(/_/g, " ");
@@ -68,8 +78,6 @@ export function AlertsFeed({alerts, now, emptyMessage}: {
                     >
                         <span className={`grid size-10 shrink-0 place-items-center rounded-full text-accent-deep ${glow.badge}`}>
                             <AlertTypeIcon type={alert.type} />
-                            {/* Severity is otherwise carried by color alone. */}
-                            <span className="sr-only">{alert.severity}</span>
                         </span>
 
                         {/* The body sits in this column too, so it lines up with
@@ -85,11 +93,12 @@ export function AlertsFeed({alerts, now, emptyMessage}: {
                             <p className="mt-0.5 text-[13px] leading-[1.45] text-muted">{alert.body}</p>
 
                             {/* tabular-nums so the column of times doesn't shuffle as digits change. */}
-                            <RelativeTime
-                                receivedAt={alert.receivedAt}
-                                now={now}
-                                className="mt-1 block text-[11px] tabular-nums tracking-wide text-muted/80"
-                            />
+                            <p className="mt-1 text-xs tracking-wide text-muted">
+                                <span className="font-semibold text-fg">{SEVERITY_LABEL[alert.severity]}</span>
+                                <span aria-hidden="true"> · </span>
+                                <span className="sr-only">, </span>
+                                <RelativeTime receivedAt={alert.receivedAt} now={now} className="tabular-nums" />
+                            </p>
                         </div>
                     </li>
                 );
