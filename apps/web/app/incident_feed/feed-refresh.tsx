@@ -24,9 +24,13 @@ export function FeedRefresh() {
     <button
       type="button"
       aria-label={pending ? "Refreshing feed" : "Refresh feed"}
-      onClick={() => startTransition(() => router.refresh())}
-      disabled={pending}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#3B5BDB] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F4F6FF] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB] disabled:opacity-60"
+      // aria-disabled, not disabled: a disabled button drops the focus it
+      // has, and this one is pressed while focused (design-system.md).
+      onClick={() => {
+        if (!pending) startTransition(() => router.refresh());
+      }}
+      aria-disabled={pending || undefined}
+      className="flex size-11 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#3B5BDB] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F4F6FF] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB] aria-disabled:opacity-60"
     >
       <svg
         width="19" height="19" viewBox="0 0 24 24" fill="none"
@@ -46,7 +50,7 @@ export function FeedFilterButton({ onClick }: { onClick?: () => void }) {
       type="button"
       aria-label="Filters"
       onClick={onClick}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#1A1A1C] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F2F2F7] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A1A1C]"
+      className="flex size-11 shrink-0 items-center justify-center rounded-[13px] border border-[#E8E8ED] bg-white text-[#1A1A1C] shadow-[0_2px_6px_rgba(16,24,64,0.08)] transition hover:bg-[#F2F2F7] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A1A1C]"
     >
       <svg
         width="19" height="19" viewBox="0 0 24 24" fill="none"

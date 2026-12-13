@@ -40,14 +40,16 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const GLASS =
   "border border-border bg-surface/95 shadow-[0_6px_24px_rgba(38,59,152,0.18)] backdrop-blur";
-const BAR = `flex items-center gap-1 rounded-full py-1 pl-3 pr-1 ${GLASS}`;
+// The field inside has no outline of its own (a ring inside a pill reads as a
+// box), so the bar takes the house outline while the field has keyboard focus.
+const BAR = `flex items-center gap-1 rounded-full py-1 pl-3 pr-1 ${GLASS} has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-accent`;
 const NOTE = `rounded-2xl px-3 py-2 text-sm ${GLASS}`;
 const PRIMARY_BUTTON =
   `rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 ${FOCUS}`;
 // 44px target, per the design system's note that the app doesn't guarantee
 // this yet; new controls shouldn't add to that debt.
 const ICON_BUTTON =
-  `grid size-11 shrink-0 place-items-center rounded-full text-accent disabled:opacity-50 ${FOCUS}`;
+  `grid size-11 shrink-0 place-items-center rounded-full text-accent aria-disabled:opacity-50 ${FOCUS}`;
 
 // Decorative: each control's name is its text. /public/icons has no pin or
 // locate PNG yet, so these stay inline until it does.
@@ -99,6 +101,7 @@ export function LocationPicker({ userId }: { userId: string }) {
 
   // A device lookup the user walked away from must not overwrite later state.
   const locateRequest = useRef(0);
+  const deviceButton = useRef<HTMLButtonElement>(null);
   // Bumped when the device or a save overtakes a pending "Find".
   const [cancelFind, setCancelFind] = useState(0);
   // Set synchronously, so a second click or Enter that lands before React
@@ -153,6 +156,9 @@ export function LocationPicker({ userId }: { userId: string }) {
   }
 
   async function useDevice() {
+    // aria-disabled rather than disabled while busy, so the button keeps
+    // the focus it was pressed with; presses are ignored here instead.
+    if (saving || status === "locating") return;
     const request = ++locateRequest.current;
     abandonFind();
     setMessage(null);
@@ -257,9 +263,10 @@ export function LocationPicker({ userId }: { userId: string }) {
           />
         </div>
         <button
+          ref={deviceButton}
           type="button"
           onClick={useDevice}
-          disabled={saving || status === "locating"}
+          aria-disabled={saving || status === "locating" || undefined}
           aria-label="Use my location"
           className={ICON_BUTTON}
         >
@@ -291,7 +298,11 @@ export function LocationPicker({ userId }: { userId: string }) {
             {confirmDevice && (
               <button
                 type="button"
-                onClick={() => save(confirmDevice)}
+                onClick={() => {
+                  // Saving clears this message, and this button with it.
+                  deviceButton.current?.focus();
+                  save(confirmDevice);
+                }}
                 disabled={saving}
                 className={PRIMARY_BUTTON}
               >
@@ -299,7 +310,14 @@ export function LocationPicker({ userId }: { userId: string }) {
               </button>
             )}
             {retryDevice && (
-              <button type="button" onClick={() => save(retryDevice)} className={PRIMARY_BUTTON}>
+              <button
+                type="button"
+                onClick={() => {
+                  deviceButton.current?.focus();
+                  save(retryDevice);
+                }}
+                className={PRIMARY_BUTTON}
+              >
                 Retry
               </button>
             )}

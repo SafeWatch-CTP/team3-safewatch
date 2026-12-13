@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { getDeviceLocation, type Coordinates } from "../_components/device-location";
@@ -45,6 +45,9 @@ export function StillThereButtons({
   const [summary, setSummary] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // When an answer closes the report the buttons go, and the focus with
+  // them; the section heading takes it instead.
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const open = isOpen(summary.status);
   const phrases = countPhrases(summary);
@@ -86,7 +89,10 @@ export function StillThereButtons({
       setMessage(resultMessage(previous, result.summary));
       setSummary(result.summary);
       // A closed report has a new status and timeline entry to show.
-      if (!isOpen(result.summary.status)) router.refresh();
+      if (!isOpen(result.summary.status)) {
+        requestAnimationFrame(() => heading.current?.focus());
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -94,7 +100,7 @@ export function StillThereButtons({
 
   return (
     <section aria-labelledby="still-there-heading">
-      <h2 id="still-there-heading" className="text-xs font-semibold uppercase tracking-wider text-muted">
+      <h2 id="still-there-heading" ref={heading} tabIndex={-1} className="rounded text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent font-semibold uppercase tracking-wider text-muted">
         Is it still there?
       </h2>
 
@@ -107,9 +113,9 @@ export function StillThereButtons({
                 key={choice}
                 type="button"
                 aria-pressed={pressed}
-                disabled={busy}
+                aria-disabled={busy || undefined}
                 onClick={() => answer(choice)}
-                className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-semibold transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 ${
+                className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-semibold transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-60 ${
                   pressed ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-accent/5"
                 }`}
               >
@@ -141,7 +147,10 @@ export function StillThereButtons({
         )}
       </p>
 
-      <p role="status" aria-live="polite" className="mt-1 text-sm font-medium text-fg empty:hidden">
+      {/* Never display:none: a hidden live region is outside the accessibility
+          tree, so its first message would arrive in a region that has only
+          just appeared, and is often not read. */}
+      <p role="status" aria-live="polite" className="text-sm font-medium text-fg not-empty:mt-1">
         {message}
       </p>
     </section>

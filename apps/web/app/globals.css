@@ -24,6 +24,9 @@
   --color-tint: #e2e8ff;
   --color-panel: #e9edff;
   --color-dial: #c7d3ed;   /* the SOS dial — a step deeper than the panel */
+  /* A label that is neither a control nor an alarm: the community-report pill. */
+  --color-neutral: #f2f2f7;
+  --color-neutral-fg: #3a3a3c;
 
   /* Modal scrims: neutral for ordinary sheets, deep violet for the SOS dial
      so the emergency path dims the app differently from everything else. */
@@ -312,6 +315,14 @@ dialog[open].coachmark {
   color: var(--color-muted);
   font-size: 20px;
   line-height: 24px;
+}
+
+/* The disc stays 24px; the press area around it is 44px. Leaflet already
+   positions the button absolutely, so the pseudo-element anchors to it. */
+.incident-map .map-blurb-popup a.leaflet-popup-close-button::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
 }
 
 /* card body */

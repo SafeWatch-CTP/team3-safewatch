@@ -70,6 +70,7 @@ export function AddressCombobox({
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
 
   const [text, setText] = useState("");
   const [lookup, setLookup] = useState<Lookup>({ status: "idle" });
@@ -327,7 +328,8 @@ export function AddressCombobox({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={listVisible && active >= 0 ? `${listId}-${active}` : undefined}
-          aria-describedby={hintId}
+          aria-describedby={lookup.status === "error" ? `${errorId} ${hintId}` : hintId}
+          aria-invalid={lookup.status === "error" || undefined}
           // The browser's own autofill list would cover ours.
           autoComplete="off"
           value={text}
@@ -369,7 +371,7 @@ export function AddressCombobox({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(option)}
               onMouseEnter={() => setActive(index)}
-              className={`cursor-pointer px-3 py-2 ${index === active ? "bg-tint" : ""}`}
+              className={`flex min-h-11 cursor-pointer items-center px-3 py-2 ${index === active ? "bg-tint" : ""}`}
             >
               {option.label}
             </li>
@@ -385,7 +387,13 @@ export function AddressCombobox({
           </p>
         )}
       </div>
-      {lookup.status === "error" && <p className="text-sm text-muted">{lookup.message}</p>}
+      {/* An alert, and the field's description while it shows: pressing Enter
+          on an empty or unreadable address otherwise did nothing audible. */}
+      {lookup.status === "error" && (
+        <p id={errorId} role="alert" className="text-sm text-muted">
+          {lookup.message}
+        </p>
+      )}
       <p id={hintId} className="sr-only">
         Suggestions appear after {MIN_CHARACTERS} characters; recent addresses appear while the field is
         empty. Use the arrow keys to choose one and Enter to pick it.

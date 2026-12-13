@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import type { IncidentFeedPageInput } from "@project/domain";
 import { CommunityReportLabel } from "../_components/community-report-label";
 import { RefreshButton } from "../_components/refresh-button";
+import { Announce } from "../_components/announce";
 import { categoryArt, feedHref, feedQuery } from "./categories/mapping";
 import { categoryLabel, SEVERITY_LABELS } from "./labels";
 import { RelativeTime } from "./relative-time-label";
@@ -94,6 +95,17 @@ export function IncidentFeedCards({
   const depth = useRef(1);
   const request = useRef<AbortController | null>(null);
   const lastInitialPage = useRef(initialPage);
+  // After Load more, focus goes to the first card it added: the button may
+  // be gone (no more pages), and the new cards are what the user asked for.
+  const list = useRef<HTMLUListElement>(null);
+  const focusFrom = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (focusFrom.current === null) return;
+    const card = list.current?.children[focusFrom.current]?.querySelector("a");
+    focusFrom.current = null;
+    card?.focus();
+  }, [page]);
 
   useEffect(() => {
     if (lastInitialPage.current === initialPage) return;
@@ -135,10 +147,10 @@ export function IncidentFeedCards({
     try {
       const result = await fetchPage(category, q, page.next, controller.signal);
       if (!controller.signal.aborted) {
-        setPage((previous) => ({
-          incidents: [...previous.incidents, ...result.incidents],
-          next: result.next,
-        }));
+        setPage((previous) => {
+          if (result.incidents.length > 0) focusFrom.current = previous.incidents.length;
+          return { incidents: [...previous.incidents, ...result.incidents], next: result.next };
+        });
         depth.current++;
       }
     } catch (caught) {
@@ -156,6 +168,15 @@ export function IncidentFeedCards({
   if (incidents.length === 0) {
     return (
       <div className="space-y-3 rounded-2xl border border-white/70 bg-surface/70 p-6 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(47,85,232,0.08)] backdrop-blur-md">
+        <Announce
+          text={
+            q
+              ? "No incidents match your search."
+              : category
+                ? `No ${categoryLabel(category)} incidents right now.`
+                : "No active incidents right now."
+          }
+        />
         {q ? (
           <>
             <p className="text-muted">No incidents match your search.</p>
@@ -188,9 +209,14 @@ export function IncidentFeedCards({
   return (
     <div className="space-y-3">
       <FeedCountBar count={incidents.length} filtered={Boolean(category)} q={q} />
+      <Announce
+        text={`${incidents.length} incident${incidents.length === 1 ? "" : "s"}${
+          category ? ` in ${categoryLabel(category)}` : ""
+        }${q ? ` matching "${q}"` : ""}.`}
+      />
 
       {/* Two columns of cards from lg: docs/specs/design-system.md, "The page shell". */}
-      <ul className={CARD_GRID_CLASS}>
+      <ul ref={list} className={CARD_GRID_CLASS}>
         {incidents.map((incident) => {
           const art = categoryArt(incident.category);
           const severity = String(incident.severity).toUpperCase();
@@ -307,8 +333,8 @@ export function IncidentFeedCards({
         <button
           type="button"
           onClick={error === "refresh" ? () => router.refresh() : loadMore}
-          disabled={loading}
-          className="w-full rounded-xl border border-border bg-white px-4 py-3 font-semibold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          aria-disabled={loading || undefined}
+          className="w-full rounded-xl border border-border bg-white px-4 py-3 font-semibold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-60"
         >
           {loading ? "Loading…" : error ? "Try again" : "Load more"}
         </button>
@@ -326,7 +352,7 @@ function FeedCountBar({ count, filtered, q }: { count: number; filtered: boolean
       <Link
         href={feedHref(undefined, q)}
         aria-disabled={filtered ? undefined : "true"}
-        className="rounded text-[15px] font-extrabold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="-my-2 inline-flex min-h-11 items-center rounded px-2 text-[15px] font-extrabold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         Clear
       </Link>

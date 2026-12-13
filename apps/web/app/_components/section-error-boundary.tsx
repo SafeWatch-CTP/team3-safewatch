@@ -49,7 +49,7 @@ class Boundary extends Component<BoundaryProps, { failed: boolean }> {
         <button
           type="button"
           onClick={() => this.props.onRetry(() => this.setState({ failed: false }))}
-          className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-strong"
+          className="min-h-11 rounded bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           Try again
         </button>

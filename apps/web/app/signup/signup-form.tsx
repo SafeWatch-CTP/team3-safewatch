@@ -19,14 +19,15 @@ const signupSchema = z.object({
 type SignupFormData = z.infer<typeof signupSchema>;
 
 // The fill and text colour are the same in every state, error included; only
-// the border and ring change. The error state once dropped the dark fill and
+// the border changes. Focus is the house outline, never a ring: a pale ring
+// on a red border was all an invalid field showed (design-system.md). The error state once dropped the dark fill and
 // text, which left typed text near-black on the dark card
 // (docs/specs/auth/github-oauth.md).
 function fieldClass(invalid: boolean) {
-  return `mt-1 block w-full rounded-md border bg-white p-2.5 text-sm text-gray-900 shadow-sm transition-colors focus:outline-none focus:ring-2 dark:bg-gray-700 dark:text-white ${
+  return `mt-1 block w-full rounded-md border bg-white p-2.5 text-sm text-gray-900 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-gray-700 dark:text-white ${
     invalid
-      ? "border-red-500 focus:border-red-500 focus:ring-red-200 dark:border-red-400"
-      : "border-gray-300 focus:border-blue-500 focus:ring-blue-200 dark:border-gray-600"
+      ? "border-red-500 dark:border-red-400"
+      : "border-gray-300 focus:border-blue-500 dark:border-gray-600"
   }`;
 }
 
@@ -168,7 +169,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-accent-strong focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? "Saving..." : "Continue to App"}
           </button>

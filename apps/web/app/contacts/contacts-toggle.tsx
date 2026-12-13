@@ -15,7 +15,7 @@
  * Behavior: docs/specs/contact-management.md
  */
 
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {ContactForm} from './contacts-form'
 import {ContactsHeader} from './contacts-header';
@@ -30,14 +30,31 @@ type Sheet = {kind: 'add'} | {kind: 'edit'; contact: SelectedContact};
 export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?: ReactNode}) {
     const [editMode, setEditMode] = useState(false);
     const [sheet, setSheet] = useState<Sheet | null>(null);
+    const [announcement, setAnnouncement] = useState('');
+    const editButton = useRef<HTMLButtonElement>(null);
+    const focusEdit = useRef(false);
 
     // Closing always leaves edit mode too: the sheet is only reachable from a
     // row while editing, and staying in edit mode after saving leaves the
     // list tinted with nothing left to do.
-    function closeSheet() {
+    //
+    // The dialog hands focus back to the row that opened it, but leaving edit
+    // mode replaces that row (and a delete removes it), so focus moves to
+    // Edit instead, and the result is said aloud.
+    function closeSheet(result: string) {
         setSheet(null);
         setEditMode(false);
+        setAnnouncement(result);
+        focusEdit.current = true;
     }
+
+    // Runs after BottomSheet's own effect has closed the dialog.
+    useEffect(() => {
+        if (sheet === null && focusEdit.current) {
+            focusEdit.current = false;
+            editButton.current?.focus();
+        }
+    }, [sheet]);
 
     const addButton = (
         <button
@@ -61,13 +78,13 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
                     ? <><span className="text-accent">New</span> <span className="font-light text-fg">Contact</span></>
                     : <><span className="text-accent">Edit</span> <span className="font-light text-fg">Contact</span></>}
             >
-                {sheet?.kind === 'add' && <ContactForm key="add" onSaved={closeSheet} />}
+                {sheet?.kind === 'add' && <ContactForm key="add" onSaved={() => closeSheet('Contact added')} />}
                 {sheet?.kind === 'edit' && (
                     <ContactForm
                         key={sheet.contact.id}
                         initial={sheet.contact}
-                        onSaved={closeSheet}
-                        onDeleted={closeSheet}
+                        onSaved={() => closeSheet('Contact saved')}
+                        onDeleted={() => closeSheet('Contact removed')}
                     />
                 )}
             </BottomSheet>
@@ -86,7 +103,13 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
                 the page scrolls instead (contact-management.md). The !
                 outranks the md and lg heights above. */}
             <div className="-mx-6 -mt-12 flex h-dvh flex-col gap-3 border-b border-white/70 bg-panel/70 px-2 pt-4 pb-24 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(54,88,231,0.15)] backdrop-blur-2xl backdrop-saturate-125 md:-mx-2 md:mt-0 md:h-[calc(100dvh-5.5rem)] md:gap-5 md:rounded-3xl md:border md:p-4 lg:mx-0 lg:h-dvh lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-6 lg:py-5 [@media(max-height:30rem)]:h-auto! [@media(max-height:30rem)]:min-h-dvh">
-                <ContactsHeader editMode={editMode} onEdit={() => setEditMode(!editMode)} />
+                <ContactsHeader
+                    editMode={editMode}
+                    onEdit={() => setEditMode(!editMode)}
+                    editButton={editButton}
+                />
+                {/* On the page from the first render, so a change is announced. */}
+                <p role="status" className="sr-only">{announcement}</p>
 
                 {/* min-h-0 is what lets a flex child actually scroll: without
                     it the child's content sets a floor and the panel grows

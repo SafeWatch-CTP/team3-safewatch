@@ -5,7 +5,7 @@
 // file from a server component. Behavior: docs/specs/incidents/incident-map.md.
 import "leaflet/dist/leaflet.css";
 import L, { type FitBoundsOptions, type Marker as LeafletMarker, type PopupEvent } from "leaflet";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, MapPin, Navigation } from "lucide-react";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { SafetyFacility, SafetyFacilitySource } from "@project/services";
@@ -30,6 +30,7 @@ import {
   USER_PIN,
   userPinName,
   type MapIncident,
+  facilityAnnouncement,
 } from "./incident-map-model";
 import { CategoryGlyph, FacilityGlyph } from "./category-glyph";
 import { CommunityReportLabel } from "./community-report-label";
@@ -361,7 +362,7 @@ function PopupBody({ incident, isOpen }: { incident: MapIncident; isOpen: boolea
           <p className="map-blurb__eyebrow">
             {categoryLabel(incident.category)}
             {incident.sourceLabel && (
-              <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-700">
+              <span className="ml-1.5 rounded-full bg-tint px-2 py-0.5 text-[10px] text-accent-deep">
                 {incident.sourceLabel}
               </span>
             )}
@@ -477,7 +478,7 @@ function UserPopupBody({
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event("safewatch:open-location-panel"))}
-        className="font-medium text-accent-deep underline"
+        className="inline-flex min-h-11 items-center font-medium text-accent-deep underline"
       >
         Change location
       </button>
@@ -562,7 +563,7 @@ function FacilityKey({
         type="button"
         onClick={onClose}
         aria-label="Close the facility key"
-        className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-muted transition hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="absolute right-2 top-2 grid size-11 place-items-center rounded-full text-muted transition hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <svg
           aria-hidden="true"
@@ -617,13 +618,16 @@ function FacilityPill({
   showFacilities,
   hidden,
   onToggle,
+  ref,
 }: {
   showFacilities: boolean;
   hidden: ReadonlySet<SafetyFacility["kind"]>;
   onToggle: () => void;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-pressed={showFacilities}
       onClick={onToggle}
@@ -717,6 +721,9 @@ function MapControls() {
 // its loading, empty and error states, and the OpenStreetMap attribution and
 // guidance that live mode owes (nearby-emergency-services.md). The sample
 // warning is on the key itself, beside the pins it describes.
+// Its states are spoken by the map's one live region (facilityAnnouncement),
+// so the card's paragraphs carry no role. Try again disappears as it is
+// pressed; focus moves to the card so it is not dropped on the page.
 function FacilityStatus({
   visible,
   allHidden,
@@ -726,23 +733,30 @@ function FacilityStatus({
   allHidden: boolean;
   onRetry: () => void;
 }) {
+  const card = useRef<HTMLDivElement>(null);
   if (visible.status === "off") return null;
 
   return (
-    <div className="w-fit max-w-[18rem] rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
+    <div
+      ref={card}
+      tabIndex={-1}
+      className="w-fit max-w-[18rem] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent  border border-border bg-surface px-4 py-3 text-xs text-muted shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
       <h3 className="sr-only">Emergency services in New York City</h3>
 
-      {visible.status === "loading" && <p role="status">Loading emergency services…</p>}
+      {visible.status === "loading" && <p>Loading emergency services…</p>}
 
       {visible.status === "error" && (
         <div className="space-y-2">
-          <p role="alert">
+          <p>
             Emergency services couldn’t be loaded. The incident map is still available.
           </p>
           <button
             type="button"
-            onClick={onRetry}
-            className="rounded-full border border-border px-3 py-1.5 font-medium text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            onClick={() => {
+              card.current?.focus();
+              onRetry();
+            }}
+            className="min-h-11 rounded-full border border-border px-4 font-medium text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Try again
           </button>
@@ -750,10 +764,10 @@ function FacilityStatus({
       )}
 
       {visible.status === "ready" && visible.facilities.length === 0 && (
-        <p role="status">No matching facilities were found in New York City.</p>
+        <p>No matching facilities were found in New York City.</p>
       )}
 
-      {allHidden && <p role="status">Every facility type is switched off in the key.</p>}
+      {allHidden && <p>Every facility type is switched off in the key.</p>}
 
       {visible.status === "ready" && visible.source === "overpass" && (
         <div className="space-y-1">
@@ -801,6 +815,7 @@ export function IncidentMapLeaflet({
   const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<SafetyFacility["kind"]>>(() => new Set());
   const facilitiesLoaded = useRef(false);
   const [keyOpen, setKeyOpen] = useState(true);
+  const facilityPill = useRef<HTMLButtonElement>(null);
   const [origin, setOrigin] = useState<Coordinates | null>(savedLocation);
   // The pin's point, and separately the one-time recentre target: a point
   // that arrived with the page is pinned but never recentred on.
@@ -1019,10 +1034,26 @@ export function IncidentMapLeaflet({
             source={visible.status === "ready" ? visible.source : null}
             hidden={hiddenKinds}
             onToggleKind={toggleKind}
-            onClose={() => setKeyOpen(false)}
+            onClose={() => {
+              // The close button goes with the key; the pill reopens it.
+              setKeyOpen(false);
+              facilityPill.current?.focus();
+            }}
           />
         )}
-        <FacilityPill showFacilities={showFacilities} hidden={hiddenKinds} onToggle={toggleFacilities} />
+        <FacilityPill
+          ref={facilityPill}
+          showFacilities={showFacilities}
+          hidden={hiddenKinds}
+          onToggle={toggleFacilities}
+        />
+        <p role="status" className="sr-only">
+          {facilityAnnouncement(
+            visible.status,
+            visible.status === "ready" ? visible.facilities.length : 0,
+            shownFacilities.length,
+          )}
+        </p>
 
         {/* Present from the first render so the message is announced when it appears. */}
         <p

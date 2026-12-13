@@ -73,7 +73,7 @@ export default async function IncidentsPage({
               </svg>
               <span className="text-xs font-semibold text-fg">350 5th Ave</span>
               <span className="text-[11px] text-muted">· 1 mi</span>
-              <a href="/" className="ml-1 text-[11px] font-bold text-accent underline">
+              <a href="/" className="-my-3 ml-1 inline-flex min-h-11 items-center px-1 text-[11px] font-bold text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 Change
               </a>
             </div>

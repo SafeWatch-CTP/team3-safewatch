@@ -138,6 +138,9 @@ export function SosButton() {
     useEffect(() => standDown, [standDown]);
 
     async function onTileTap() {
+        // The tile is aria-disabled, not disabled, while a request is in
+        // flight, so it keeps focus; presses then do nothing here.
+        if (tileBusy(tile)) return;
         const {next, action} = tapTile(tile);
 
         if (action === "none") {
@@ -249,9 +252,9 @@ export function SosButton() {
                             <button
                                 type="button"
                                 onClick={onTileTap}
-                                disabled={tileBusy(tile)}
+                                aria-disabled={tileBusy(tile) || undefined}
                                 aria-label={TILE_ARIA[tile]}
-                                className={`${TILE_SHELL} disabled:opacity-60 ${
+                                className={`${TILE_SHELL} aria-disabled:opacity-60 ${
                                     tile === "idle" || tile === "checking"
                                         ? "border-accent/30 bg-surface text-accent-deep"
                                         : tile === "active"

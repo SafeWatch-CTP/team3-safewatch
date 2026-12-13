@@ -86,7 +86,7 @@ export default async function IncidentDetailPage({
         <Link
           href={backHref}
           aria-label="Back to feed"
-          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-fg shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="grid size-11 place-items-center rounded-full border border-border bg-surface text-fg shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </Link>

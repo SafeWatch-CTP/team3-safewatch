@@ -74,7 +74,10 @@ export function AlertsFeed({alerts, now, emptyMessage}: {
                 return (
                     <li
                         key={alert.id}
-                        className={`flex min-h-[72px] items-start gap-1 rounded-2xl border bg-surface px-3 py-3 text-fg ${glow.card}`}
+                        // Focusable only by script: "Show more" moves focus to the
+                        // first row it reveals (alerts-panel.tsx).
+                        tabIndex={-1}
+                        className={`flex min-h-[72px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent items-start gap-1 rounded-2xl border bg-surface px-3 py-3 text-fg ${glow.card}`}
                     >
                         <span className={`grid size-10 shrink-0 place-items-center rounded-full text-accent-deep ${glow.badge}`}>
                             <AlertTypeIcon type={alert.type} />

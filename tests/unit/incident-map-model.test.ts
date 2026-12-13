@@ -10,6 +10,7 @@ import {
   FACILITY_ORDER,
   FACILITY_PIN,
   facilityGlyphSvg,
+  facilityAnnouncement,
   filterFacilities,
   overlayInsets,
   panToClear,
@@ -443,5 +444,27 @@ describe("keeping a focused pin or an open popup clear of the overlays", () => {
     const tall = { top: 100, left: 80, right: 340, bottom: 900 };
     // Moving its bottom into view would push its top under the bar; the top wins.
     expect(panToClear(tall, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 26 });
+  });
+});
+
+describe("facilityAnnouncement", () => {
+  it("says nothing while the layer is off", () => {
+    expect(facilityAnnouncement("off", 0, 0)).toBe("");
+  });
+
+  it("names loading, failure and an empty city", () => {
+    expect(facilityAnnouncement("loading", 0, 0)).toBe("Loading emergency services…");
+    expect(facilityAnnouncement("error", 0, 0)).toMatch(/couldn’t be loaded/);
+    expect(facilityAnnouncement("ready", 0, 0)).toBe(
+      "No matching facilities were found in New York City.",
+    );
+  });
+
+  it("counts the pins left after the key's filter", () => {
+    expect(facilityAnnouncement("ready", 12, 5)).toBe("5 emergency services shown on the map.");
+    expect(facilityAnnouncement("ready", 12, 1)).toBe("1 emergency service shown on the map.");
+    expect(facilityAnnouncement("ready", 12, 0)).toBe(
+      "Every facility type is switched off in the key.",
+    );
   });
 });

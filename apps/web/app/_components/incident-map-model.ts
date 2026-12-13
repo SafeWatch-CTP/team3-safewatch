@@ -454,3 +454,23 @@ export function panToClear(target: Box, frame: Box, insets: Insets, margin = 8):
     dy: axis(target.top, target.bottom, frame.top + insets.top + margin, frame.bottom - insets.bottom - margin),
   };
 }
+
+// What the facility layer's live region says. One region, always on the
+// page, carries every state: a status card that mounts with its text is
+// often not read, and a key toggle that changes the pins said nothing.
+export type FacilityPhase = "off" | "loading" | "error" | "ready";
+
+export function facilityAnnouncement(phase: FacilityPhase, total: number, shown: number): string {
+  switch (phase) {
+    case "off":
+      return "";
+    case "loading":
+      return "Loading emergency services…";
+    case "error":
+      return "Emergency services couldn’t be loaded. The incident map is still available.";
+    case "ready":
+      if (total === 0) return "No matching facilities were found in New York City.";
+      if (shown === 0) return "Every facility type is switched off in the key.";
+      return `${shown} emergency ${shown === 1 ? "service" : "services"} shown on the map.`;
+  }
+}
