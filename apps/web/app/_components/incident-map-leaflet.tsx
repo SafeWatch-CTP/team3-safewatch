@@ -544,7 +544,7 @@ function FacilityKey({
           prominent in sample mode. */}
       {source === "sample" && (
         <p className="mt-3 max-w-[15rem] text-xs font-semibold text-muted">
-          Demo data only. These are not real facilities.
+          Demo data.
         </p>
       )}
     </div>

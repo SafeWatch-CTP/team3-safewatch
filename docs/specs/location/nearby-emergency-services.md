@@ -93,10 +93,10 @@ one.
   layer is off.
 - The map retains its incident pins and incident feed behavior. Facility
   lookup failure does not hide or fail the incident feed.
-- The UI identifies the selected data source. Sample mode prominently says
-  that locations are fictional demo data and not for navigation. On the
-  full-screen map that warning is on the facility key itself, so it is
-  visible alongside the pins. Overpass
+- The UI identifies the selected data source. In sample mode the facility
+  key says "Demo data.", so the label is visible alongside the pins; every
+  sample name also carries "Demo" and has no directions link, so a sample
+  facility cannot be mistaken for a real destination or navigated to. Overpass
   mode attributes OpenStreetMap and warns that community-maintained data can
   be incomplete or out of date. It does not
   claim to identify the closest or safest destination beyond the returned
@@ -127,7 +127,7 @@ one.
 |---|---|
 | User opens the page | No facility pins and no facility request; the toggle reads "Show on map" |
 | User turns facilities on, then off | Pins and list appear, then disappear; the second time without a new request |
-| Full-screen map, facilities on, sample mode | The key shows "Demo data only. These are not real facilities." |
+| Full-screen map, facilities on, sample mode | The key shows "Demo data." |
 | Lookup fails | The status card shows the alert and "Try again"; the incident pins are unaffected |
 | Live mode returns results | The status card carries the directions-privacy note and the OpenStreetMap attribution |
 | Full-screen map, facilities on | The facility pill is pressed and the key opens above it |
