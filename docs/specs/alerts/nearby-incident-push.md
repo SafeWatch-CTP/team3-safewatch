@@ -13,6 +13,11 @@ is and how far away, and opens the incident when tapped.
 - `apps/web/app/alerts/push-toggle.tsx`: the on/off switch beside the `/alerts` title
 - `apps/web/app/alerts/push-subscription.ts`: the browser side (permission,
   service worker, subscribe, unsubscribe, resync) and its two requests
+- `apps/web/app/manifest.ts`: the web app manifest, so iPhone and iPad can
+  add SafeWatch to the Home Screen as an app, where push is allowed
+- `apps/web/app/app-icon/[size]/route.tsx` and `apps/web/app/apple-icon.tsx`:
+  the app icons the manifest and the Home Screen use, drawn at request time
+  (`app-icon/art.tsx`)
 - `apps/web/public/sw.js`: the service worker that shows a push and opens
   its incident on tap
 - `apps/web/app/api/v1/push/subscription/route.ts`: `PUT` and `DELETE`
@@ -56,7 +61,10 @@ is and how far away, and opens the incident when tapped.
   on and shows the error. A `404` (the server doesn't hold this browser for
   this user) counts as already off.
 - **When the control is unavailable.** A browser without service workers or
-  the Push API is told it can't receive push notifications. When the server
+  the Push API is told it can't receive push notifications. On an iPhone or
+  iPad, where Safari offers push only to an app on the Home Screen, it is
+  told how to get there instead: tap Share, then Add to Home Screen, and open
+  SafeWatch from there. When the server
   has no VAPID keys, the control says push isn't set up on this server, and
   no subscription is possible. In these cases, and when permission is
   denied, the switch is hidden and the message shows under the title.
@@ -189,6 +197,14 @@ is and how far away, and opens the incident when tapped.
     near it, or turns push on, within those 15 minutes can still get it on
     a later sweep; after that, nobody does.
 
+- **Installing on iPhone and iPad.** The site serves a web app manifest
+  (`/manifest.webmanifest`): name and short name "SafeWatch", start URL `/`,
+  `display: standalone`, white background, the accent blue `#3658e7` as theme
+  color, and PNG icons at 192 and 512 px. The page also links a 180 px
+  Apple touch icon. Added from Safari's Share menu, SafeWatch opens from the
+  Home Screen in its own window, and the push switch works there as in any
+  other browser (iOS 16.4 or later).
+
 ## Examples
 
 | State / input | Behavior |
@@ -229,6 +245,17 @@ is and how far away, and opens the incident when tapped.
 | Sweep with push not configured on the worker | Nothing read, nothing sent |
 
 ## Verify
+- `pnpm vitest run tests/unit/web-app-manifest.test.ts` checks the manifest's
+  fields, that each icon it lists is served as a PNG of that size, that an
+  unlisted size is a 404, and the iPhone and iPad message.
+- **iPhone drill** (needs the live site or an HTTPS tunnel; iOS 16.4+):
+  1. Open the site in Safari and go to `/alerts`: the message says to add
+     SafeWatch to the Home Screen, and there's no switch.
+  2. Share → Add to Home Screen. The icon is the white shield on blue.
+  3. Open SafeWatch from the icon, sign in, and turn on **Push**: iOS asks
+     for permission, and the switch reads on.
+  4. Have a second account file a report within a mile: the notification
+     arrives on the iPhone within a few seconds.
 - `pnpm test` covers the examples above:
   - `tests/integration/nearby-incident-push.test.ts`: the matcher, run through
     a real ingest round, with the push sender stubbed and saved locations
@@ -394,6 +421,13 @@ is and how far away, and opens the incident when tapped.
 - **Direction and distance reveal no coordinates.** They describe the
   report relative to the user's own saved location, which the user already
   knows. The payload still holds no user id or coordinates.
+
+- **iPhone push goes through the Home Screen, not a Safari tab.** That is
+  Apple's rule: since iOS 16.4, web push is offered only to Home Screen web
+  apps, and a site counts as one only when it serves a manifest with
+  `display: standalone`. Every iPhone browser uses Safari's engine, so Chrome
+  on iPhone is the same. The icons are drawn by code at request time so the
+  repo holds no image files to keep in step with the brand colors.
 
 ## Out of scope
 - Notifying anyone about a report after it is filed: on **Still there**, on
