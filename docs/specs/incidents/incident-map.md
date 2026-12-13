@@ -56,10 +56,12 @@ doesn't lose anything.
 ## Behavior
 **Data**
 - Incident pins show the 50 newest open incidents that have both
-  coordinates, newest first: `listMapIncidents()`. These are the same
-  incidents, in the same order, as the Feed tab with its location-less
-  incidents taken out. A feed incident with no coordinates has no pin, and it
-  never takes one of the 50 places. Nearby emergency services are a separate
+  coordinates, newest first: `listMapIncidents()`. The map uses the Feed tab's
+  order, but it leaves out incidents without coordinates first and then takes
+  the newest 50, so the two lists can hold different incidents: the map can
+  pin an older located incident that is past the Feed tab's first 50. A feed
+  incident with no coordinates has no pin, and it never takes one of the 50
+  places. Nearby emergency services are a separate
   map layer described in
   [nearby-emergency-services](../location/nearby-emergency-services.md).
 - The page sends the client only the fields the map uses: `id`, `title`,
