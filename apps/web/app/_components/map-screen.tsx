@@ -9,7 +9,6 @@ import type { MapIncident } from "./incident-map-model";
 import { LiveIncidents } from "./live-incidents";
 import type { Coordinates } from "./device-location";
 import { LocationPicker } from "./location-picker";
-import { LogoutButton } from "./logout-button";
 import { ReportFab } from "./report-fab";
 
 // The frame itself, shared by the screen and its loading skeleton.
@@ -41,17 +40,14 @@ export function MapScreen({
         savedLocation={savedLocation}
       />
 
-      {/* Sign-out and the existing location panel float over the map. The
-          panel is the same LocationPicker the home page always used
+      {/* The location panel floats over the map. It is the same
+          LocationPicker the home page always used
           (docs/specs/location/user-location.md); only its position changes.
-          pointer-events-none on the layer keeps the map draggable between
-          them. */}
+          pointer-events-none on the layer keeps the map draggable around it.
+          Sign-out lives on the contacts page. */}
       <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start gap-2">
         <div className="pointer-events-auto min-w-0 flex-1">
           <LocationPicker userId={userId} />
-        </div>
-        <div className="pointer-events-auto shrink-0">
-          <LogoutButton />
         </div>
       </div>
 

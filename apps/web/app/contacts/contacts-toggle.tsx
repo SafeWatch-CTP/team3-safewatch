@@ -8,6 +8,7 @@
  */
 
 import {useState} from 'react';
+import type {ReactNode} from 'react';
 import {ContactForm} from './contacts-form'
 import {ContactsHeader} from './contacts-header';
 import {ContactsList} from './contacts-list';
@@ -21,7 +22,7 @@ const tabs: {id: Tab; label: string}[] = [
     {id: 'list', label: 'Contacts'},
 ];
 
-export function ContactsToggle({contacts}: {contacts: Contact[]}) {
+export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?: ReactNode}) {
     const [tab, setTab] = useState<Tab>('list');
     const [editMode, setEditMode] = useState(false);
     const [editing, setEditing] = useState<SelectedContact | null>(null);
@@ -81,6 +82,9 @@ export function ContactsToggle({contacts}: {contacts: Contact[]}) {
                         ? <ContactsList contacts={contacts} editMode={editMode} onSelect={setEditing} />
                         : <ContactForm onSaved={() => switchTab('list')} />}
                 </div>
+                {/* Log out sits under the list, never under the form, so it
+                    can't be hit by a thumb reaching for Save. */}
+                {tab === 'list' && footer && <div className="shrink-0">{footer}</div>}
             </div>
         </div>
     );
