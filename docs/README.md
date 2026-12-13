@@ -1,75 +1,75 @@
-# docs — decisions, specs, and history
+# docs
 
-Navigate the documentation by the question you're asking:
+Where to look, by question:
 
 | Question | Where to look |
 |---|---|
-| "Why did we choose X?" | `docs/adr/` — one file per decision |
-| "How does subsystem Y fit together?" | `docs/specs/` — per-subsystem specs, tagged by type |
-| "What went wrong before, and what did we learn?" | `docs/postmortems/` — write-once bug history |
-| "Something broke — what do I do?" | `docs/runbooks/` — drilled, step-by-step procedures |
-| "What does this file do?" | The 2–3 line header comment at the top of the source file |
+| "Why did we choose X?" | `docs/adr/`, one file per decision |
+| "How does subsystem Y fit together?" | `docs/specs/`, one spec per subsystem or feature |
+| "What went wrong before, and what did we learn?" | `docs/postmortems/`, the history of fixed bugs |
+| "Something broke. What do I do?" | `docs/runbooks/`, step-by-step procedures |
+| "What does this file do?" | The header comment at the top of the source file |
 
-## Quick start
+## Start here
 
-Read **`docs/specs/seams.md`** first — it's the unifying idea
-behind the whole project. Everything else is a specific instance of the
-same pattern.
+Read [`specs/seams.md`](specs/seams.md) first. It describes the pattern the
+rest of the project repeats: every external service has a local stand-in by
+default, and the real service is used when an environment variable is set.
 
-## Spec types
+## The four kinds of document
 
-Specs in `docs/specs/` use a `type:` frontmatter tag:
+- Specs describe current behavior in the present tense, and the PR that
+  changes the behavior updates its spec. Issues and PRs link to specs; specs
+  never mention issues. Each spec has a `type:` tag in its frontmatter:
+  - `infrastructure` for contracts that cut across the app, such as seams,
+    the monorepo layout, storage and deploy. They sit at the top of
+    `docs/specs/` and start from `docs/specs/_template-infrastructure.md`.
+  - `feature` for what a user can do. They live under
+    `docs/specs/<domain>/<feature>.md` and start from
+    `docs/specs/_template-feature.md`. Rename or move them within their domain
+    folder when features merge or split.
+- ADRs record one decision each and are never edited. A new ADR supersedes an
+  old one.
+- Postmortems tell the story of a fixed bug. They arrive with the fix PR, are
+  never edited afterwards, and can cite issues, PRs and dates. See
+  [`postmortems/README.md`](postmortems/README.md).
+- Runbooks are the procedures a person follows when something breaks. The PR
+  that changes a procedure updates its runbook, and drills check that it
+  still works. See [`runbooks/README.md`](runbooks/README.md).
 
-- **`infrastructure`** — cross-cutting subsystems present on every branch
-  (seams, monorepo, storage adapters). Live on `main`, inherited by all branches.
-  New ones start from `docs/specs/_template-infrastructure.md`.
-- **`feature`** — user-facing behavior of the application. Live under
-  `docs/specs/<domain>/<feature>.md`, grouped by domain.
-  New ones start from `docs/specs/_template-feature.md`.
-
-Specs are evergreen — update in place as the feature changes; rename or
-reorganize within a domain folder when features merge or split.
-
-## Four lifecycles
-
-- **Specs** are evergreen: present tense, updated by the PR that changes the
-  behavior. Linkage is one-way — issues cite specs; specs store no issue state.
-- **ADRs** are write-once decisions: supersede, never edit.
-- **Postmortems** are write-once history: they arrive with the fix PR and cite
-  freely (issues, PRs, dates) — see `docs/postmortems/README.md`.
-- **Runbooks** are evergreen procedures: what a human does when something
-  breaks, updated by the PR that changes the procedure, tested by drills —
-  see `docs/runbooks/README.md`.
-
-## Monorepo quick reference
+## The monorepo at a glance
 
 ```
 apps/                           # deployable processes
-├── web/                        #   Next.js app (the UI)
+├── web/                        #   Next.js app (the UI and API)
 ├── worker/                     #   background worker
 ├── db-server/                  #   dev-only Postgres host
-└── migrate/                    #   migration CLI
+└── migrate/                    #   migration CLI and seed script
 
 packages/                       # shared libraries
 ├── db/                         #   Prisma schema + client + apply-migrations
-├── services/                   #   external adapters (Azure, OpenStreetMap)
+├── services/                   #   external adapters (Azure, OpenStreetMap, push, email, AI)
 ├── domain/                     #   Zod schemas + queries (web-only)
+├── redis/                      #   Upstash Redis (live locations, incident geo index)
+├── nearby-push/                #   finds users near an incident and pushes to them
 ├── log/                        #   pino logger
 └── auth/                       #   GitHub OAuth + database-backed sessions
 ```
 
-**Rules**: apps are deployable, packages are shared; no app imports from another app;
-the `@project` scope is a placeholder to be replaced via search-and-replace.
+Apps are deployable and packages are shared. No app imports from another app.
+`@project` is a placeholder scope, meant to be replaced with search-and-replace.
 
-Adding a package: create `packages/<name>/`, add workspace to `pnpm-workspace.yaml`,
-add `"@project/<name>": "workspace:*"` in the consuming app's dependencies.
-Adding an app: create `apps/<name>/`, add workspace to `pnpm-workspace.yaml`.
+To add a package, create `packages/<name>/`, add it to `pnpm-workspace.yaml`,
+and add `"@project/<name>": "workspace:*"` to the dependencies of each app
+that uses it. To add an app, create `apps/<name>/` and add it to
+`pnpm-workspace.yaml`.
 
-## Maintaining
+## Keeping the docs up to date
 
-- New ADRs go in `docs/adr/` — see the `architecture-docs` skill for the format.
-- Infra specs use `type: infrastructure` frontmatter; feature specs use `type: feature`.
-- Postmortems land via the fix PR, named `YYYY-MM-<slug>.md` — never edited after.
-- Runbooks update in the PR that changes the procedure; drills update "Last drilled".
-- The `review-architecture` agent reviews `adr/`, `specs/`, `postmortems/`, and `runbooks/`.
-- `review-docs` reviews READMEs and file headers; it does NOT touch specs or ADRs.
+- New ADRs go in `docs/adr/`, in the format the `architecture-docs` skill
+  (`.opencode/skill/architecture-docs/`) describes.
+- A drill updates its runbook's "Last drilled" line.
+- Two reviewer agents in `.opencode/agent/` cover the docs:
+  `review-architecture` reviews `adr/`, `specs/`, `postmortems/` and
+  `runbooks/`, and `review-docs` reviews READMEs and file headers but never
+  specs or ADRs.

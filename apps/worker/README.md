@@ -1,33 +1,36 @@
-# @project/worker — the background worker
+# @project/worker
 
-A long-running process that polls the jobs queue and processes messages. Runs
-alongside the web app; in production it becomes an Azure Function (Week 12).
+The background process. Locally it's one long-running process with a loop per
+task. In production, a scheduled Container Apps Job runs one round of each
+task every 5 minutes through `src/once.ts`, then exits (ADR 0018).
 
-**Boilerplate:** minimal polling skeleton that logs and discards any message.
-Example branches add typed handlers (thumbnail generation, data processing)
-by matching on `message.type`.
+| Task | Local interval | What it does |
+|---|---|---|
+| Ingest (`src/ingest/`) | 5 min | Turns NWS alerts, NYC 311 requests and MTA subway service alerts into incidents, and pushes new ones to nearby users |
+| Report push (`src/report-push.ts`) | 1 min | Sends any resident-report push the web app missed |
+| Summaries (`src/summaries.ts`) | 5 min | Writes AI summaries for incidents |
+| Expiry (`src/expiry.ts`) | 5 min | Expires resident reports nobody confirmed |
+| SOS email (`src/sos-email.ts`) | 1 min | Emails emergency contacts about a triggered SOS |
 
-## Dependencies
+The local process also polls the `jobs` queue. It handles `sos.triggered`
+messages, and logs and discards anything else.
 
-- `@project/db` — the Prisma client (for writing data)
-- `@project/services` — queue client (polling) and storage (blob upload/download)
-- `@project/log` — pino logger
+It depends on `@project/db`, `@project/services`, `@project/redis`,
+`@project/nearby-push` and `@project/log`. Nothing imports it.
 
-## Consumers
-
-No one imports the worker — it's a standalone entry point.
-
-## Local dev
+## Running it
 
 ```bash
-pnpm worker     # starts the polling loop
+pnpm worker     # starts every loop and the queue poll
 ```
 
-Requires Azurite (the queue) and the database server running. Start everything
-together with `pnpm dev` from the repo root.
+It needs Azurite (for the queue) and the database running. `pnpm dev` from
+the repo root starts everything.
 
-## Adding a handler
+## Adding work
 
-In `src/index.ts`, add a `case` to the `handle()` switch matching on
-`msg.type`. Import the packages you need (`@project/db`, `@project/services`)
-and implement the job logic.
+- For a queue message, add a `case` for its `msg.type` to `handle()` in
+  `src/index.ts`.
+- For a periodic task, start its loop in `src/index.ts` and add a round to
+  `ONCE_ROUNDS` in `src/rounds.ts`. Without the round, production never runs
+  it.

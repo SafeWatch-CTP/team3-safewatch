@@ -1,16 +1,22 @@
-# @project/services — Azure service adapters
+# @project/services
 
-Wraps the Azure SDKs for blob storage (images), queue storage (background jobs),
-and Postgres `LISTEN`/`NOTIFY` (live events). Switches between local emulators
-(Azurite) and production Azure based on environment variables.
+Adapters for every service outside the app's own code and database. The rest
+of the codebase imports from `@project/services` and never from a provider's
+SDK. Most adapters have a local stand-in, used until the environment variable
+for the real service is set.
 
-**Boilerplate:** the queue adapter exposes a generic `enqueue(type, payload)`
-helper. Example branches add typed helpers (`enqueueItemCreated`,
-`enqueueThumbnail`) on top of these primitives.
+| Adapter | File | Set this for the real service | Without it |
+|---|---|---|---|
+| Blob and queue storage | `storage.ts`, `queue.ts` | `AZURE_STORAGE_CONNECTION_STRING` | Azurite, the local emulator `pnpm dev` starts |
+| Live events (Postgres `LISTEN`/`NOTIFY`) | `notify.ts` | `DATABASE_URL`, shared with `@project/db` | The local database |
+| Nearby police and fire facilities | `openstreetmap.ts` | `SAFETY_FACILITIES_OVERPASS_URL` | A fictional NYC sample fixture (ADR 0015) |
+| Address lookup | `geocode.ts` | `GEOCODER_PHOTON_URL` | A bundled NYC fixture (ADR 0016) |
+| Web Push | `web-push.ts` | `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | Push is off (ADR 0017) |
+| Email | `email.ts` | `SMTP_URL`, `EMAIL_FROM` | Email is off (ADR 0020) |
+| AI summaries | `summarize.ts` | `SUMMARY_API_KEY`, `SUMMARY_BASE_URL`, `SUMMARY_MODEL` | A deterministic stand-in summary |
+| Voice transcription | `transcribe.ts` | `SUMMARY_API_KEY`, `SUMMARY_BASE_URL`, `TRANSCRIBE_MODEL` | A stand-in line saying transcription isn't configured |
 
-## Public API
-
-All exports come from `src/index.ts`:
+Everything is exported from `src/index.ts`. The queue, storage and live-event exports in detail:
 
 ### Queue (`src/queue.ts`)
 
@@ -18,6 +24,7 @@ All exports come from `src/index.ts`:
 |---|---|
 | `queueClient()` | Returns an Azure Queue client for the `jobs` queue |
 | `enqueue(type, payload)` | Enqueues a generic job message |
+| `enqueueSosTriggered(alertId)`, `SOS_TRIGGERED_JOB` | The one typed job: an SOS was triggered (`sos.triggered`) |
 | `JobMessage` | Generic type: `{ type: string; [key: string]: unknown }` |
 | `encodeJobMessage(msg)` | Encodes a `JobMessage` as base64 JSON for the wire |
 | `decodeJobMessage(text)` | Decodes a base64 wire message back into a `JobMessage` |
@@ -30,7 +37,7 @@ All exports come from `src/index.ts`:
 | `downloadAttachment(blobName)` | Downloads a blob; returns `{ data, contentType }` or `null` |
 | `storageAvailable()` | Checks whether blob storage is reachable |
 | `safeBlobName(entityId, filename)` | Creates a safe, namespaced blob name from a user-supplied filename |
-| `MAX_ATTACHMENT_BYTES` | 5 MB — the attachment size cap |
+| `MAX_ATTACHMENT_BYTES` | The attachment size cap, 5 MB |
 
 ### Notify (`src/notify.ts`)
 
@@ -41,28 +48,15 @@ All exports come from `src/index.ts`:
 
 ## Dependencies
 
-- `@project/log` — pino logger
-- `@azure/storage-blob` — Azure Blob SDK
-- `@azure/storage-queue` — Azure Queue SDK
-- `pg` — the PostgreSQL client driver (used by `notify.ts` for LISTEN)
+- `@project/log` for logging
+- `@azure/storage-blob` and `@azure/storage-queue`, the Azure SDKs
+- `pg` for `LISTEN` in `notify.ts`
+- `web-push`, `nodemailer` and `openai` for push, email and the AI calls
 
-## Consumers
+`apps/web` and `apps/worker` import it.
 
-- `apps/web` — via `@project/services`
-- `apps/worker` — via `@project/services`
+## Adding an adapter
 
-## The environment variable
-
-```env
-AZURE_STORAGE_CONNECTION_STRING=
-```
-
-Unset → Azurite (local emulator, started by `pnpm dev`). Set → real Azure
-Storage. The `notify.ts` module uses `DATABASE_URL` (shared with `@project/db`).
-
-## When to add a new adapter
-
-A new external service (email, SMS, AI API) gets a new file in `src/` and a
-re-export in `src/index.ts`. Keep the adapter pattern: the file wraps the
-external SDK, exposes a clean async interface, and the rest of the codebase
-never imports the SDK directly.
+A new external service gets its own file in `src/` and a re-export in
+`src/index.ts`. The file wraps the provider's SDK behind a small async
+interface, so nothing else in the codebase imports that SDK.

@@ -1,39 +1,29 @@
-# @project/db-server — the dev-only Postgres host
+# @project/db-server
 
-Starts a real PostgreSQL server as a child process. Exists only in development.
-In production it's replaced by setting `DATABASE_URL` to an Azure Postgres
-instance (Week 10).
+Runs a real PostgreSQL server as a child process, for local development only.
+Production doesn't run it: there, `DATABASE_URL` points at Azure Database for
+PostgreSQL, and the same Prisma client in `@project/db` connects to it with no
+code changes.
 
 ## What it does
 
-- Boots an embedded Postgres from `embedded-postgres` (a native npm package)
-- Owns the `.pgdata/` data directory at the repo root
-- Auto-applies any pending migrations on startup via `@project/db`'s `applyMigrations`
-- Listens on port 5433 by default (configurable via `DB_PORT`)
-- Traps SIGINT/SIGTERM to shut down cleanly
+- Starts Postgres from the `embedded-postgres` npm package, which ships the
+  native binaries.
+- Keeps its data in `.pgdata/` at the repo root.
+- Applies any pending migrations on startup, using `applyMigrations` from
+  `@project/db`.
+- Listens on port 5433, or on `DB_PORT` if it's set.
+- Shuts down cleanly on SIGINT and SIGTERM.
 
-## Dependencies
+It depends on `@project/db` (for `applyMigrations`), `@project/log`,
+`embedded-postgres` and the `pg` driver. Nothing imports it; it's a standalone
+entry point.
 
-- `@project/db` — `applyMigrations` for auto-migration on boot
-- `@project/log` — pino logger
-- `embedded-postgres` — the native Postgres package npm installs for you
-- `pg` — the PostgreSQL client driver
+## Running it
 
-## Consumers
-
-Only developers running the app locally. No code imports from `@project/db-server`
-— it's a standalone entry point.
-
-## Local dev
+`pnpm dev` at the repo root starts it along with everything else. To run only
+the database, in the foreground:
 
 ```bash
-pnpm db:dev      # starts the Postgres server in the foreground
+pnpm db:dev
 ```
-
-This runs automatically via `pnpm dev` from the repo root.
-
-## In production
-
-This entire app is deleted. Azure Database for PostgreSQL replaces it.
-The same Prisma client (`@project/db`) connects to Azure via `DATABASE_URL`
-— no code changes needed.
