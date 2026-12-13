@@ -149,10 +149,14 @@ doesn't lose anything.
 - Scrolling with the mouse wheel over the map scrolls the page; it doesn't
   zoom the map, so the page can't trap the scroll. Zoom uses the zoom
   buttons, `+`/`-` or a pinch.
-- Before facility results arrive, with one or more incidents, the map fits
-  their pins with padding and zooms in no further than level 15. With no
-  incidents, it starts centered on New York City (40.7128, −74.006) at zoom
-  11, and the summary says there are no active incidents. A saved location
+- Before facility results arrive, the map fits the pins that lie inside
+  New York City (south 40.47, west −74.3, north 40.95, east −73.68) with
+  padding and zooms in no further than level 15. Pins outside the city,
+  such as statewide weather alerts, are still drawn and counted, but they
+  don't widen the opening view; the user reaches them by zooming out. With
+  no pin inside the city, the map starts centered on New York City
+  (40.7128, −74.006) at zoom 11; with no incidents at all, the summary also
+  says there are no active incidents. A saved location
   takes precedence over both and decides the opening view: see
   [location-on-map](../location/location-on-map.md).
 - Facility pins are off until the user turns them on (see
@@ -273,6 +277,9 @@ link styles and focus handling are not relied on for this.
 | Key closed, layer left on | The key goes; the pins, the pill and the warning on the pins stay |
 | "Fire station" pressed in the key | Fire station pins go and its row and pill symbol fade; the view does not move |
 | One active incident | One pin; the view zooms to level 15, not closer |
+| Three pins in the city and a weather alert near Buffalo | The view fits the three city pins; the Buffalo pin is on the map but off screen until the user zooms out |
+| Only upstate pins, no saved location | Map centered on NYC at zoom 11; the summary still counts the upstate pins |
+| No saved location; user leaves the Home tab and comes back | The map opens on the same city fit, not on the whole state |
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
@@ -426,6 +433,12 @@ link styles and focus handling are not relied on for this.
   the pin's element, which drops keyboard focus. `mergeIncidents` hands back
   the previous object for every incident whose map fields are unchanged, so
   only the pins that changed are rebuilt.
+- **The opening fit is the city, not every pin.** The weather-alert source
+  covers all of New York State, so fitting every pin opened the map on the
+  whole state, with the city a speck in one corner. The box is the one the
+  facility search uses (`packages/services/src/openstreetmap.ts`); the two
+  are kept in step by hand, because the web app does not import the
+  services package's internals.
 - **The view is set once.** `MapContainer` reads its center, zoom and bounds
   only when it mounts, so new incidents can't refit the map. That is the
   rule, not a side effect: a map that jumped every 15 seconds couldn't be
