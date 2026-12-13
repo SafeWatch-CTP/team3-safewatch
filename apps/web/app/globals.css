@@ -47,10 +47,11 @@
      blue from another at 10px. Depth separated family from everyone else for
      one revision and was dropped: see ADR-0015 for both attempts.
      `deep` is the text, ring and initials color for `tint` and for no other
-     ground — 8.2:1 together, and 1.8:1 against the #fff row, which is the
-     measurement that keeps the badge visible as a badge. */
-  --color-rel-tint: #93c5fd;
-  --color-rel-deep: #172554;
+     ground — 9.6:1 together. The fill is pale enough to be invisible against
+     the #fff row on its own (1.23:1), so the badge carries a 1px `deep`/25
+     edge and that edge is what keeps it a badge. */
+  --color-rel-tint: #e2e8ff;
+  --color-rel-deep: #1d317f;
 
   /* Alert severity — pale, luminous accents that glow against the navy alert
      cards in the feed. These are the one deliberate exception to the
