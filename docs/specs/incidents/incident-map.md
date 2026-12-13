@@ -274,6 +274,13 @@ title and close button are, in view. Leaflet's own panning is switched off
 on every pin and popup, because it only keeps them inside the map's edge,
 which those overlays cover. The pan honours reduced motion.
 
+**Reduced motion.** With `prefers-reduced-motion: reduce`, every move the map
+makes on its own or from its controls is a jump, not a glide: the zoom
+buttons, recentring on the device or a newly saved location, fitting the
+facility pins, and the overlay pan above. Leaflet's gesture animations
+(double-tap and pinch zoom, marker zoom, tile fade) are off for a map opened
+with the setting on.
+
 ## Examples
 
 | State / input | Behavior |
@@ -476,6 +483,5 @@ which those overlays cover. The pan honours reduced motion.
   on (see [nearby-emergency-services](../location/nearby-emergency-services.md)).
 - The Feed tab's 60-second refresh: see [incident-feed](./incident-feed.md).
 - Clustering dense pins, and drawing a search radius: no spec yet.
-- Reduced-motion and forced-colors tuning for map animations and pin
-  colors: no spec yet.
+- Forced-colors tuning for pin colors: no spec yet.
 - The feed cards themselves (layout, severity badge colors): no spec yet.

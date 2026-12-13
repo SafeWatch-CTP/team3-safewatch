@@ -131,6 +131,9 @@ sent to the landing page.
 - The `category` value is validated with `ListRecentIncidentsSchema` against
   the `IncidentCategory` enum. An unknown value is ignored and the unfiltered
   feed is shown; it is not an error page.
+- **Filters.** The filter button beside Refresh (named "Filters") moves focus
+  to the category chips: the selected chip, or "All". The chips form a group
+  named "Filter by category".
 - **Refresh.** The list re-reads every 60 seconds while the browser tab is
   visible, and the "Refresh" button re-reads on demand. A refresh keeps the
   selected category, search term and number of pages already loaded, updates the

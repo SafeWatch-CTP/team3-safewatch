@@ -186,6 +186,8 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 | 768px and up (tablet, desktop) | A rail down the left edge, 160px wide, full height, flush to the window on three sides and square-cornered. Each tab is a row — icon, then label — and SOS sits at the foot under an "Emergency help" caption, 80px across where the dock's is 60px. When the viewport is too short to fit them all, the rail scrolls rather than pushing SOS off-screen | Starts 32px right of the rail, with a 32px right gutter. Each screen states its own width and centers in the space beside the rail |
 | 1024px and up | The same rail | Incident feed: cards in two columns. Contacts: a workspace that fills the space beside the rail |
 
+- **Every page has one `<main>`**, the signed-in map included: its frame is
+  `position: fixed`, so the landmark is a bare `<main>` that adds no box.
 - **One nav, two placements.** The dock and the rail are the same
   `<nav aria-label="Primary">`, with the same links in the same order:
   Home, Feed, Alerts, Contacts, SOS. Only CSS moves it, so Tab order is
@@ -229,8 +231,11 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   draws the outline on the pill with `has-[input:focus-visible]:`.
 - **`focus-visible`, not `focus`** — a mouse click must not light up a ring.
 - **Motion respects `prefers-reduced-motion: reduce`**, which collapses every
-  animation and transition to `0.01ms` in `globals.css`. The spring entrances
-  are the reason this exists.
+  animation and transition to `0.01ms`, and every animation delay to `0s`, in
+  `globals.css`. The spring entrances are the reason this exists; the delay
+  matters because a staggered entrance with `backwards` fill stays invisible
+  for its whole delay. Motion the CSS can't reach (the map's zooms, flights
+  and fits) checks the setting itself and jumps instead.
 - **Decorative imagery is `aria-hidden`**, including every `Icon`. A control
   whose only content is an icon carries an `aria-label` saying what it does,
   not what it looks like.
@@ -331,7 +336,9 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   that screen, followed by `· SafeWatch`. With VoiceOver or TalkBack on,
   moving between tabs in the nav announces the new screen's name.
 - **Reduced-motion pass.** Turn on Reduce Motion in the OS, open the SOS dial
-  and the edit sheet. Neither animates.
+  and the edit sheet. Neither animates, and every SOS tile is visible the
+  moment the dial opens. On the map, the zoom buttons and "Center the map on
+  my location" jump without a glide.
 - **Contrast.** Body and supporting text clear 4.5:1 against the surface
   behind them; text over 24px clears 3:1.
 
