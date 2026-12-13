@@ -109,7 +109,10 @@ A pnpm/Turborepo monorepo in TypeScript:
 
 Locally, Postgres and Azure Storage run as npm-installed stand-ins. In
 production, the app runs on Azure Container Apps against a managed Azure
-Postgres, and the same code just reads a different `DATABASE_URL`.
+Postgres, and the same code just reads a different `DATABASE_URL`. One web
+replica always runs, so nobody waits on a cold start, and the worker is a job
+that starts every 5 minutes, does one round of each task and exits
+([deploy](docs/specs/deploy.md)).
 
 The docs are organized by the question you're asking:
 
