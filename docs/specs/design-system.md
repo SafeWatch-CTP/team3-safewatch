@@ -32,6 +32,8 @@ looks fine in isolation, because the next screen will invent a different one.
 | `--color-surface` | `#ffffff` | rows, fields, chips |
 | `--color-panel` | `#e9edff` | the frosted panel a screen's content sits in |
 | `--color-dial` | `#c7d3ed` | the SOS dial, a step deeper than `panel` |
+| `--color-neutral` | `#f2f2f7` | a label that is neither a control nor an alarm: the community-report pill |
+| `--color-neutral-fg` | `#3a3a3c` | text on `neutral` (10.2:1) |
 | `--color-border` | `#dfe4ff` | hairlines |
 | `--color-fg` | `#0f172a` | body text |
 | `--color-muted` | `#4e5b76` | supporting text |
@@ -221,7 +223,10 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 - **Every interactive element has a visible `focus-visible` style**, as an
   `outline` with `outline-offset-2` — never `ring`, which collides with the
   `box-shadow` stack used for glass and glow. `outline-white` on dark
-  surfaces, `outline-accent` on light.
+  surfaces, `outline-accent` on light. A field's border colour change is not
+  a focus style, and `outline-none` never appears without the outline that
+  replaces it. A composite field (the address bar: an input inside a pill)
+  draws the outline on the pill with `has-[input:focus-visible]:`.
 - **`focus-visible`, not `focus`** — a mouse click must not light up a ring.
 - **Motion respects `prefers-reduced-motion: reduce`**, which collapses every
   animation and transition to `0.01ms` in `globals.css`. The spring entrances
@@ -232,6 +237,32 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 - **A control's accessible name states its effect.** A button opening a
   chooser is labelled for the chooser, with `aria-haspopup="dialog"` — not for
   the action the chooser might lead to.
+- **A control that is busy is `aria-disabled`, not `disabled`.** A
+  `disabled` button drops the keyboard focus it holds, back to the top of the
+  page. A busy control keeps focus, ignores the press in its handler, and is
+  styled with `aria-disabled:`. `disabled` stays for a control that can't act
+  yet and was never pressed (Save with a required field empty).
+- **A control that removes itself hands focus on.** When a press unmounts
+  the button (Try again, Keep, closing a key, the last "Show more"), focus
+  moves to the thing that replaced it: the card that now says "Loading", the
+  button that brings the control back, the first new row. Focus is never left
+  on `<body>`.
+- **Status text goes in a live region that is on the page before the text.**
+  A `role="status"` element that mounts already holding its words, or sits
+  inside `empty:hidden`, is often not read. The region is rendered from the
+  first paint and filled later; where a list swaps in wholesale, `Announce`
+  (`app/_components/announce.tsx`) mounts empty and fills after mount. A
+  filter that changes what is shown says how many results it left.
+- **A control's accessible name contains its visible text**, words in the
+  same order (WCAG 2.5.3), so a voice-control user can say what they see. An
+  `aria-label` may add to the visible words ("Alert contacts. Sends your
+  emergency contacts an SOS"), never replace them. A label that swaps with
+  state ("Edit circle" / "Done") carries the state itself and takes no
+  `aria-pressed`.
+- **Press areas are at least 44 × 44px.** `size-11` / `min-h-11` on the
+  control, or an invisible `after:` margin around a smaller visual (the
+  phone's Edit pill, the map popup's close disc) where the design wants the
+  mark lighter than its target.
 - **Modals are native `<dialog>` opened with `showModal()`.** Focus trapping,
   Escape to close, inertness of the page behind, and the `::backdrop` all come
   from the element. A hand-rolled overlay has to reimplement four behaviours
@@ -258,8 +289,9 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   a contract; until then a screen uses one source or the other rather than
   both for the same idea. Which icon system the app standardizes on is a
   direction worth an ADR, and does not have one yet.
-- **Touch targets are not yet guaranteed 44px.** Call buttons are 40px and tab
-  pills ~36px. Known, deliberate, and not yet fixed.
+- **No accepted exceptions to the 44px rule.** The contact rows' call
+  buttons are 44px and the old Add/Contacts tab pills are gone. A control
+  found under 44px is a defect against the rule above.
 - **Tab-like controls use `aria-pressed`, not the tablist pattern.** The
   Add/Contacts switch is a pair of toggle buttons; it does not expose
   `role="tablist"`/`"tab"`/`"tabpanel"`, so the panel is not programmatically
@@ -280,8 +312,8 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   the palette ceiling above. The debt is the raw hex, not the contrast: every
   text colour there still clears the 4.5:1 rule below against its own fill. It is a known debt, not a licence: a new
   component still takes tokens, and the Feed tab's own restyle is what owes
-  this cleanup. Everything else in `apps/web/app`, the incident detail view
-  and the map popups included, passes.
+  this cleanup. Everything else in `apps/web/app`, the incident detail view,
+  the map popups and the community-report label included, passes.
 - **Keyboard pass.** Tab through `/contacts` from the top: title, tabs, Edit,
   every row, every call button, Log out, the nav, SOS. Every stop shows a visible
   outline. A stop that shows nothing is the defect this drill exists to catch.

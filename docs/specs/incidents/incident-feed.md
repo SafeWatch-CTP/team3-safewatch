@@ -108,7 +108,7 @@ sent to the landing page.
 - The labels are recomputed every 30 seconds without a request.
 - **Filter.** A three-column grid of chips selects one category at a time, in
   this order: Fire, Crime, All / Severe weather, Other, Medical /
-  Traffic hazard, Civil unrest, Uncategorized. Each chip is a link, so the choice is
+  Traffic hazard, Civil unrest, Unknown category. Each chip is a link, so the choice is
   the `category` query parameter (`/incident_feed?category=FIRE`): a filtered
   feed can be linked and survives a reload. The current choice carries
   `aria-current="true"` and is the only chip drawn with a border; colour is
@@ -125,7 +125,9 @@ sent to the landing page.
   so the grid always reads at one size rather than a word at a time.
 - A chip's wording is shortened where the full category name does not fit the
   column — "Weather", "Traffic", "Unrest", "Unknown". The full name is the
-  chip's accessible name, so a screen reader still hears "Uncategorized".
+  chip's accessible name, and it always contains the visible word ("Severe
+  weather", "Unknown category"), so a voice-control user can say what they
+  see.
 - The `category` value is validated with `ListRecentIncidentsSchema` against
   the `IncidentCategory` enum. An unknown value is ignored and the unfiltered
   feed is shown; it is not an error page.

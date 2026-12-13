@@ -55,6 +55,9 @@ is and how far away, and opens the incident when tapped.
   and then unsubscribes the browser. If the request fails, the control stays
   on and shows the error. A `404` (the server doesn't hold this browser for
   this user) counts as already off.
+- While a request is in flight the switch stays focusable and ignores
+  presses (`aria-disabled`). When a press leaves the switch replaced by a
+  message (blocked, unsupported, not set up), focus moves to that message.
 - **When the control is unavailable.** A browser without service workers or
   the Push API is told it can't receive push notifications. When the server
   has no VAPID keys, the control says push isn't set up on this server, and

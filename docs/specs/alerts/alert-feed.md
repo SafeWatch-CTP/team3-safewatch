@@ -51,7 +51,11 @@ when" — the bell in the bottom nav leads there.
   more, a button offers the next 5 and appends them in place. The button
   states how many it will add and disappears once the window is exhausted.
 - Switching windows re-filters the list and returns paging to the first 5, so
-  a count is never carried across a differently sized list.
+  a count is never carried across a differently sized list. The switch says
+  how many alerts the new window holds, or that it holds none, in a status
+  line that is on the page from the first render.
+- Pressing the paging button moves focus to the first row it added, so focus
+  is never lost when the button disappears with the last page.
 - A window holding no alerts says so in words naming that window, rather than
   rendering an empty list.
 - Each row shows: a glyph for its emergency type, the title, the type as a
