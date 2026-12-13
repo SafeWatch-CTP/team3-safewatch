@@ -30,12 +30,15 @@ export const TILE_LABEL: Record<SosTileState, string> = {
   resolving: "Marking…",
 };
 
+// Each spoken name starts with the words on the tile, so "tap Alert
+// contacts" works with voice control (WCAG 2.5.3); the rest is the detail a
+// screen reader adds.
 export const TILE_ARIA: Record<SosTileState, string> = {
   checking: "Checking whether an SOS is already active",
-  idle: "Alert my emergency contacts. Takes two taps.",
-  armed: "Tap again to alert your emergency contacts",
-  sending: "Alerting your emergency contacts",
-  active: "Mark yourself safe and resolve this SOS",
+  idle: "Alert contacts. Sends your emergency contacts an SOS; takes two taps.",
+  armed: "Tap again to send your SOS to your emergency contacts",
+  sending: "Sending your SOS to your emergency contacts",
+  active: "Mark safe. Resolves your active SOS.",
   resolving: "Marking you safe",
 };
 

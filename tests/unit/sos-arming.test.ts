@@ -70,6 +70,15 @@ describe("the tile's words", () => {
     }
   });
 
+  it("starts every screen-reader line with the words on the tile, so voice control can name it", () => {
+    const states: SosTileState[] = ["checking", "idle", "armed", "sending", "active", "resolving"];
+
+    for (const state of states) {
+      const visible = TILE_LABEL[state].replace(/…$/, "").toLowerCase();
+      expect(TILE_ARIA[state].toLowerCase().startsWith(visible), `${state}: "${TILE_ARIA[state]}"`).toBe(true);
+    }
+  });
+
   it("says what resolving did and did not do to the contacts", () => {
     expect(RESOLVED_MESSAGE).toContain("marked safe");
     expect(RESOLVED_MESSAGE).toContain("not emailed again");
