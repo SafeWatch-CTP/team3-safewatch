@@ -10,7 +10,7 @@ the app is closed: one notification that says what happened, how serious it
 is and how far away, and opens the incident when tapped.
 
 ## Where it lives
-- `apps/web/app/alerts/push-toggle.tsx`: the on/off control at the top of `/alerts`
+- `apps/web/app/alerts/push-toggle.tsx`: the on/off switch beside the `/alerts` title
 - `apps/web/app/alerts/push-subscription.ts`: the browser side (permission,
   service worker, subscribe, unsubscribe, resync) and its two requests
 - `apps/web/public/sw.js`: the service worker that shows a push and opens
@@ -41,23 +41,25 @@ is and how far away, and opens the incident when tapped.
   (`pnpm dev`)
 
 ## Behavior
-- **Turning push on.** On `/alerts`, a signed-in user presses **Turn on**.
+- **Turning push on.** On `/alerts`, a signed-in user turns on the **Push**
+  switch beside the title (named "Push notifications" for screen readers).
   The browser asks for notification permission. When it is granted, the page
   registers `/sw.js`, subscribes with the server's VAPID public key and sends
-  the subscription to `PUT /api/v1/push/subscription`. The control then
-  reads **On for this browser** with a **Turn off** button.
+  the subscription to `PUT /api/v1/push/subscription`. The switch then
+  reads on.
 - **Denying permission.** If permission is denied, the control says
   notifications are blocked for this site and how to allow them. If the
   prompt is dismissed, the control stays off. Nothing else in the app
   changes.
-- **Turning push off.** **Turn off** sends `DELETE /api/v1/push/subscription`
+- **Turning push off.** Turning the switch off sends `DELETE /api/v1/push/subscription`
   and then unsubscribes the browser. If the request fails, the control stays
   on and shows the error. A `404` (the server doesn't hold this browser for
   this user) counts as already off.
 - **When the control is unavailable.** A browser without service workers or
   the Push API is told it can't receive push notifications. When the server
   has no VAPID keys, the control says push isn't set up on this server, and
-  no subscription is possible.
+  no subscription is possible. In these cases, and when permission is
+  denied, the switch is hidden and the message shows under the title.
 - **Resync.** When `/alerts` loads in a browser that already has permission
   and a subscription, it sends that subscription again with `PUT`. That
   refreshes the keys and makes the signed-in user its owner. A subscription
@@ -254,7 +256,7 @@ is and how far away, and opens the incident when tapped.
      in the last 72 hours and not yet closed. Only such a record comes back
      as a new incident and pushes. Sign in, and save a location on the home
      page within 1 mile of it.
-  2. On `/alerts`, press **Turn on** and allow notifications.
+  2. On `/alerts`, turn on the **Push** switch and allow notifications.
   3. Delete that incident's row (`pnpm --filter @project/db exec prisma
      studio`). Within one ingest cycle (5 min), the worker ingests it again
      as new, and a notification arrives.

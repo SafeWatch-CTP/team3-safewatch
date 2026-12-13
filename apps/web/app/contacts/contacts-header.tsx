@@ -20,9 +20,7 @@ import {Icon} from '@/components/icon';
 export function ContactsHeader({adding, editMode, onEdit}: {adding: boolean; editMode: boolean; onEdit: () => void}) {
     return (
         <header className= "mb-2 shrink-0">
-            {/* The button shares a row with the title alone. Aligning it
-                against the title-plus-subtitle block centered it on the block
-                and left it hanging below the line it belongs to. */}
+            {/* The button shares a row with the title so it centers on that line. */}
             <div className= "flex items-center justify-between gap-3">
                 <h1 className= "font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-fg">
                     {adding ? (
@@ -54,8 +52,6 @@ export function ContactsHeader({adding, editMode, onEdit}: {adding: boolean; edi
                     </button>
                 )}
             </div>
-
-            <p className= "mt-2 text-sm font-medium leading-[1.5] text-fg/75">{adding ? "Someone you trust, ready when it matters." : editMode ? "Tap a contact to edit it." : "Who we call when you press SOS."}</p>
         </header>
     )
 }
