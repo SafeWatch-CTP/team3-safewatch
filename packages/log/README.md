@@ -1,35 +1,22 @@
-# @project/log — shared logger
+# @project/log
 
-A thin wrapper around pino. Every package and app imports from here instead of
-instantiating their own logger — one format, one level, one place to configure.
+The shared logger, a thin wrapper around pino. Every app and package imports
+`log` from here, so there's one log format and one place to set the level.
 
-## Public API
+`log` is a pino logger: call `log.info(...)`, `log.warn(...)`, `log.error(...)`
+or `log.debug(...)`. Pass the structured fields first and the message second:
 
-| Export | What it is |
-|---|---|
-| `log` | A pino logger instance. Use `log.info(...)`, `log.warn(...)`, `log.error(...)`, `log.debug(...)`. |
+```ts
+log.info({ itemId, userId }, "item created");
+```
 
-## Dependencies
-
-- `pino` — fast, low-overhead Node.js logger
-
-## Consumers
-
-Every package and app. This is the lowest-level package — nothing depends on it.
-
-## Configuration
+It writes JSON to stdout everywhere and adds the active OpenTelemetry trace id
+when there is one. Set the level with:
 
 ```env
 LOG_LEVEL=debug       # default: debug in dev, info in production
 ```
 
-The logger writes structured JSON to stdout in all environments.
-
-## Adding a new package
-
-If you create a new package that needs logging, add `@project/log` as a
-workspace dependency. Use `log.info(...)` with a structured first argument
-(object) and a human-readable second argument (string message):
-```ts
-log.info({ itemId, userId }, "item created");
-```
+It depends only on `pino` and the OpenTelemetry API, so any package can use
+it without pulling in anything else. A new package that needs logging adds
+`@project/log` as a workspace dependency.

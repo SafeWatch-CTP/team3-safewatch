@@ -1,29 +1,23 @@
-# @project/domain — web-only domain logic
+# @project/domain
 
-Zod validation schemas and database queries. Used only by the web app — the
-worker has no reason to validate user input or run web-queries.
+The Zod schemas that validate requests, and the database queries the web app
+runs. Only `apps/web` imports this package (ADR 0009).
 
-**Boilerplate:** empty barrel. Example branches add their own schemas and
-query functions here, following the web-only convention.
+Everything is exported from `src/index.ts`. The code is split by model:
 
-## Public API
+- `src/zod_schemas/` has one file of schemas and their inferred types per
+  area: users, incidents, contacts, alerts, location, push and transcription.
+- `src/queries/` has the matching Prisma queries, plus `incident-marks.ts`
+  for the "Still there" answers.
+- `src/geo.ts` has the straight-line distance formula, shared by the browser and the server.
 
-All exports come from `src/index.ts`. Currently empty — example branches
-export their schemas and queries from here.
+It depends on `@project/db` for the client and on `zod`.
 
-## Dependencies
+## Why only the web app uses it
 
-- `@project/db` — the Prisma client (for queries)
-- `zod` — validation schemas
-
-## Consumers
-
-- `apps/web` — via `@project/domain`
-
-## Why web-only
-
-The worker gets its data from queue messages and writes results via Prisma
-directly. It doesn't need Zod validation (the web app already validated) or
-the higher-level query API (it does its own specific reads and writes).
-Keeping these in a web-only package makes the boundary explicit — the worker
-literally cannot import `@project/domain` — and prevents accidental coupling.
+The worker gets its data from public feeds, queue messages and its own
+database reads, and writes with Prisma directly. Input from users always
+arrives through the web app, which has already validated it, so the worker
+has no use for these schemas or queries. Keeping them in a package the worker
+doesn't depend on makes that boundary explicit: the worker can't import
+`@project/domain`.

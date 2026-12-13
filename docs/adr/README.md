@@ -1,8 +1,8 @@
-# Architecture Decision Records
+# Architecture decision records
 
-Every ADR captures one decision: context, chosen option, and known tradeoffs.
-ADRs are immutable once accepted — to change a decision, write a new ADR
-that supersedes the old one.
+Each ADR records one decision: the context, the option chosen, and its known
+tradeoffs. An accepted ADR is never edited. To change a decision, write a new
+ADR that supersedes it.
 
 ## Index
 
