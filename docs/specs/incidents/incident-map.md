@@ -261,7 +261,10 @@ doesn't lose anything.
 | Enter | "Full report" | Opens that incident's detail page, with its timeline |
 
 Every focusable part of the map shows a visible focus ring. Leaflet's own
-link styles and focus handling are not relied on for this.
+link styles and focus handling are not relied on for this. A ring is drawn
+where nothing clips it: the map's own ring and the zoom buttons' rings sit
+just inside their edges, because the map's frame and the zoom panel both cut
+off anything drawn outside them.
 
 ## Examples
 

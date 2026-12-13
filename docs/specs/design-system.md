@@ -207,6 +207,12 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   rounded.
 - **No horizontal scrolling from 360px up, on any screen.** A fixed-width
   element wider than 328px (360px minus the gutters) is a defect.
+- **Every screen names itself in its title**, as `<Screen> · SafeWatch`:
+  `Map`, `Incident feed`, `Incident details`, `Alerts`, `Contacts` and
+  `Complete your profile`. The signed-out landing page is plain
+  `SafeWatch`. Screen readers announce the title on each navigation, so a
+  title shared by every screen tells the user nothing about where they
+  landed.
 - **Breakpoints are Tailwind's defaults** (`md`, `lg`). There are no custom
   breakpoint tokens; `--container-phone` is the one width token.
 
@@ -267,10 +273,12 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   apps/web/components` returns nothing — no component carries a raw hex.
   **This check currently fails**, in the Feed tab only:
   `incident_feed/incident-card.tsx`, `incident_feed/incident-feed-list.tsx`,
+  `incident_feed/incident-feed-cards.tsx`,
   `incident_feed/categories/CategoryButton.tsx`,
   `incident_feed/feed-refresh.tsx` and `incident_feed/page.tsx` carry raw hex
   for severity fills, chip colors and card shadows, including hues outside
-  the palette ceiling above. It is a known debt, not a licence: a new
+  the palette ceiling above. The debt is the raw hex, not the contrast: every
+  text colour there still clears the 4.5:1 rule below against its own fill. It is a known debt, not a licence: a new
   component still takes tokens, and the Feed tab's own restyle is what owes
   this cleanup. Everything else in `apps/web/app`, the incident detail view
   and the map popups included, passes.
@@ -287,6 +295,9 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   rail's tabs and SOS. Every stop shows an outline. The nav comes after the
   page content in Tab order at every width; Shift+Tab from the top reaches it
   first.
+- **Title pass.** Visit each screen and read the browser tab: it names
+  that screen, followed by `· SafeWatch`. With VoiceOver or TalkBack on,
+  moving between tabs in the nav announces the new screen's name.
 - **Reduced-motion pass.** Turn on Reduce Motion in the OS, open the SOS dial
   and the edit sheet. Neither animates.
 - **Contrast.** Body and supporting text clear 4.5:1 against the surface

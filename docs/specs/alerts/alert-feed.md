@@ -60,9 +60,13 @@ when" — the bell in the bottom nav leads there.
 - Arrival time is relative: under a minute is `just now`, then `Nm ago`,
   `Nh ago`, and `Nd ago` past 24 hours. The row also carries the exact
   timestamp in a machine-readable `datetime`.
-- Severity is carried by color — a badge filled with that severity's hue,
-  a card border in the same hue, and a soft glow beneath the card — and, because the pill is spent on the type, also by text
-  only a screen reader reads.
+- Severity is a word on the row, `Emergency`, `Critical`, `Warning` or
+  `Info`, printed in the body text colour before the arrival time
+  (`Critical · 8m ago`). Color repeats it: a badge filled with that
+  severity's hue, a card border in the same hue, and a soft glow beneath the
+  card. The color is never the only cue, because the hues are too close to
+  tell apart (emergency and critical fills are 1.07:1) and a colour-blind
+  reader cannot separate them.
 - Nothing on a row is interactive: the feed is read-only.
 
 ## Examples
@@ -72,6 +76,7 @@ when" — the bell in the bottom nav leads there.
 | No session | Redirected to `/`; a cookieless request answers `307` |
 | Another user has alerts; this user has none | "No alerts in the last 24 hours." |
 | A nearby push for a `FIRE` incident reached this user 8 minutes ago | One row, pill `FIRE`, `8m ago` |
+| A `CRITICAL` alert and an `EMERGENCY` alert, viewed in grayscale | Each row still says its level in words: `Critical · …` and `Emergency · …` |
 | Default window, 5 alerts within 24h | 5 rows, newest first, no paging button |
 | Default window, 9 alerts within 24h | 5 rows and a button offering 4 more |
 | That button is pressed | The remaining 4 append; the button disappears |
@@ -137,8 +142,10 @@ when" — the bell in the bottom nav leads there.
   exception to the single-hue palette, named in
   [design-system](../design-system.md). The hues are used for the badge fill,
   the card's border and its glow — never for text, so a pale color never has to pass a contrast bar
-  it would fail. Severity is additionally exposed as screen-reader-only text,
-  because the pill carries the type instead.
+  it would fail. Severity is printed as a word beside the arrival time rather
+  than in the pill, because the pill carries the type; screen-reader-only
+  text was tried first and left sighted colour-blind readers with only the
+  hue.
 - **Body text is never truncated.** Clamping would compact the rows, but with
   no alert detail view there would be no way to read the rest, and a safety
   alert that is half-readable is worse than a longer row.

@@ -24,6 +24,11 @@ A user in danger needs one reachable control that tells every person on their em
 - Sending asks the browser for the device location first, then POSTs those coordinates to `/api/v1/alerts`. No message is sent; the body is the coordinates only.
 - The outcome is written into the dial as one line of text, in an `aria-live="polite"` region so a screen reader announces it: the number
   of contacts alerted on success, or a specific reason on failure. The dial stays open; only `Cancel` closes it.
+- Every control's spoken name starts with the words printed on it, so a
+  voice-control user can say what they see: the button is `SOS: emergency
+  options`, and the tile's name for each state begins with its label
+  (`Alert contacts. Sends your emergency contacts an SOS; takes two taps.`,
+  `Tap again to send…`, `Mark safe. Resolves your active SOS.`).
 - Opening the dial moves focus to its `Emergency` heading, not to the
   first tile. The first tile is a `tel:` link to 911, so focus there would
   put a call one stray double-tap or Enter away. From the heading, a screen

@@ -49,7 +49,10 @@ the user types.
 - The field's label is "Street address", visually hidden because the field
   is the only one in the bar; its placeholder is an example address. A
   submit button named "Find" is in the DOM but visually hidden, so the
-  control still submits from the keyboard.
+  control still submits from the keyboard. It is out of the Tab order:
+  Enter in the field submits, and Tab from the field goes straight to "Use
+  my location", so a sighted keyboard user never lands on a stop they
+  cannot see.
 - The map's own location pin carries a "Change location" button. There is no
   panel for it to open, so it moves the cursor into this field; see
   [location-on-map](./location-on-map.md).
