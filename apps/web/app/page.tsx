@@ -7,8 +7,15 @@ import { profileCompletionRedirect } from "./_components/profile-access";
 import { MapScreen, MapScreenSkeleton } from "./_components/map-screen";
 import { toMapIncident } from "./_components/incident-map-model";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+// Signed in, this is the map; signed out, the landing page keeps the bare name.
+export async function generateMetadata(): Promise<Metadata> {
+  const session = await auth();
+  return { title: session?.user ? "Map" : { absolute: "SafeWatch" } };
+}
 
 export default async function Home({
   searchParams,

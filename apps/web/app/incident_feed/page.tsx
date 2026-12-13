@@ -24,6 +24,8 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["600", "800"] }
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Incident feed" };
+
 export default async function IncidentsPage({
   searchParams,
 }: {

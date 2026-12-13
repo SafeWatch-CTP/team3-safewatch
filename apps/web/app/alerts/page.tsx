@@ -23,6 +23,8 @@ import {PushToggle} from './push-toggle';
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Alerts" };
+
 export default async function AlertsPage() {
     let userId: string;
     try {

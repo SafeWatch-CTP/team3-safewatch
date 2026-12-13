@@ -8,8 +8,10 @@ import {BottomNav} from "@/components/bottom-nav";
 const jetbrains = JetBrains_Mono({subsets: ["latin"], variable: "--font-jetbrains"});
 const sora = Sora({subsets: ["latin"], variable: "--font-sora"});
 
+// Each screen sets its own title through the template (design-system.md,
+// "The page shell"); a screen that sets none falls back to plain SafeWatch.
 export const metadata: Metadata = {
-  title: "SafeWatch",
+  title: { default: "SafeWatch", template: "%s · SafeWatch" },
   description: "Stay connected to local safety alerts and emergency support.",
 };
 

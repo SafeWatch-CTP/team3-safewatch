@@ -27,6 +27,8 @@ import {ContactsToggle} from './contacts-toggle';
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Contacts" };
+
 export default async function ContactsPage() {
     let userId: string;
     try {

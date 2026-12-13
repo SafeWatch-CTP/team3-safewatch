@@ -44,6 +44,8 @@ function splitAddress(address: string | null | undefined) {
 
 const sectionLabel = "text-xs font-semibold uppercase tracking-wider text-muted";
 
+export const metadata = { title: "Incident details" };
+
 export default async function IncidentDetailPage({
   params,
   searchParams,
