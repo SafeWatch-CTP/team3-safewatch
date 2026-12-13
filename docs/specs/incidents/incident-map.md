@@ -266,6 +266,14 @@ where nothing clips it: the map's own ring and the zoom buttons' rings sit
 just inside their edges, because the map's frame and the zoom panel both cut
 off anything drawn outside them.
 
+**Kept clear of the overlays.** The location bar floats over the top of the
+map and, on phones, the nav dock over its bottom. A pin that takes focus is
+panned until it sits at least 8px clear of both, and so is a popup once it
+has drawn; a popup taller than the clear space keeps its top, where its
+title and close button are, in view. Leaflet's own panning is switched off
+on every pin and popup, because it only keeps them inside the map's edge,
+which those overlays cover. The pan honours reduced motion.
+
 ## Examples
 
 | State / input | Behavior |
@@ -276,6 +284,8 @@ off anything drawn outside them.
 | Key closed, layer left on | The key goes; the pins, the pill and the warning on the pins stay |
 | "Fire station" pressed in the key | Fire station pins go and its row and pill symbol fade; the view does not move |
 | One active incident | One pin; the view zooms to level 15, not closer |
+| Tab reaches a pin hidden under the nav dock | The map pans until the pin sits clear above the dock |
+| A pin near the top edge is opened | The map pans until the popup's top sits below the location bar |
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
@@ -312,6 +322,8 @@ off anything drawn outside them.
 | `GET /api/v1/incidents` signed in | `200`; the same ids in the same order as the page load, each with only the map's fields (no `description`) |
 
 ## Verify
+- `pnpm vitest run tests/unit/incident-map-model.test.ts` covers how far the
+  overlays cover the map and the pan that clears a pin or popup of them.
 - `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity and
   facility styles (distinct colors, severity letters and facility symbols,
   no facility symbol reused from an incident category, 4.5:1 contrast with
@@ -357,6 +369,10 @@ off anything drawn outside them.
 - With `pnpm dev` running and incidents seeded, at `http://localhost:3000`:
   - **Keyboard only, mouse in a drawer:** walk the table above row by row.
     After every row, check where focus ended up.
+  - **Overlays, on a 390px-wide phone:** pan so a pin sits under the nav
+    dock, then Tab to it: the map moves it up into view. Open a pin near the
+    top edge: the popup's title and close button end below the location
+    bar, not under it.
   - **Screen reader (NVDA or VoiceOver):** Tab to a pin and confirm it's read
     as "Critical severity: <title>, button". Open it and confirm the title
     is read as a heading. Press Escape and confirm focus is back on the pin.

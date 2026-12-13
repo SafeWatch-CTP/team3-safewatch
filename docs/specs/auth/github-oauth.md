@@ -33,6 +33,9 @@ prefill available profile details.
   sideways, 200% zoom, a 320px-wide viewport), and its content clears the
   bottom nav dock on phones and the rail from 768px, so "Continue to App"
   can always be reached and is never under the nav.
+- The `/signup` fields keep the same fill and text colour in every state:
+  in dark mode, typed text stays light on the dark field after a failed
+  submit, and only the border turns red.
 - `/signup` is available only to signed-in users who still need a phone number.
   The form is prefilled with the GitHub name when available and updates the
   session user's name and phone through `PATCH /api/user/profile`.
@@ -60,6 +63,7 @@ prefill available profile details.
 | A returning user has no phone number | The user reaches `/signup` to complete their profile. |
 | A signed-out user opens `/signup` | The user is returned to the landing page. |
 | A user with a phone number opens `/signup` | The user is returned to the dashboard. |
+| `/signup` in dark mode, submitted with an invalid phone number | The typed number stays readable, light on the dark field; the border turns red and the error shows below |
 | `/signup` on a phone held sideways, or at 200% zoom | The page scrolls; the heading and "Continue to App" are both reachable and neither sits under the nav. |
 | A signed-in user chooses “로그아웃” | The session ends and the user returns to the landing page. |
 | Profile completion uses an existing phone number | The API returns 409 and leaves both accounts unchanged. |
