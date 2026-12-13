@@ -36,9 +36,9 @@ doesn't lose anything.
 - `apps/web/app/globals.css`: pin, focus-ring and popup styles
 - `docs/specs/incidents/incident-pin.md`: the pin itself, its colors, its
   category glyphs and its severity badge
-- `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` returns
-  optional `latitude` and `longitude`; the page and refresh route keep only
-  incidents that have both coordinates
+- `packages/domain/src/queries/incidents.ts`: `listMapIncidents`, the 50
+  newest open incidents that have both coordinates, read by the page and the
+  refresh route
 - `apps/web/app/api/v1/incidents/route.ts`: `GET`, the map's refresh read
 - `apps/web/app/_components/incident-map-model.ts`: `toMapIncident`, the
   fields the map receives, shared by the page and `GET`; and
@@ -55,9 +55,11 @@ doesn't lose anything.
 
 ## Behavior
 **Data**
-- Incident pins show the located incidents from the Feed tab's
-  `listRecentIncidents()` result, in the same order. A feed incident with no
-  coordinates has no pin. Nearby emergency services are a separate
+- Incident pins show the 50 newest open incidents that have both
+  coordinates, newest first: `listMapIncidents()`. These are the same
+  incidents, in the same order, as the Feed tab with its location-less
+  incidents taken out. A feed incident with no coordinates has no pin, and it
+  never takes one of the 50 places. Nearby emergency services are a separate
   map layer described in
   [nearby-emergency-services](../location/nearby-emergency-services.md).
 - The page sends the client only the fields the map uses: `id`, `title`,
@@ -71,8 +73,8 @@ doesn't lose anything.
   incidents every **15 seconds** with `GET /api/v1/incidents`, and updates
   the pins to match:
   - an incident that is new since the last read gets a pin;
-  - an incident that is gone (resolved, expired, or past the 50 newest)
-    loses its pin;
+  - an incident that is gone (resolved, expired, or past the 50 newest
+    located incidents) loses its pin;
   - an incident whose title, status, severity, category, address or
     position changed has its pin and popup updated in place;
   - an unchanged incident keeps the same pin element, so a pin that has
@@ -96,9 +98,8 @@ doesn't lose anything.
   no message. A `401` means the session ended: the map stops polling and
   keeps its pins until the page is reloaded.
 - **`GET /api/v1/incidents`** answers `200 { incidents }`, where `incidents`
-  is the same located list the page loads with: `listRecentIncidents()`
-  filtered to rows with both coordinates, in the same order, with each item
-  cut to the same fields by `toMapIncident`. A
+  is the same list the page loads with, `listMapIncidents()`, in the same
+  order, with each item cut to the same fields by `toMapIncident`. A
   signed-out request answers `401 UNAUTHORIZED`. A failed read answers
   `500 INTERNAL_ERROR`. Errors use the one shape
   `{ error: { code, message } }`, and no raw error reaches the client. The
@@ -267,6 +268,7 @@ link styles and focus handling are not relied on for this.
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
 | An active MTA alert has no reliable stop coordinates | It remains in the Feed tab but has no map pin |
+| 50 open MTA alerts without coordinates are newer than an open, located 311 incident | The 311 incident still has its pin; the alerts stay in the Feed tab only |
 | An active MTA alert maps to one known stop | Its pin and popup show its MTA source label |
 | Tab to a pin, press Space | Popup opens; screen reader says the title heading |
 | An ACTIVE incident reported 20 minutes ago | Its popup's small print reads "Active · Reported 20 min ago" |
@@ -320,8 +322,10 @@ link styles and focus handling are not relied on for this.
   makes no request while hidden, refreshes once on return, never overlaps
   two reads, keeps the last list on a failure and stops on `401`.
 - `pnpm vitest run tests/integration/map-incidents-route.test.ts`: `GET`
-  answers `401` signed out, returns the located ids in the same order as
-  `listRecentIncidents()`, and returns no `description`.
+  answers `401` signed out, returns the same ids in the same order as
+  `listMapIncidents()`, which is the feed order without location-less
+  incidents, returns no `description`, and still returns an older located
+  incident when 50 newer ones have no coordinates.
 - **Refresh drill** (two browsers, signed in as different users, `pnpm dev`
   running):
   1. Leave the map open in browser A. In browser B, file a report. The pin
@@ -354,12 +358,17 @@ link styles and focus handling are not relied on for this.
     retry card appears; restart it and press "Try again".
 
 ## Constraints & decisions
-- The map uses `listRecentIncidents` (city-wide, at most 50 items, newest
-  first) and drops rows without coordinates, not the nearby route. That way
-  it works on a fresh clone without Upstash and follows the Feed tab's order.
-  Switching to
+- The map uses `listMapIncidents` (city-wide, at most 50 items, newest
+  first), not the nearby route. That way it works on a fresh clone without
+  Upstash and follows the Feed tab's order. Switching to
   `/api/v1/incidents/nearby` around the user's location is a behavior change
   to this spec.
+- **The coordinate filter runs in the query, before the 50-item limit.**
+  Most MTA alerts have no coordinates, and there can be over a hundred open
+  at once. Taking the feed's 50 newest and dropping the location-less ones
+  afterwards let those alerts fill every place and left the map empty while
+  pinnable incidents existed. The map and the Feed tab therefore read
+  separate queries that share one order and one row shape.
 - The Feed tab is the text alternative for the map, reached by the skip
   link. Information shown only on the map would break that, so a popup shows
   only data a feed card also shows: its address, category, severity and
