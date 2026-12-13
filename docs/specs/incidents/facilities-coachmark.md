@@ -17,7 +17,7 @@ immediately; it does not come back for the rest of the session.
 - `apps/web/app/_components/map-screen.tsx`: renders the dialog over the map
 - `apps/web/app/_components/recent-addresses.ts`: `AddressStorage`, the
   storage shape a test can fake, already used by the recent-address list
-- `apps/web/app/globals.css`: the backdrop
+- `apps/web/app/globals.css`: the entrance animation
 
 ## Behavior
 **When it opens**
@@ -41,8 +41,11 @@ immediately; it does not come back for the rest of the session.
   lands on next. The placement is the same at every width.
 
 **Dismissing it, and the map afterwards**
-- The close button, Escape, and a click or tap anywhere outside the dialog
-  all close it. Any of the three records the dismissal for the session.
+- The close button, Escape, and a touch or click anywhere outside the
+  bubble all close it, including a finger that lands on the map and starts
+  to drag. Any of the three records the dismissal for the session.
+- The map behind is not dimmed. The backdrop is transparent, so the map stays
+  fully visible while the hint is open.
 - Once closed, the map is fully interactive again: pan, zoom, the pins, the
   location panel, and the P/F/E control itself.
 - It is a modal `<dialog>` opened with `showModal()`, so while it is open the
@@ -62,6 +65,7 @@ immediately; it does not come back for the rest of the session.
 | Press the close button | Dialog closes; the map is interactive and the P/F/E control works |
 | Press Escape | Same as the close button, dismissal recorded |
 | Click the map behind the dialog | Dialog closes; that click does not also pan the map or open a pin |
+| Put a finger on the map and drag | Dialog closes on the first touch; that drag does not pan the map |
 | Tab while it is open | Focus stays inside the dialog; it cannot reach the map's controls |
 | `sessionStorage` throws (private mode) | The dialog opens and closes normally; no error reaches the user |
 | Reduced motion is on | The dialog appears without the entrance transition |
@@ -75,7 +79,8 @@ immediately; it does not come back for the rest of the session.
   - Open a new tab: the dialog is there. Reload: it is not. Close the tab and
     reopen the app: it is back.
   - Click the map behind it: it closes, and the map did not pan under the
-    click.
+    click. On a phone, start dragging the map instead: it closes on the
+    first touch.
   - **Keyboard only:** with the dialog open, Tab repeatedly and confirm focus
     never leaves it; press Escape and confirm focus lands back on the map and
     the map's own arrow-key panning works.
@@ -97,6 +102,14 @@ immediately; it does not come back for the rest of the session.
   contract for dialogs in [design-system](../design-system.md), and it is
   what makes "click anywhere to carry on" safe: the click that dismisses the
   dialog cannot also drag the map or open an incident pin.
+- Dismissal listens for `pointerdown`, not `click`. A finger that lands on
+  the map and starts to pan never produces a click, so a click listener left
+  the hint open under every drag. The dialog stays mounted once closed,
+  because unmounting it mid-touch would hand the rest of that touch to the
+  map.
+- No dimmed backdrop. The hint is one line about one control, and darkening
+  the whole map for it made the screen read as blocked rather than
+  annotated.
 - The body text says "Tap here", but the control it points at is inert while
   the modal is open, so the first tap dismisses and the second opens the
   layer. This is a known cost of making it modal. The alternative — a
