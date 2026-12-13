@@ -414,3 +414,43 @@ export function initialView(
     ],
   };
 }
+// docs/specs/incidents/incident-map.md, "Kept clear of the overlays".
+// Screen boxes, as getBoundingClientRect gives them.
+export type Box = { top: number; right: number; bottom: number; left: number };
+export type Insets = Box;
+
+// How far the overlays floating over the map (the location bar, the nav)
+// cover it, measured in from each edge. A band wider than it is tall covers
+// the top or bottom edge nearest its middle; a taller one, the left or right.
+export function overlayInsets(frame: Box, overlays: Box[]): Insets {
+  const insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  for (const overlay of overlays) {
+    const top = Math.max(overlay.top, frame.top);
+    const bottom = Math.min(overlay.bottom, frame.bottom);
+    const left = Math.max(overlay.left, frame.left);
+    const right = Math.min(overlay.right, frame.right);
+    if (right <= left || bottom <= top) continue; // not over the map
+    if (right - left >= bottom - top) {
+      if ((top + bottom) / 2 < (frame.top + frame.bottom) / 2) insets.top = Math.max(insets.top, bottom - frame.top);
+      else insets.bottom = Math.max(insets.bottom, frame.bottom - top);
+    } else if ((left + right) / 2 < (frame.left + frame.right) / 2) {
+      insets.left = Math.max(insets.left, right - frame.left);
+    } else {
+      insets.right = Math.max(insets.right, frame.right - left);
+    }
+  }
+  return insets;
+}
+
+// The map.panBy offset that brings `target` inside the map, clear of the
+// insets by `margin`. When the target is taller or wider than the clear
+// space, its top and left edges win: a popup's title and close button are
+// at its top.
+export function panToClear(target: Box, frame: Box, insets: Insets, margin = 8): { dx: number; dy: number } {
+  const axis = (start: number, end: number, low: number, high: number) =>
+    start < low ? start - low : end > high ? Math.min(end - high, start - low) : 0;
+  return {
+    dx: axis(target.left, target.right, frame.left + insets.left + margin, frame.right - insets.right - margin),
+    dy: axis(target.top, target.bottom, frame.top + insets.top + margin, frame.bottom - insets.bottom - margin),
+  };
+}

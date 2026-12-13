@@ -11,6 +11,8 @@ import {
   FACILITY_PIN,
   facilityGlyphSvg,
   filterFacilities,
+  overlayInsets,
+  panToClear,
   SEVERITY_ORDER,
   SEVERITY_PIN,
   categoryLabel,
@@ -397,5 +399,49 @@ describe("refreshing the pins", () => {
     expect(isMapIncidentList([{ ...incident("a"), latitude: "40.7" }])).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), sourceLabel: "nyc311" }])).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), id: 7 }])).toBe(false);
+  });
+});
+
+// docs/specs/incidents/incident-map.md, "Kept clear of the overlays"
+describe("keeping a focused pin or an open popup clear of the overlays", () => {
+  // A 390x844 phone map, a location bar across the top and the nav dock
+  // across the bottom.
+  const frame = { top: 0, left: 0, right: 390, bottom: 844 };
+  const bar = { top: 12, left: 12, right: 378, bottom: 66 };
+  const dock = { top: 755, left: 12, right: 378, bottom: 832 };
+
+  it("measures the bar from the top edge and the dock from the bottom", () => {
+    expect(overlayInsets(frame, [bar, dock])).toEqual({ top: 66, right: 0, bottom: 89, left: 0 });
+  });
+
+  it("counts a full-height rail as covering the left edge, not the top", () => {
+    const rail = { top: 0, left: -40, right: 40, bottom: 844 };
+    expect(overlayInsets(frame, [rail])).toEqual({ top: 0, right: 0, bottom: 0, left: 40 });
+  });
+
+  it("ignores an overlay that isn't over the map", () => {
+    expect(overlayInsets(frame, [{ top: 900, left: 0, right: 390, bottom: 980 }])).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  });
+
+  it("pans a pin hidden under the dock up until it clears it", () => {
+    const pin = { top: 780, left: 100, right: 128, bottom: 808 };
+    // The clear space ends at 844 - 89 - 8 = 747, so the pin's bottom moves up by 61.
+    expect(panToClear(pin, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 61 });
+  });
+
+  it("pans a popup under the bar down until its top clears it", () => {
+    const popup = { top: 20, left: 80, right: 340, bottom: 220 };
+    expect(panToClear(popup, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: -54 });
+  });
+
+  it("leaves a pin that is already clear where it is", () => {
+    const pin = { top: 400, left: 100, right: 128, bottom: 428 };
+    expect(panToClear(pin, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it("keeps the top of a popup taller than the clear space in view", () => {
+    const tall = { top: 100, left: 80, right: 340, bottom: 900 };
+    // Moving its bottom into view would push its top under the bar; the top wins.
+    expect(panToClear(tall, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 26 });
   });
 });

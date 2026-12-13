@@ -45,7 +45,9 @@ export function MapScreen({
           (docs/specs/location/user-location.md); only its position changes.
           pointer-events-none on the layer keeps the map draggable around it.
           Sign-out lives on the contacts page. */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start gap-2">
+      {/* data-map-overlay: a focused pin or an open popup is panned clear of
+          it (incident-map.md, "Kept clear of the overlays"). */}
+      <div data-map-overlay className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start gap-2">
         <div className="pointer-events-auto min-w-0 flex-1">
           <LocationPicker userId={userId} />
         </div>

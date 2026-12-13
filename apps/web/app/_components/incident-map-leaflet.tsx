@@ -14,6 +14,9 @@ import {
   FACILITY_PIN,
   facilityGlyphSvg,
   filterFacilities,
+  overlayInsets,
+  panToClear,
+  type Box,
   MAX_FIT_ZOOM,
   SEVERITY_PIN,
   categoryGlyphSvg,
@@ -222,6 +225,58 @@ function MapKeyboardAndName({ labelledBy, describedBy }: { labelledBy: string; d
     container.addEventListener("keydown", onKeyDown);
     return () => container.removeEventListener("keydown", onKeyDown);
   }, [map, labelledBy, describedBy]);
+
+  return null;
+}
+
+// A pin that takes focus, and a popup once it has drawn, are panned clear of
+// the location bar and the nav dock (anything marked data-map-overlay).
+// Leaflet's own panning only keeps them inside the map's edge, and both
+// overlays sit over that edge, so its autoPanOnFocus and autoPan are off on
+// every marker and popup. incident-map.md, "Kept clear of the overlays".
+function boxOf(element: Element): Box {
+  const { top, right, bottom, left } = element.getBoundingClientRect();
+  return { top, right, bottom, left };
+}
+
+function KeepClearOfOverlays() {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+
+    function clear(target: Element) {
+      const frame = boxOf(container);
+      const overlays = Array.from(document.querySelectorAll("[data-map-overlay]"), boxOf);
+      const { dx, dy } = panToClear(boxOf(target), frame, overlayInsets(frame, overlays));
+      if (dx === 0 && dy === 0) return;
+      const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      map.panBy([dx, dy], { animate });
+    }
+
+    function onFocusIn(event: FocusEvent) {
+      const target = event.target as HTMLElement;
+      if (target.classList.contains("incident-pin")) clear(target);
+    }
+
+    // Two frames: react-leaflet portals the popup's body in after it opens,
+    // so its height is only final once that has rendered.
+    function onPopupOpen(event: PopupEvent) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const element = event.popup.getElement();
+          if (element && event.popup.isOpen()) clear(element);
+        })
+      );
+    }
+
+    container.addEventListener("focusin", onFocusIn);
+    map.on("popupopen", onPopupOpen);
+    return () => {
+      container.removeEventListener("focusin", onFocusIn);
+      map.off("popupopen", onPopupOpen);
+    };
+  }, [map]);
 
   return null;
 }
@@ -864,6 +919,7 @@ export function IncidentMapLeaflet({
       >
         <MapControls />
         <MapKeyboardAndName labelledBy={labelledBy} describedBy={describedBy} />
+        <KeepClearOfOverlays />
         <OpenIncidentGone
           openId={openId}
           incidents={incidents}
@@ -882,6 +938,7 @@ export function IncidentMapLeaflet({
             key={incident.id}
             position={[incident.latitude, incident.longitude]}
             icon={iconFor(incident)}
+            autoPanOnFocus={false}
             eventHandlers={{
               popupopen: () => setOpenId(incident.id),
               popupclose: (event) => {
@@ -890,7 +947,7 @@ export function IncidentMapLeaflet({
               },
             }}
           >
-            <Popup className="map-blurb-popup" minWidth={240} maxWidth={280}>
+            <Popup className="map-blurb-popup" minWidth={240} maxWidth={280} autoPan={false}>
               <PopupBody incident={incident} isOpen={openId === incident.id} />
             </Popup>
           </Marker>
@@ -904,6 +961,7 @@ export function IncidentMapLeaflet({
                 key={facility.id}
                 position={[facility.latitude, facility.longitude]}
                 icon={facilityIcons.get(facility.id)}
+                autoPanOnFocus={false}
                 eventHandlers={{
                   popupopen: () => setOpenId(popupId),
                   popupclose: (event) => {
@@ -912,7 +970,7 @@ export function IncidentMapLeaflet({
                   },
                 }}
               >
-                <Popup className="map-blurb-popup" minWidth={240} maxWidth={280}>
+                <Popup className="map-blurb-popup" minWidth={240} maxWidth={280} autoPan={false}>
                   <FacilityPopupBody
                     facility={facility}
                     origin={origin}
@@ -927,6 +985,7 @@ export function IncidentMapLeaflet({
           <Marker
             position={[userPoint.latitude, userPoint.longitude]}
             icon={userPinIcon}
+            autoPanOnFocus={false}
             zIndexOffset={10000}
             eventHandlers={{
               popupopen: () => setOpenId("user-location"),
@@ -936,7 +995,7 @@ export function IncidentMapLeaflet({
               },
             }}
           >
-            <Popup>
+            <Popup autoPan={false}>
               <UserPopupBody point={userPoint} isOpen={openId === "user-location"} />
             </Popup>
           </Marker>
