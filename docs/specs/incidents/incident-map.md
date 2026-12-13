@@ -178,14 +178,19 @@ doesn't lose anything.
   the same order as the list. Pins that a refresh adds come after them,
   until the page is reloaded (see Constraints & decisions).
 - Emergency-service pins follow incident pins in keyboard order and use a
-  distinct letter and color for each facility type. Their accessible names
+  distinct symbol and color for each facility type: a siren for a police
+  station, a fire extinguisher for a fire station, a medical cross for an
+  emergency department. None of them is the glyph of an incident category,
+  so a facility pin is never read as an incident. Their accessible names
   include the facility type and name when available.
 - On the full-screen map the facility layer's switch is a horizontal pill of
-  the three letters, in the bottom-left corner above the nav. It carries
+  the three symbols, in the bottom-left corner above the nav. It carries
   `aria-pressed`, and a border marks it when the layer is on.
 - The facility key sits directly above that pill: a white card naming each
-  type's letter, color and name, plus the sample-mode warning (see
-  [nearby-emergency-services](../location/nearby-emergency-services.md)). It
+  type's symbol, color and name, plus the sample-mode warning (see
+  [nearby-emergency-services](../location/nearby-emergency-services.md)).
+  Each row is a toggle that shows or hides that type's pins; a hidden
+  type's symbol also fades on the pill. It
   opens whenever the layer is switched on, and its close button dismisses it
   until the layer is next switched on. It is sized to its content and
   anchored to the corner, so it never covers the middle of the map.
@@ -227,7 +232,7 @@ doesn't lose anything.
   focus was inside it (or nowhere), focus goes back to the pin that opened
   it.
 - A facility popup takes the same shape with the parts it has: a tile
-  carrying the facility type's letter rather than a glyph, the facility's
+  carrying the facility type's symbol on a round tile, the facility's
   name as its heading, its type on the small-print line, and the address row.
   A facility with no address shows the row reading "Address unavailable",
   rather than dropping it, because a facility popup without an address row
@@ -248,7 +253,8 @@ doesn't lose anything.
 | Arrow keys | map | Pan the map |
 | `+` / `-` | map | Zoom in or out |
 | Tab | map | Moves through incident pins in feed order, then facility pins by distance, then zoom buttons and attribution |
-| Enter or Space | P/F/E pill | Switches the facility layer, and reopens the key |
+| Enter or Space | facility pill | Switches the facility layer, and reopens the key |
+| Enter or Space | facility key row | Shows or hides that facility type's pins |
 | Enter or Space | pin | Opens the popup and moves focus to its title (Enter on an open pin closes it) |
 | Tab / Shift+Tab | inside popup | Move between its action link and "Close popup" |
 | Escape | pin or inside popup | Closes the popup; focus goes back to the pin |
@@ -262,9 +268,10 @@ link styles and focus handling are not relied on for this.
 | State / input | Behavior |
 |---|---|
 | Three active incidents: CRITICAL, HIGH and LOW | Three incident pins in feed order, their category glyphs on red, orange and blue circles with "C", "H" and "L" badges; the view fits all three |
-| City facilities are returned | Facility pins appear with separate type letters; the view fits the facilities |
+| City facilities are returned | Facility pins appear with separate type symbols; the view fits the facilities |
 | Facility layer switched on | The pill reads as pressed and the key opens above it; switching the layer off removes both |
 | Key closed, layer left on | The key goes; the pins, the pill and the warning on the pins stay |
+| "Fire station" pressed in the key | Fire station pins go and its row and pill symbol fade; the view does not move |
 | One active incident | One pin; the view zooms to level 15, not closer |
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
@@ -303,7 +310,9 @@ link styles and focus handling are not relied on for this.
 
 ## Verify
 - `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity and
-  facility styles (distinct colors and letters, 4.5:1 contrast with white),
+  facility styles (distinct colors, severity letters and facility symbols,
+  no facility symbol reused from an incident category, 4.5:1 contrast with
+  white),
   pin names, category labels, directions URLs, initial view, and the popup's
   address de-duplication. The pin's own drills are in
   [incident-pin](./incident-pin.md).

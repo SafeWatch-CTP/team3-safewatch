@@ -12,6 +12,8 @@ import type { SafetyFacility, SafetyFacilitySource } from "@project/services";
 import {
   FACILITY_ORDER,
   FACILITY_PIN,
+  facilityGlyphSvg,
+  filterFacilities,
   MAX_FIT_ZOOM,
   SEVERITY_PIN,
   categoryGlyphSvg,
@@ -26,7 +28,7 @@ import {
   userPinName,
   type MapIncident,
 } from "./incident-map-model";
-import { CategoryGlyph } from "./category-glyph";
+import { CategoryGlyph, FacilityGlyph } from "./category-glyph";
 import { CommunityReportLabel } from "./community-report-label";
 import { getDeviceLocation, type Coordinates } from "./device-location";
 
@@ -111,11 +113,11 @@ function pinIcon(incident: MapIncident): L.DivIcon {
 }
 
 function facilityIcon(facility: SafetyFacility): L.DivIcon {
-  const { letter, color } = FACILITY_PIN[facility.kind];
+  const { color } = FACILITY_PIN[facility.kind];
   return L.divIcon({
     className: "incident-pin facility-pin",
     html:
-      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${letter}</span>` +
+      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${facilityGlyphSvg(facility.kind)}</span>` +
       `<span class="incident-pin__name">${escapeHtml(facilityPinName(facility))}</span>`,
     iconSize: [PIN_SIZE, PIN_SIZE],
     iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
@@ -347,7 +349,7 @@ function FacilityPopupBody({
   isOpen: boolean;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const { label, letter } = FACILITY_PIN[facility.kind];
+  const { label } = FACILITY_PIN[facility.kind];
   const title = facility.name ?? label;
 
   useEffect(() => {
@@ -357,7 +359,9 @@ function FacilityPopupBody({
   return (
     <div className="map-blurb">
       <div className="map-blurb__header">
-        <span className="map-blurb__icon map-blurb__facility" aria-hidden="true">{letter}</span>
+        <span className="map-blurb__icon map-blurb__facility" aria-hidden="true">
+          <FacilityGlyph kind={facility.kind} size={20} />
+        </span>
         <div className="map-blurb__heading">
           <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">{title}</h3>
           <p className="map-blurb__subtitle">{label}</p>
@@ -466,26 +470,30 @@ function LocateGlyph() {
   );
 }
 
-function KeyDot({ letter, color }: { letter: string; color: string }) {
+function KeyDot({ kind, muted = false }: { kind: SafetyFacility["kind"]; muted?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      style={{ backgroundColor: color }}
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+      style={{ backgroundColor: FACILITY_PIN[kind].color }}
+      className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full text-white transition-opacity ${muted ? "opacity-35" : ""}`}
     >
-      {letter}
+      <FacilityGlyph kind={kind} size={16} />
     </span>
   );
 }
 
-// The key the control column's letters need (incident-map.md). It takes the
+// The key the control column's symbols need (incident-map.md). It takes the
 // chrome's navy, because it explains the chrome rather than the page, and it
 // is w-fit in the bottom-left so it never covers the middle of the map.
 function FacilityKey({
   source,
+  hidden,
+  onToggleKind,
   onClose,
 }: {
   source: SafetyFacilitySource | null;
+  hidden: ReadonlySet<SafetyFacility["kind"]>;
+  onToggleKind: (kind: SafetyFacility["kind"]) => void;
   onClose: () => void;
 }) {
   return (
@@ -509,20 +517,34 @@ function FacilityKey({
           <path d="M6 6l12 12M18 6L6 18" />
         </svg>
       </button>
-      <ul className="mt-3 space-y-2.5 text-sm">
-        {FACILITY_ORDER.map((kind) => (
-          <li key={kind} className="flex items-center gap-2.5">
-            <KeyDot letter={FACILITY_PIN[kind].letter} color={FACILITY_PIN[kind].color} />
-            {FACILITY_PIN[kind].label}
-          </li>
-        ))}
+      {/* Each row is the filter for its type: pressed means its pins are on
+          the map. nearby-emergency-services.md, "Filtering by type". */}
+      <ul className="-mx-2 mt-2 text-sm" role="group" aria-label="Facility types shown on the map">
+        {FACILITY_ORDER.map((kind) => {
+          const shown = !hidden.has(kind);
+          return (
+            <li key={kind}>
+              <button
+                type="button"
+                aria-pressed={shown}
+                onClick={() => onToggleKind(kind)}
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-2 text-left transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  shown ? "text-fg" : "text-muted line-through"
+                }`}
+              >
+                <KeyDot kind={kind} muted={!shown} />
+                {FACILITY_PIN[kind].label}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {/* The warning can't wait for the sheet to be opened: the pins are on
           the map already. nearby-emergency-services.md calls for it to be
           prominent in sample mode. */}
       {source === "sample" && (
         <p className="mt-3 max-w-[15rem] text-xs font-semibold text-muted">
-          Demo data only. These are not real facilities.
+          Demo data.
         </p>
       )}
     </div>
@@ -534,9 +556,11 @@ function FacilityKey({
 // carries a shadow, and the design system keeps ring out of this stack.
 function FacilityPill({
   showFacilities,
+  hidden,
   onToggle,
 }: {
   showFacilities: boolean;
+  hidden: ReadonlySet<SafetyFacility["kind"]>;
   onToggle: () => void;
 }) {
   return (
@@ -550,7 +574,7 @@ function FacilityPill({
     >
       <span className="sr-only">Show facilities on the map</span>
       {FACILITY_ORDER.map((kind) => (
-        <KeyDot key={kind} letter={FACILITY_PIN[kind].letter} color={FACILITY_PIN[kind].color} />
+        <KeyDot key={kind} kind={kind} muted={hidden.has(kind)} />
       ))}
     </button>
   );
@@ -636,9 +660,11 @@ function MapControls() {
 // warning is on the key itself, beside the pins it describes.
 function FacilityStatus({
   visible,
+  allHidden,
   onRetry,
 }: {
   visible: FacilityState;
+  allHidden: boolean;
   onRetry: () => void;
 }) {
   if (visible.status === "off") return null;
@@ -667,6 +693,8 @@ function FacilityStatus({
       {visible.status === "ready" && visible.facilities.length === 0 && (
         <p role="status">No matching facilities were found in New York City.</p>
       )}
+
+      {allHidden && <p role="status">Every facility type is switched off in the key.</p>}
 
       {visible.status === "ready" && visible.source === "overpass" && (
         <div className="space-y-1">
@@ -710,6 +738,8 @@ export function IncidentMapLeaflet({
   const [facilityState, setFacilityState] = useState<FacilityState>({ status: "off" });
   const [facilityReload, setFacilityReload] = useState(0);
   const [showFacilities, setShowFacilities] = useState(false);
+  // Types switched off in the key. Kept for the page visit, like the lookup.
+  const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<SafetyFacility["kind"]>>(() => new Set());
   const facilitiesLoaded = useRef(false);
   const [keyOpen, setKeyOpen] = useState(true);
   const [origin, setOrigin] = useState<Coordinates | null>(savedLocation);
@@ -793,6 +823,19 @@ export function IncidentMapLeaflet({
   }, []);
 
   const visible: FacilityState = showFacilities ? facilityState : { status: "off" };
+  const shownFacilities =
+    visible.status === "ready" ? filterFacilities(visible.facilities, hiddenKinds) : [];
+  const allHidden =
+    visible.status === "ready" && visible.facilities.length > 0 && shownFacilities.length === 0;
+
+  function toggleKind(kind: SafetyFacility["kind"]) {
+    setHiddenKinds((current) => {
+      const next = new Set(current);
+      if (next.has(kind)) next.delete(kind);
+      else next.add(kind);
+      return next;
+    });
+  }
 
   function toggleFacilities() {
     setShowFacilities((current) => !current);
@@ -850,7 +893,7 @@ export function IncidentMapLeaflet({
         ))}
         {showFacilities &&
           visible.status === "ready" &&
-          visible.facilities.map((facility) => {
+          shownFacilities.map((facility) => {
             const popupId = `facility:${facility.id}`;
             return (
               <Marker
@@ -905,15 +948,18 @@ export function IncidentMapLeaflet({
       <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10 space-y-2 md:bottom-3 [&>*]:pointer-events-auto">
         <FacilityStatus
           visible={visible}
+          allHidden={allHidden}
           onRetry={() => setFacilityReload((current) => current + 1)}
         />
         {showFacilities && keyOpen && (
           <FacilityKey
             source={visible.status === "ready" ? visible.source : null}
+            hidden={hiddenKinds}
+            onToggleKind={toggleKind}
             onClose={() => setKeyOpen(false)}
           />
         )}
-        <FacilityPill showFacilities={showFacilities} onToggle={toggleFacilities} />
+        <FacilityPill showFacilities={showFacilities} hidden={hiddenKinds} onToggle={toggleFacilities} />
 
         {/* Present from the first render so the message is announced when it appears. */}
         <p

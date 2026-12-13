@@ -137,7 +137,11 @@ export const GLYPH_SVG_ATTRS = {
 // The glyph as markup, for Leaflet's divIcon. Every value interpolated here is
 // from the table above, never from an incident, so there is nothing to escape.
 export function categoryGlyphSvg(category: string, size = 16, color = "#fff"): string {
-  const nodes = categoryGlyph(category)
+  return glyphSvg(categoryGlyph(category), size, color);
+}
+
+function glyphSvg(glyph: GlyphNode[], size: number, color: string): string {
+  const nodes = glyph
     .map(([tag, attrs]) =>
       tag === "circle"
         ? `<circle cx="${attrs.cx}" cy="${attrs.cy}" r="${attrs.r}"/>`
@@ -152,14 +156,59 @@ export function categoryGlyphSvg(category: string, size = 16, color = "#fff"): s
   );
 }
 
-export const FACILITY_PIN: Record<
-  SafetyFacilityKind,
-  { label: string; letter: string; color: string }
-> = {
-  POLICE: { label: "Police station", letter: "P", color: "#1e3a8a" },
-  FIRE_STATION: { label: "Fire station", letter: "F", color: "#7f1d1d" },
-  EMERGENCY_DEPARTMENT: { label: "Emergency department", letter: "E", color: "#14532d" },
+export const FACILITY_PIN: Record<SafetyFacilityKind, { label: string; color: string }> = {
+  POLICE: { label: "Police station", color: "#1e3a8a" },
+  FIRE_STATION: { label: "Fire station", color: "#7f1d1d" },
+  EMERGENCY_DEPARTMENT: { label: "Emergency department", color: "#14532d" },
 };
+
+// Facility symbols, from lucide (siren, fire-extinguisher, cross). Each is
+// deliberately not the artwork of the incident category it sits nearest to:
+// a police station is not a shield (crime), a fire station is not a flame
+// (fire), a hospital is not a heart (medical), so a facility pin is never
+// read as an incident. One table for the pins, the popup, the key and the
+// switch: docs/specs/incidents/incident-map.md.
+export const FACILITY_GLYPH: Record<SafetyFacilityKind, GlyphNode[]> = {
+  POLICE: [
+    ["path", { d: "M7 18v-6a5 5 0 1 1 10 0v6" }],
+    ["path", { d: "M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" }],
+    ["path", { d: "M21 12h1" }],
+    ["path", { d: "M18.5 4.5 18 5" }],
+    ["path", { d: "M2 12h1" }],
+    ["path", { d: "M12 2v1" }],
+    ["path", { d: "m4.929 4.929.707.707" }],
+    ["path", { d: "M12 12v6" }],
+  ],
+  FIRE_STATION: [
+    ["path", { d: "M15 6.5V3a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3.5" }],
+    ["path", { d: "M9 18h8" }],
+    ["path", { d: "M18 3h-3" }],
+    ["path", { d: "M11 3a6 6 0 0 0-6 6v11" }],
+    ["path", { d: "M5 13h4" }],
+    ["path", { d: "M17 10a4 4 0 0 0-8 0v10a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2Z" }],
+  ],
+  EMERGENCY_DEPARTMENT: [
+    [
+      "path",
+      {
+        d: "M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z",
+      },
+    ],
+  ],
+};
+
+export function facilityGlyphSvg(kind: SafetyFacilityKind, size = 16, color = "#fff"): string {
+  return glyphSvg(FACILITY_GLYPH[kind], size, color);
+}
+
+// The facility types the user has switched off in the key. With none hidden
+// the same array comes back, so nothing downstream re-renders for nothing.
+export function filterFacilities<T extends { kind: SafetyFacilityKind }>(
+  facilities: T[],
+  hidden: ReadonlySet<SafetyFacilityKind>
+): T[] {
+  return hidden.size === 0 ? facilities : facilities.filter((facility) => !hidden.has(facility.kind));
+}
 
 export const FACILITY_ORDER = Object.keys(FACILITY_PIN) as SafetyFacilityKind[];
 

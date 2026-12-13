@@ -6,8 +6,11 @@ import {
   categoryGlyphSvg,
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
+  FACILITY_GLYPH,
   FACILITY_ORDER,
   FACILITY_PIN,
+  facilityGlyphSvg,
+  filterFacilities,
   SEVERITY_ORDER,
   SEVERITY_PIN,
   categoryLabel,
@@ -67,7 +70,32 @@ describe("facility pins", () => {
     expect(facilityPinName({ kind: "FIRE_STATION", name: null })).toBe("Fire station");
   });
 
-  it("keeps each white pin letter at accessible contrast", () => {
+  it("never rely on color alone: each type has its own symbol, unlike any incident glyph", () => {
+    const facility = FACILITY_ORDER.map((kind) => JSON.stringify(FACILITY_GLYPH[kind]));
+    expect(new Set(facility).size).toBe(FACILITY_ORDER.length);
+    const incident = Object.values(CATEGORY_GLYPH).map((glyph) => JSON.stringify(glyph));
+    for (const glyph of facility) expect(incident).not.toContain(glyph);
+    for (const kind of FACILITY_ORDER) {
+      expect(facilityGlyphSvg(kind)).toMatch(/^<svg [^>]*aria-hidden="true">(<path d="[^"]+"\/>)+<\/svg>$/);
+    }
+  });
+
+  it("filters out the types switched off in the key, and only those", () => {
+    const facilities = [
+      { id: "1", kind: "POLICE" as const },
+      { id: "2", kind: "FIRE_STATION" as const },
+      { id: "3", kind: "EMERGENCY_DEPARTMENT" as const },
+      { id: "4", kind: "POLICE" as const },
+    ];
+    expect(filterFacilities(facilities, new Set())).toBe(facilities);
+    expect(filterFacilities(facilities, new Set(["POLICE"])).map((f) => f.id)).toEqual(["2", "3"]);
+    expect(
+      filterFacilities(facilities, new Set(["FIRE_STATION", "EMERGENCY_DEPARTMENT"])).map((f) => f.id)
+    ).toEqual(["1", "4"]);
+    expect(filterFacilities(facilities, new Set(FACILITY_ORDER))).toEqual([]);
+  });
+
+  it("keeps each white pin symbol at accessible contrast", () => {
     for (const pin of Object.values(FACILITY_PIN)) {
       expect(contrast(pin.color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     }
