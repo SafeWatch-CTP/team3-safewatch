@@ -15,7 +15,16 @@ describe("map refresh polling", () => {
   let onIncidents: Mock<(incidents: unknown[]) => void>;
   let stop: (() => void) | null;
 
-  const pin = { id: "a", title: "Fire", status: "ACTIVE", severity: "HIGH", category: "FIRE", latitude: 40.7, longitude: -74 };
+  const pin = {
+    id: "a",
+    title: "Fire",
+    status: "ACTIVE",
+    severity: "HIGH",
+    category: "FIRE",
+    latitude: 40.7,
+    longitude: -74,
+    sourceLabel: null,
+  };
   const ok = (incidents: unknown = [pin]) => new Response(JSON.stringify({ incidents }), { status: 200 });
   const env = (): PollerEnv => ({
     fetch,

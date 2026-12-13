@@ -42,6 +42,7 @@ describe("GET /api/v1/incidents — the map's refresh read", () => {
     await incident("Older fire", 30);
     await incident("Newer fire", 5, { source: "USER_REPORT", reporterId: "viewer" });
     await incident("Resolved fire", 1, { status: "RESOLVED" });
+    await incident("Feed-only transit notice", 2, { source: "mta", latitude: null, longitude: null });
 
     const response = await GET();
 
@@ -49,13 +50,35 @@ describe("GET /api/v1/incidents — the map's refresh read", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     const { incidents } = await response.json();
     const expected = await listRecentIncidents();
-    expect(incidents.map((item: any) => item.id)).toEqual(expected.map((item: any) => item.id));
+    const located = expected.filter(
+      (item: any) => item.latitude !== null && item.longitude !== null
+    );
+    expect(incidents.map((item: any) => item.id)).toEqual(located.map((item: any) => item.id));
     expect(incidents.map((item: any) => item.title)).toEqual(["Newer fire", "Older fire"]);
     expect(Object.keys(incidents[0]).sort()).toEqual(
-      ["address", "category", "createdAt", "id", "isCommunityReport", "latitude", "longitude", "severity", "status", "title"]
+      ["address", "category", "createdAt", "id", "isCommunityReport", "latitude", "longitude", "severity", "sourceLabel", "status", "title"]
     );
     expect(incidents[0].isCommunityReport).toBe(true);
+    expect(incidents[1].sourceLabel).toBeNull();
     expect(JSON.stringify(incidents)).not.toContain("Details about");
+  });
+
+  it("limits the newest feed incidents before excluding those without coordinates", async () => {
+    await prisma.incident.createMany({
+      data: Array.from({ length: 51 }, (_, n) => ({
+        title: `Incident ${n}`,
+        severity: "LOW",
+        latitude: n === 0 ? null : 40.7,
+        longitude: n === 0 ? null : -74,
+        createdAt: new Date(Date.UTC(2025, 0, 1, 0, 0, 51 - n)),
+      })),
+    });
+
+    const response = await GET();
+    const { incidents } = await response.json();
+    expect(response.status).toBe(200);
+    expect(incidents).toHaveLength(49);
+    expect(incidents.map((item: { title: string }) => item.title)).not.toContain("Incident 50");
   });
 
   it("refuses a signed-out caller in the standard shape", async () => {

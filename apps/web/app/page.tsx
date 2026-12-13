@@ -1,5 +1,5 @@
 import { auth, signIn } from "@project/auth/auth";
-import { getSavedLocation, listRecentIncidents } from "@project/domain";
+import { getSavedLocation, hasCoordinates, listRecentIncidents } from "@project/domain";
 import { Suspense } from "react";
 import { SectionErrorBoundary } from "./_components/section-error-boundary";
 import { getAuthErrorNotice } from "./_components/auth-error-notice";
@@ -82,7 +82,7 @@ async function MapHome({ userId }: { userId: string }) {
 
   // Only what the map draws crosses to the client; the refresh route cuts
   // the same fields.
-  const mapIncidents = incidents.map(toMapIncident);
+  const mapIncidents = incidents.filter(hasCoordinates).map(toMapIncident);
 
   return (
     <MapScreen

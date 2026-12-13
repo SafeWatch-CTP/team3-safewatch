@@ -38,7 +38,7 @@ const error = (status: number, code: string, message: string) =>
 
 const REFUSALS: Record<MarkRefusal, () => Response> = {
   NOT_FOUND: () => error(404, "NOT_FOUND", "Incident not found."),
-  NOT_MARKABLE: () => error(403, "NOT_MARKABLE", "Only reports from residents can be marked."),
+  NOT_MARKABLE: () => error(403, "NOT_MARKABLE", "This incident can't be marked."),
   CLOSED: () => error(409, "CONFLICT", "This report is already closed."),
   POSITION_REQUIRED: () =>
     error(400, "VALIDATION_ERROR", "Your location is needed to check you're near this report."),

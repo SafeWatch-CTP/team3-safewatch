@@ -10,6 +10,7 @@ describe("public feed ingestion", () => {
   let prisma: any;
   let fetchNwsRecords: any;
   let parse311: any;
+  let parseMtaRecords: any;
   let runIngestRound: any;
   let indexIncident: any;
 
@@ -53,6 +54,7 @@ describe("public feed ingestion", () => {
     prisma = (await import("@project/db")).prisma;
     ({ fetchNwsRecords } = await import("../../apps/worker/src/ingest/nws"));
     ({ parse311 } = await import("../../apps/worker/src/ingest/nyc311"));
+    ({ parseMtaRecords } = await import("../../apps/worker/src/ingest/mta"));
     ({ runIngestRound } = await import("../../apps/worker/src/ingest/run"));
     ({ indexIncident } = await import("../../packages/redis/src/index"));
   });
@@ -136,6 +138,67 @@ describe("public feed ingestion", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].createdAt.toISOString()).toBe("2026-10-28T06:05:57.000Z");
     expect(indexIncident).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a feed-only MTA alert, refreshes changed text, and does not send nearby push", async () => {
+    const activeStart = Math.floor(Date.now() / 1000) - 60;
+    const activeEnd = activeStart + 3600;
+    const varint = (value: number) => {
+      const bytes: number[] = [];
+      let remaining = value;
+      while (remaining > 127) {
+        bytes.push((remaining & 0x7f) | 0x80);
+        remaining = Math.floor(remaining / 128);
+      }
+      bytes.push(remaining);
+      return bytes;
+    };
+    const text = (field: number, value: string) => {
+      const bytes = Buffer.from(value);
+      return [...varint(field * 8 + 2), ...varint(bytes.length), ...bytes];
+    };
+    const bytesField = (field: number, value: number[]) =>
+      [...varint(field * 8 + 2), ...varint(value.length), ...value];
+    const numberField = (field: number, value: number) => [...varint(field * 8), ...varint(value)];
+    const translation = (value: string) => bytesField(1, text(1, value));
+    const makeFeed = (title: string) => {
+      const period = [...numberField(1, activeStart), ...numberField(2, activeEnd)];
+      const alert = [
+        ...bytesField(1, period),
+        ...bytesField(10, translation(title)),
+        ...bytesField(11, translation("Use another station.")),
+      ];
+      const entity = [...text(1, "mta-entity-1"), ...bytesField(5, alert)];
+      const header = text(1, "2.0");
+      return new Uint8Array([
+        ...bytesField(1, header),
+        ...bytesField(2, entity),
+      ]);
+    };
+    const notify = vi.fn(async () => ({ matched: 0, sent: 0, failed: 0 }));
+    const ingest = (title: string) => parseMtaRecords(makeFeed(title), new Map(), new Date());
+
+    await runIngestRound(
+      { nws: async () => [], nyc311: async () => [], mta: async () => ingest("A line delay") },
+      notify
+    );
+    await runIngestRound(
+      { nws: async () => [], nyc311: async () => [], mta: async () => ingest("A line service change") },
+      notify
+    );
+
+    const [saved] = await prisma.incident.findMany();
+    expect(await prisma.incident.count()).toBe(1);
+    expect(saved).toMatchObject({
+      externalId: "mta:mta-entity-1",
+      source: "mta",
+      title: "A line service change",
+      latitude: null,
+      longitude: null,
+      status: "ACTIVE",
+    });
+    expect(indexIncident).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("updates status when 311 later reports the request closed", async () => {

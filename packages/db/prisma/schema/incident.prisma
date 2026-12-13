@@ -51,8 +51,8 @@ model Incident {
     updates IncidentUpdate[] //Back Relation: 1 Incident can have many incident updates
     
     //Spatial coordinates for map rendering
-    longitude Float
-    latitude Float
+    longitude Float?
+    latitude Float?
     address String? //Reverse-geocoding service converts raw GPS coordinates into human-readable address
 
     //Timestamps and lifecycle management

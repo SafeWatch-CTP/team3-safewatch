@@ -93,6 +93,16 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     expect(row.ttlExpiresAt.getTime() - row.lastConfirmedAt.getTime()).toBe(2 * 60 * 60 * 1000);
   });
 
+  it("does not allow nearby marks on a report without coordinates", async () => {
+    const incident = await residentReport({ latitude: null, longitude: null });
+
+    const response = await answerAs("u1", incident.id, "STILL_THERE");
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("NOT_MARKABLE");
+    expect(await marksOf(incident.id)).toHaveLength(0);
+  });
+
   it("stores no coordinates on the mark", async () => {
     const incident = await residentReport();
     await answerAs("u1", incident.id, "STILL_THERE");

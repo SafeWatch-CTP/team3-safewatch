@@ -103,6 +103,19 @@ export const ListRecentIncidentsSchema = z.object({
 
 export type ListRecentIncidentsInput = z.infer<typeof ListRecentIncidentsSchema>;
 
+export const IncidentFeedSearchSchema = z.string().trim().max(100).transform((value) => value || undefined).optional();
+
+export const IncidentFeedPageSchema = z.object({
+    category: z.nativeEnum(IncidentCategory).optional(),
+    q: IncidentFeedSearchSchema,
+    before: z.object({
+        createdAt: z.string().datetime(),
+        id: z.string().cuid(),
+    }).optional(),
+});
+
+export type IncidentFeedPageInput = z.infer<typeof IncidentFeedPageSchema>;
+
 export const CreateIncidentSchema = z.object({
     title: z.string().trim().min(1).max(100), // Title for the map pin card and mobile push notification banners
     category: z.nativeEnum(IncidentCategory), // Classification type, bound directly to the Prisma IncidentCategory enum

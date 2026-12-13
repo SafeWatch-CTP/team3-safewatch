@@ -32,7 +32,7 @@
  *   - See docs/specs/incidents/incident-map.md, "Refresh".
  */
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
-import { createSelfReport, CreateSelfReportSchema, listRecentIncidents } from "@project/domain";
+import { createSelfReport, CreateSelfReportSchema, hasCoordinates, listRecentIncidents } from "@project/domain";
 import { enqueueIncidentReported, webPushEnabled } from "@project/services";
 import { toMapIncident } from "../../../_components/incident-map-model";
 
@@ -55,7 +55,7 @@ function queueNearbyPush(incidentId: string) {
 export async function GET() {
     try {
         await currentUserId();
-        const incidents = (await listRecentIncidents()).map(toMapIncident);
+        const incidents = (await listRecentIncidents()).filter(hasCoordinates).map(toMapIncident);
         return Response.json({ incidents }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
         if (error instanceof AuthenticationRequiredError) {

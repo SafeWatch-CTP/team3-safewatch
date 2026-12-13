@@ -1,27 +1,32 @@
 // Pure helpers for the incident map: severity styling, accessible pin names,
 // and the initial view. No Leaflet import, so the server-rendered key and the
 // unit tests can use it. Behavior: docs/specs/incidents/incident-map.md.
-import type { IncidentListItem } from "@project/domain";
+import type { RecentIncident } from "@project/domain";
 import type { SafetyFacility, SafetyFacilityKind } from "@project/services";
 
-export type MapIncident = Pick<
-  IncidentListItem,
-  | "id"
-  | "title"
-  | "status"
-  | "severity"
-  | "category"
-  | "address"
-  | "latitude"
-  | "longitude"
+export type MapIncident = Omit<
+  Pick<
+    RecentIncident,
+    | "id"
+    | "title"
+    | "status"
+    | "severity"
+    | "category"
+    | "address"
+    | "latitude"
+    | "longitude"
+    | "isCommunityReport"
+    | "sourceLabel"
+  >,
+  "latitude" | "longitude"
 > & {
+  latitude: number;
+  longitude: number;
   /** A Date from the page load; ISO text once a refresh has replaced it. */
-  createdAt: IncidentListItem["createdAt"] | string;
-  /** Labels the popup: docs/specs/incidents/community-report-label.md */
-  isCommunityReport?: boolean;
+  createdAt: RecentIncident["createdAt"] | string;
 };
 
-type Severity = IncidentListItem["severity"];
+type Severity = RecentIncident["severity"];
 
 // Feed order (most severe first). Each color keeps at least 4.5:1 contrast
 // with the white letter on the pin; the letter means severity is never
@@ -49,7 +54,7 @@ export type GlyphNode =
   | ["path", { d: string }]
   | ["circle", { cx: string; cy: string; r: string }];
 
-type Category = IncidentListItem["category"];
+type Category = RecentIncident["category"];
 
 export const CATEGORY_GLYPH: Record<Category, GlyphNode[]> = {
   CRIME: [
@@ -195,8 +200,9 @@ export function facilityBounds(
 
 // The pin's accessible name. Leads with severity so a screen-reader user
 // tabbing through pins hears the most important thing first.
-export function pinName(incident: Pick<MapIncident, "severity" | "title">): string {
-  return `${SEVERITY_PIN[incident.severity].label} severity: ${incident.title}`;
+export function pinName(incident: Pick<MapIncident, "severity" | "title" | "sourceLabel">): string {
+  const source = incident.sourceLabel ? `${incident.sourceLabel}: ` : "";
+  return `${SEVERITY_PIN[incident.severity].label} severity: ${source}${incident.title}`;
 }
 
 // "SEVERE_WEATHER" -> "Severe weather", so screen readers don't spell out
@@ -226,9 +232,32 @@ export function popupAddress(title: string, address: string | null): string | nu
  * on the detail page.
  */
 export function toMapIncident(incident: MapIncident): MapIncident {
-  const { id, title, status, severity, category, address, latitude, longitude, createdAt, isCommunityReport } =
-    incident;
-  return { id, title, status, severity, category, address, latitude, longitude, createdAt, isCommunityReport };
+  const {
+    id,
+    title,
+    status,
+    severity,
+    category,
+    address,
+    latitude,
+    longitude,
+    createdAt,
+    isCommunityReport,
+    sourceLabel,
+  } = incident;
+  return {
+    id,
+    title,
+    status,
+    severity,
+    category,
+    address,
+    latitude,
+    longitude,
+    createdAt,
+    isCommunityReport,
+    sourceLabel,
+  };
 }
 
 // The page sends Date objects and the refresh route sends ISO text, so the
@@ -248,6 +277,7 @@ function sameOnMap(a: MapIncident, b: MapIncident): boolean {
     a.latitude === b.latitude &&
     a.longitude === b.longitude &&
     Boolean(a.isCommunityReport) === Boolean(b.isCommunityReport) &&
+    a.sourceLabel === b.sourceLabel &&
     sameInstant(a.createdAt, b.createdAt)
   );
 }
@@ -283,7 +313,8 @@ export function isMapIncidentList(value: unknown): value is MapIncident[] {
         typeof item.severity === "string" &&
         typeof item.category === "string" &&
         Number.isFinite(item.latitude) &&
-        Number.isFinite(item.longitude)
+        Number.isFinite(item.longitude) &&
+        (item.sourceLabel === null || item.sourceLabel === "MTA")
     )
   );
 }

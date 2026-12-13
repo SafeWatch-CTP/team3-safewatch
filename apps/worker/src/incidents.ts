@@ -1,5 +1,5 @@
 import { prisma, IncidentCategory, IncidentSeverity, type Incident } from "@project/db";
-import { indexIncident } from "@project/redis";
+import { indexIncident, removeIncident } from "@project/redis";
 import { log } from "@project/log";
 import type { IngestRecord } from "./ingest/types";
 
@@ -13,21 +13,62 @@ export type UpsertOutcome = { outcome: "created"; incident: Incident } | { outco
 export async function upsertIncident(rec: IngestRecord): Promise<UpsertOutcome> {
     const existing = await prisma.incident.findUnique({ where: { externalId: rec.externalId } });
     if (existing) {
-        if (existing.status !== rec.status) {
+        const data = {
+            title: rec.title,
+            description: rec.description ?? null,
+            category: rec.category,
+            severity: rec.severity,
+            status: rec.status,
+            latitude: rec.latitude,
+            longitude: rec.longitude,
+            address: rec.address ?? null,
+        };
+        const changed =
+            existing.title !== data.title ||
+            existing.description !== data.description ||
+            existing.category !== data.category ||
+            existing.severity !== data.severity ||
+            existing.status !== data.status ||
+            existing.latitude !== data.latitude ||
+            existing.longitude !== data.longitude ||
+            existing.address !== data.address;
+        const coordinatesChanged =
+            existing.latitude !== data.latitude || existing.longitude !== data.longitude;
+        if (changed) {
             await prisma.incident.update({
                 where: { id: existing.id },
-                data: { status: rec.status, resolvedAt: rec.status === "RESOLVED" ? new Date() : null },
+                data: {
+                    ...data,
+                    resolvedAt: existing.status === rec.status
+                        ? existing.resolvedAt
+                        : rec.status === "RESOLVED" ? new Date() : null,
+                },
             });
+            if (coordinatesChanged && rec.latitude !== null && rec.longitude !== null) {
+                try {
+                    await indexIncident(existing.id, rec.latitude, rec.longitude);
+                } catch (err) {
+                    log.warn({ err: String(err), id: existing.id }, "incident updated but coordinate indexing failed");
+                }
+            } else if (coordinatesChanged) {
+                try {
+                    await removeIncident(existing.id);
+                } catch (err) {
+                    log.warn({ err: String(err), id: existing.id }, "incident updated but coordinate removal failed");
+                }
+            }
         }
         return { outcome: "updated" };
     }
     const created = await prisma.incident.create({
         data: { ...rec, resolvedAt: rec.status === "RESOLVED" ? new Date() : null },
     });
-    try {
-        await indexIncident(created.id, created.latitude, created.longitude);
-    } catch (err) {
-        log.warn({ err: String(err), id: created.id }, "incident saved but coordinate indexing failed");
+    if (created.latitude !== null && created.longitude !== null) {
+        try {
+            await indexIncident(created.id, created.latitude, created.longitude);
+        } catch (err) {
+            log.warn({ err: String(err), id: created.id }, "incident saved but coordinate indexing failed");
+        }
     }
     return { outcome: "created", incident: created };
 }
@@ -58,7 +99,7 @@ export async function createIncident(data : {
 }) {
     const incident = await prisma.incident.create({ data });
 
-    await indexIncident(incident.id, incident.latitude, incident.longitude);
+    await indexIncident(incident.id, data.latitude, data.longitude);
 
     return incident;
 }

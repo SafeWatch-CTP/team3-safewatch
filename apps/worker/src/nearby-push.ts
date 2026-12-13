@@ -181,7 +181,13 @@ export async function notifyNearbyUsers(
   report?: ReportOptions
 ): Promise<NearbyPushSummary> {
   const summary: NearbyPushSummary = { matched: 0, sent: 0, failed: 0 };
-  const pushable = incidents.filter((incident) => PUSHABLE.has(incident.status));
+  const pushable = incidents.filter(
+    (incident): incident is Incident & { latitude: number; longitude: number } =>
+      PUSHABLE.has(incident.status) &&
+      incident.source !== "mta" &&
+      incident.latitude !== null &&
+      incident.longitude !== null
+  );
   if (pushable.length === 0 || !deps.enabled()) return summary;
 
   const rows = await prisma.pushSubscription.findMany({

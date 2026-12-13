@@ -36,6 +36,7 @@ import { log } from "@project/log";
 import {
   CreateSelfReportInput,
   ListActiveIncidentsInput,
+  IncidentFeedPageInput,
   ListNearbyIncidentsInput,
   ListRecentIncidentsInput,
 } from "../zod_schemas/incidents";
@@ -59,8 +60,8 @@ export type IncidentListItem = {
   severity: IncidentSeverity;
   category: IncidentCategory;
   address: string | null;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   createdAt: Date;
 };
 
@@ -69,10 +70,18 @@ export type IncidentPin = {
   title: string;
   category: IncidentCategory;
   severity: IncidentSeverity;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   createdAt: Date;
 };
+
+export function hasCoordinates<T extends { latitude: number | null; longitude: number | null }>(
+  incident: T
+): incident is T & { latitude: number; longitude: number } {
+  return incident.latitude !== null && incident.longitude !== null;
+}
+
+const publicSourceLabel = (source: string | null): "MTA" | null => source === "mta" ? "MTA" : null;
 
 export async function listNearbyIncidents(
   input: ListNearbyIncidentsInput,
@@ -92,6 +101,8 @@ export async function listNearbyIncidents(
     where: {
       id: {in: incidentIds},
       status: {in: [IncidentStatus.ACTIVE, IncidentStatus.INVESTIGATING]},
+      latitude: { not: null },
+      longitude: { not: null },
     },
     select: {
       id: true,
@@ -105,7 +116,7 @@ export async function listNearbyIncidents(
   });
 
   // 3. Postgres doesn't keep Redis's order, so put them back in Redis's order (closest to the user first)
-  return incidents.sort(
+  return incidents.filter(hasCoordinates).sort(
     (a, b) => incidentIds.indexOf(a.id) - incidentIds.indexOf(b.id)
   );
 }
@@ -125,6 +136,8 @@ export async function listActiveIncidents(
   const incidents = await prisma.incident.findMany({
     where: {
       status: { in: [IncidentStatus.ACTIVE, IncidentStatus.INVESTIGATING] },
+      latitude: { not: null },
+      longitude: { not: null },
     },
     select: {
       id: true,
@@ -163,8 +176,8 @@ export type RecentIncident = {
   severity: IncidentSeverity;
   category: IncidentCategory;
   address: string | null;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   createdAt: Date;
   updatedAt: Date;
   /** The generated one-line summary, null until the worker writes it. */
@@ -173,6 +186,7 @@ export type RecentIncident = {
   updateCount: number;
   /** Filed by a resident (source USER_REPORT): docs/specs/incidents/community-report-label.md */
   isCommunityReport: boolean;
+  sourceLabel: "MTA" | null;
 };
 
 // Pages get this boolean, never the raw source string.
@@ -181,10 +195,29 @@ const isCommunityReport = (source: string | null) => source === USER_REPORT_SOUR
 export async function listRecentIncidents(
   input: ListRecentIncidentsInput = {}
 ): Promise<RecentIncident[]> {
+  const page = await listIncidentFeedPage(input);
+  return page.incidents;
+}
+
+export async function listIncidentFeedPage(input: IncidentFeedPageInput = {}) {
+  const search = input.q?.replace(/[\\%_]/g, "\\$&");
   const rows = await prisma.incident.findMany({
     where: {
       status: { in: [IncidentStatus.ACTIVE, IncidentStatus.INVESTIGATING] },
       ...(input.category ? { category: input.category } : {}),
+      ...(search ? {
+        AND: { OR: [
+          { title: { contains: search, mode: "insensitive" } },
+          { description: { contains: search, mode: "insensitive" } },
+          { address: { contains: search, mode: "insensitive" } },
+        ] },
+      } : {}),
+      ...(input.before ? {
+        OR: [
+          { createdAt: { lt: new Date(input.before.createdAt) } },
+          { createdAt: new Date(input.before.createdAt), id: { lt: input.before.id } },
+        ],
+      } : {}),
     },
     select: {
       id: true,
@@ -203,16 +236,24 @@ export async function listRecentIncidents(
       _count: { select: { updates: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: RECENT_INCIDENTS_LIMIT,
+    take: RECENT_INCIDENTS_LIMIT + 1,
   });
 
   // _count is flattened and source turned into a boolean here, so callers
   // never carry Prisma's shape or the internal source names.
-  return rows.map(({ _count, source, ...incident }) => ({
+  const incidents: RecentIncident[] = rows.slice(0, RECENT_INCIDENTS_LIMIT).map(({ _count, source, ...incident }) => ({
     ...incident,
     updateCount: _count.updates,
     isCommunityReport: isCommunityReport(source),
+    sourceLabel: publicSourceLabel(source),
   }));
+  const last = incidents.at(-1);
+  return {
+    incidents,
+    next: rows.length > RECENT_INCIDENTS_LIMIT && last
+      ? { createdAt: last.createdAt.toISOString(), id: last.id }
+      : null,
+  };
 }
 
 export async function getIncidentDetail(id: string) {
@@ -249,7 +290,11 @@ export async function getIncidentDetail(id: string) {
   if (!row) return null;
 
   const { source, ...incident } = row;
-  return { ...incident, isCommunityReport: isCommunityReport(source) };
+  return {
+    ...incident,
+    isCommunityReport: isCommunityReport(source),
+    sourceLabel: publicSourceLabel(source),
+  };
 }
 
 /** Writes a community report and indexes its coordinates.
@@ -302,7 +347,7 @@ export async function createSelfReport(userId: string, input: CreateSelfReportIn
   // Postgres is the source of truth and the feed reads it directly, so a failed
   // index degrades radius search until the next write rather than the request.
   try {
-    await indexIncident(incident.id, incident.latitude, incident.longitude);
+    await indexIncident(incident.id, input.latitude, input.longitude);
   } catch (err) {
     log.warn({ err: String(err), id: incident.id }, "report saved but coordinate indexing failed");
   }

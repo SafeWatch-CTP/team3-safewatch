@@ -5,7 +5,7 @@ import { listRecentIncidents } from "@project/domain";
 import CategoryGrid from "./categories/CategoryGrid";
 import { chipIdOf } from "./categories/mapping";
 
-export async function CategoryStrip({ current }: { current?: string }) {
+export async function CategoryStrip({ current, q }: { current?: string; q?: string }) {
   const incidents = await listRecentIncidents();
 
   const counts: Record<string, number> = { all: incidents.length };
@@ -14,7 +14,7 @@ export async function CategoryStrip({ current }: { current?: string }) {
     counts[id] = (counts[id] ?? 0) + 1;
   }
 
-  return <CategoryGrid counts={counts} current={current} />;
+  return <CategoryGrid counts={counts} current={current} q={q} />;
 }
 
 export { CategoryGridSkeleton } from "./categories/CategoryGrid";

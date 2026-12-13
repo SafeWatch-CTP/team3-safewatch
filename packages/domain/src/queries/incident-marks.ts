@@ -132,6 +132,9 @@ export async function markIncident(
     const reporterClosing = incident.reporterId === userId && input.answer === MarkAnswer.NOT_THERE;
 
     if (!reporterClosing) {
+      if (incident.latitude === null || incident.longitude === null) {
+        return { ok: false, reason: "NOT_MARKABLE" } as const;
+      }
       if (input.latitude === undefined || input.longitude === undefined) {
         return { ok: false, reason: "POSITION_REQUIRED" } as const;
       }
