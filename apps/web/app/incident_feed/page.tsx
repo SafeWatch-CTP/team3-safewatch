@@ -39,7 +39,7 @@ export default async function IncidentsPage({
   // The shell insets every page by px-4; the feed runs close to the edge, so it
   // pulls back 4px of that (12px gutter) and sits higher up the screen.
   return (
-    <main className="-mx-1 -mt-6 pb-6">
+    <main className="-mx-1 -mt-6 pb-6 md:mx-auto md:max-w-6xl">
       <div className="min-h-[calc(100dvh-10.5rem)] space-y-4">
         <header className="flex items-start justify-between gap-2">
           <div className="min-w-0">

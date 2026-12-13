@@ -18,8 +18,8 @@ looks fine in isolation, because the next screen will invent a different one.
 - `apps/web/components/icon.tsx` — renders a monochrome PNG as a CSS mask so
   the glyph takes `currentColor`.
 - `apps/web/components/bottom-nav.tsx` — the primary nav: a dock along the
-  bottom on phones, a rail down the left side from 768px. The gradient, the
-  top edge highlight, and the active-tab backing.
+  bottom on phones, a full-height rail down the left side from 768px. The
+  gradient, the top edge highlight, and the active-tab backing.
 - `apps/web/components/bottom-sheet.tsx` — the sheet, pinned to the bottom on
   phones and centered from 768px. Its `tone` picks which of the two surfaces
   below it paints.
@@ -47,8 +47,8 @@ looks fine in isolation, because the next screen will invent a different one.
 | `--color-sos-hot` | `#ff4d4d` | the lit top of the SOS face |
 | `--color-sos-shade` | `#991b1b` | the shaded bottom of the SOS face |
 | `--color-nav-deep` | `#0a1742` | the bottom of the nav dock's gradient |
-| `--color-rel-tint` | `#93c5fd` | every contact row's badge and avatar fill |
-| `--color-rel-deep` | `#172554` | every contact row's badge text, ring, initials |
+| `--color-rel-tint` | `#e2e8ff` | every contact row's badge and avatar fill |
+| `--color-rel-deep` | `#1d317f` | every contact row's badge text, edge, initials |
 | `--color-alert-emergency` | `#ff8fa3` | alert-feed severity — pale rose |
 | `--color-alert-critical` | `#ff9f6b` | alert-feed severity — pale orange |
 | `--color-alert-warning` | `#ffd98e` | alert-feed severity — pale gold |
@@ -86,11 +86,12 @@ looks fine in isolation, because the next screen will invent a different one.
   neutral avatar beside blue ones read as a row that had failed to load.
 - **A tint is measured against the row it sits on, not only against its own
   text.** `surface` is `#fff`, so a fill above about 88% lightness clears
-  4.5:1 with its `deep` and is still invisible as a badge — under 1.3:1
-  against the row. Every relationship step is checked both ways: against its
-  `deep` for the wording, and against `#fff` for the badge's own edge. That
-  ceiling and the `accent` floor at 55% lightness, which means interactive,
-  are what leave room for three steps rather than five.
+  4.5:1 with its `deep` and is still invisible as a badge — `rel-tint` is
+  1.23:1 against the row. A fill that pale is allowed only with a 1px
+  `deep`/25 edge, and then the edge is what makes it a badge; without one it
+  is a word floating on the row. Every relationship step is checked both
+  ways: against its `deep` for the wording, and against `#fff` for the
+  badge's own edge.
 - **A list of records is one surface with dividers, not a stack of cards.**
   The panel is the card. A card per row means a card inside a card, which
   needs gaps to stop the two radii colliding and spends vertical space on
@@ -114,20 +115,30 @@ looks fine in isolation, because the next screen will invent a different one.
   the surface's.
 - **Blue means interactive.** A saturated blue element does something. An
   identity mark or a label is tinted, outlined, or neutral, so a row never has
-  two equally loud elements of which only one is tappable.
+  two equally loud elements of which only one is tappable. Where a row is all
+  tints — the contacts list, whose avatar, badge and call button are one pale
+  blue — the control keeps a 1px `accent` edge and fills in on hover, so the
+  row still has exactly one element that reads as pressable.
 - **The nav is opaque, and a gradient rather than a flat fill**, as a dock
   or as a rail.
   `accent-deep` down to `nav-deep`, with a 1px white inset shadow for the top
   edge highlight. The highlight is an inset shadow rather than a `border-t` so
   it follows the full rounded edge. The dock stays opaque: it is the one
   surface that must be legible over any page, including the map.
+- **The dock floats; the rail does not.** On a phone the dock is a rounded
+  bar inset from three edges, because the page scrolls under it. From 768px
+  the rail is square and flush to the window: it is the window's left edge,
+  not an element on the page, and a screen that fills its space meets it
+  without a seam of white between them.
 - **The active tab is a backing, not a glow.** The current tab gets
   `bg-white/15` behind icon and label. Every tab carries the same padding, so
   moving between tabs changes color and nothing else. A `drop-shadow` glow was
   the previous treatment and blurred on high-DPI screens.
 - **Nesting radii step inward.** Panel `rounded-3xl`, rows `rounded-2xl`,
   fields `rounded-lg`, pills `rounded-full`. An inner radius is never larger
-  than its container's.
+  than its container's. A relationship badge is the exception at
+  `rounded-lg`: it is a label, not a control, and a full round at that size
+  reads as a button you can press.
 - **Shadows carry the hue of the surface they fall on** — blue-cast on the
   blue-tinted panel, navy on the nav. A neutral gray shadow reads as dirt on a
   tinted ground.
@@ -170,8 +181,8 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 | Width | Nav | Content |
 |---|---|---|
 | Under 768px (phone) | A dock along the bottom, centered, at most 369px wide | One column, `max-w-phone` (393px), centered, 16px gutters, 96px of clearance above the dock |
-| 768px and up (tablet, desktop) | A rail down the left edge, 96px wide, 12px in from the top, bottom and left. Tabs are stacked; SOS sits at the foot. When the viewport is too short to fit them all, the rail scrolls rather than pushing SOS off-screen | Starts 36px right of the rail, with a 32px right gutter. Capped at `max-w-6xl` (1152px), centered in the space beside the rail |
-| 1024px and up | The same rail | Incident feed: cards in two columns |
+| 768px and up (tablet, desktop) | A rail down the left edge, 160px wide, full height, flush to the window on three sides and square-cornered. Each tab is a row — icon, then label — and SOS sits at the foot under an "Emergency help" caption, 80px across where the dock's is 60px. When the viewport is too short to fit them all, the rail scrolls rather than pushing SOS off-screen | Starts 32px right of the rail, with a 32px right gutter. Each screen states its own width and centers in the space beside the rail |
+| 1024px and up | The same rail | Incident feed: cards in two columns. Contacts: a workspace that fills the space beside the rail |
 
 - **One nav, two placements.** The dock and the rail are the same
   `<nav aria-label="Primary">`, with the same links in the same order:
@@ -179,9 +190,15 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   the same at every width. On the phone, SOS sits visually in the middle of
   the dock but is reached last by Tab. That predates this layout and is not
   repeated on the rail, where SOS is last both on screen and in Tab order.
-- **Reading screens cap at `max-w-3xl` (768px)** from 768px up: alerts,
-  contacts and incident detail. A row of text stretched to 1152px is too long
-  to read. Home and the incident feed use the full content width.
+- **The shell does not cap the content; each screen does.** Reading screens
+  cap at `max-w-3xl` (768px) from 768px up: alerts and incident detail. A row
+  of text stretched to 1152px is too long to read. The incident feed caps at
+  `max-w-6xl`, home at `max-w-lg`, signup at `max-w-md`.
+- **Contacts is a workspace from 1024px**, not a reading column: the circle
+  and the people sit side by side, and the screen takes the whole space
+  beside the rail, its panel meeting the window on three sides.
+  [ADR-0023](../adr/0023-the-desktop-shell.md) records why the cap moved
+  out of the shell, why the rail is flush, and what both cost.
 - **Home is the full-bleed map.** Under 768px its frame is the phone
   column. From 768px it fills the viewport to the right of the rail (120px
   from the left edge), and the facilities coachmark uses the same frame.
