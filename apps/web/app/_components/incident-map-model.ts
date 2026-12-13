@@ -201,6 +201,15 @@ export function facilityGlyphSvg(kind: SafetyFacilityKind, size = 16, color = "#
   return glyphSvg(FACILITY_GLYPH[kind], size, color);
 }
 
+// The facility types the user has switched off in the key. With none hidden
+// the same array comes back, so nothing downstream re-renders for nothing.
+export function filterFacilities<T extends { kind: SafetyFacilityKind }>(
+  facilities: T[],
+  hidden: ReadonlySet<SafetyFacilityKind>
+): T[] {
+  return hidden.size === 0 ? facilities : facilities.filter((facility) => !hidden.has(facility.kind));
+}
+
 export const FACILITY_ORDER = Object.keys(FACILITY_PIN) as SafetyFacilityKind[];
 
 // The user's own point. A letterless dot, so it can't be mistaken for a

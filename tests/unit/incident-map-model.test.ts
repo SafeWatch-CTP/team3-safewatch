@@ -10,6 +10,7 @@ import {
   FACILITY_ORDER,
   FACILITY_PIN,
   facilityGlyphSvg,
+  filterFacilities,
   SEVERITY_ORDER,
   SEVERITY_PIN,
   categoryLabel,
@@ -77,6 +78,21 @@ describe("facility pins", () => {
     for (const kind of FACILITY_ORDER) {
       expect(facilityGlyphSvg(kind)).toMatch(/^<svg [^>]*aria-hidden="true">(<path d="[^"]+"\/>)+<\/svg>$/);
     }
+  });
+
+  it("filters out the types switched off in the key, and only those", () => {
+    const facilities = [
+      { id: "1", kind: "POLICE" as const },
+      { id: "2", kind: "FIRE_STATION" as const },
+      { id: "3", kind: "EMERGENCY_DEPARTMENT" as const },
+      { id: "4", kind: "POLICE" as const },
+    ];
+    expect(filterFacilities(facilities, new Set())).toBe(facilities);
+    expect(filterFacilities(facilities, new Set(["POLICE"])).map((f) => f.id)).toEqual(["2", "3"]);
+    expect(
+      filterFacilities(facilities, new Set(["FIRE_STATION", "EMERGENCY_DEPARTMENT"])).map((f) => f.id)
+    ).toEqual(["1", "4"]);
+    expect(filterFacilities(facilities, new Set(FACILITY_ORDER))).toEqual([]);
   });
 
   it("keeps each white pin symbol at accessible contrast", () => {
