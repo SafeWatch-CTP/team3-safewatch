@@ -31,8 +31,8 @@ changes only when the user sets a new location.
 ## Behavior
 **The pin**
 - With a saved location, the map shows one pin at it: a blue dot with a
-  white border, larger than the incident and facility pins (lettered
-  circles) and carrying no letter, so it is never read as one of them.
+  white border, larger than the incident and facility pins (circles with a
+  glyph or symbol) and carrying neither, so it is never read as one of them.
 - The pin pulses: a blue ring grows out of it and fades, about every two
   seconds, so the eye finds it on a busy map. The ring is drawn behind the
   dot and never covers it. Under `prefers-reduced-motion: reduce` the pulse

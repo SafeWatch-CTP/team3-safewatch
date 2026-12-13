@@ -4,7 +4,7 @@ type: feature
 # The map introduces its facilities control once per session
 
 ## Why
-The P/F/E control on the map is three coloured letters and nothing else. A
+The facility control on the map is three coloured symbols and nothing else. A
 user who has never pressed it has no way to know it reveals police, fire and
 emergency departments nearby, so the layer goes unfound. On the first view of
 the map in a browser session, a short dialog names the control and points at
@@ -36,7 +36,7 @@ immediately; it does not come back for the rest of the session.
 - A heading, "Nearby facilities", and one line of body text: "Tap here to see
   police, fire and emergency departments near you."
 - A close button whose accessible name is "Close", placed top right.
-- It sits directly above the P/F/E switch in the bottom-left corner, with a
+- It sits directly above the facility switch in the bottom-left corner, with a
   pointer aimed down at it, so the control it describes is the one the eye
   lands on next. The placement is the same at every width.
 
@@ -47,7 +47,7 @@ immediately; it does not come back for the rest of the session.
 - The map behind is not dimmed. The backdrop is transparent, so the map stays
   fully visible while the hint is open.
 - Once closed, the map is fully interactive again: pan, zoom, the pins, the
-  location panel, and the P/F/E control itself.
+  location panel, and the facility control itself.
 - It is a modal `<dialog>` opened with `showModal()`, so while it is open the
   map behind is inert and the page cannot be scrolled past it, per the modal
   contract in [design-system](../design-system.md).
@@ -62,7 +62,7 @@ immediately; it does not come back for the rest of the session.
 | Reload that tab | No dialog; the map is as it was |
 | Go to the Feed tab and back to home | No dialog |
 | Close the tab, open the app again | A new session, so the dialog opens |
-| Press the close button | Dialog closes; the map is interactive and the P/F/E control works |
+| Press the close button | Dialog closes; the map is interactive and the facility control works |
 | Press Escape | Same as the close button, dismissal recorded |
 | Click the map behind the dialog | Dialog closes; that click does not also pan the map or open a pin |
 | Put a finger on the map and drag | Dialog closes on the first touch; that drag does not pan the map |
@@ -117,12 +117,12 @@ immediately; it does not come back for the rest of the session.
   dropped because a stray click would then both dismiss the hint and pan the
   map.
 - The dialog takes the map chrome's navy (`accent-deep`) rather than the
-  light panel surface. It belongs to the same layer as the zoom and P/F/E
+  light panel surface. It belongs to the same layer as the zoom and facility
   controls it describes, and a white panel there would read as part of the
   location panel above it.
 
 ## Out of scope
-- What the P/F/E control itself does: see
+- What the facility control itself does: see
   [nearby-emergency-services](../location/nearby-emergency-services.md) and
   [incident-map](./incident-map.md).
 - Any other first-run guidance — a tour, hints on the Feed or Contacts tabs,

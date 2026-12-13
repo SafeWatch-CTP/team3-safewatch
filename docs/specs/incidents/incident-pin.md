@@ -14,10 +14,12 @@ a small badge, so nothing is lost in the trade.
 
 ## Where it lives
 - `apps/web/app/_components/incident-map-model.ts`: `SEVERITY_PIN` (the label,
-  letter and color per severity), `FACILITY_PIN`, `USER_PIN`, `pinName`, and
-  the `CATEGORY_GLYPH` table with `categoryGlyph` and `categoryGlyphSvg`
-- `apps/web/app/_components/category-glyph.tsx`: the same glyph rendered as
-  React, for the map popups and the incident detail page
+  letter and color per severity), `FACILITY_PIN` with the `FACILITY_GLYPH`
+  symbols and `facilityGlyphSvg`, `USER_PIN`, `pinName`, and the
+  `CATEGORY_GLYPH` table with `categoryGlyph` and `categoryGlyphSvg`
+- `apps/web/app/_components/category-glyph.tsx`: the same glyphs rendered as
+  React (`CategoryGlyph`, `FacilityGlyph`), for the map popups, the facility
+  key and switch, and the incident detail page
 - `apps/web/app/_components/incident-map-leaflet.tsx`: `categoryIconSvg` and
   its per-category cache, `severityLetter`, and `pinIcon`
 - `apps/web/app/globals.css`: `.incident-pin`, `.incident-pin__dot`,
@@ -85,8 +87,9 @@ a small badge, so nothing is lost in the trade.
 
 **The other pin types**
 - A facility pin is the same circle in its facility type's color with that
-  type's letter (P, F, E) on its face, and no badge and no glyph. A badge
-  therefore means "this is an incident".
+  type's symbol on its face (a siren, a fire extinguisher, a medical cross),
+  and no badge. No facility symbol is the glyph of an incident category, and
+  a badge still means "this is an incident".
 - The user's own pin is a letterless, glyphless dot in its own color, 34px
   across, so it cannot be mistaken for either.
 
@@ -112,7 +115,7 @@ a small badge, so nothing is lost in the trade.
 | Tab to a pin | Announced "Critical severity: Building fire, button"; neither the glyph nor the badge is announced |
 | Tab to a pin | The focus outline sits outside the pin and its badge, in the accent |
 | Tap the badge on a phone | The pin opens, the same as tapping its middle |
-| A facility pin beside an incident pin | Only the incident pin has a badge and a glyph |
+| A facility pin beside an incident pin | Only the incident pin has a badge; the two symbols never match |
 | The user's own location pin | A plain dot: no glyph, no badge, no letter |
 
 ## Verify

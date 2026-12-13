@@ -11,7 +11,7 @@ one.
 ## Where it lives
 - `apps/web/app/_components/incident-map-leaflet.tsx`: facility markers and
   their popup actions alongside incident pins, the bottom-left key and its
-  P/F/E switch, and the facility panel with its loading and error states
+  facility switch (three symbols), and the facility panel with its loading and error states
 - `packages/services/src/data/nyc-safety-facilities.json`: the demo fixture
   used when no Overpass endpoint is configured
 - `apps/web/app/_components/location-picker.tsx`: announces a saved location
@@ -121,7 +121,7 @@ one.
 | Full-screen map, facilities on, sample mode | The key shows "Demo data only. These are not real facilities." |
 | Lookup fails | The status card shows the alert and "Try again"; the incident pins are unaffected |
 | Live mode returns results | The status card carries the directions-privacy note and the OpenStreetMap attribution |
-| Full-screen map, facilities on | The P/F/E pill is pressed and the key opens above it |
+| Full-screen map, facilities on | The facility pill is pressed and the key opens above it |
 | Close the key, then switch the layer off and on | The key is back: dismissing it lasts until the layer is next switched on |
 | No Overpass endpoint is configured | NYC demo fixture appears with a prominent warning and no directions |
 | Overpass is configured | All city police, fire and emergency facilities appear as pins and in the text list, with no result limit |
