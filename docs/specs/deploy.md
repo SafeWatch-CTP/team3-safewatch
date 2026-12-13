@@ -52,8 +52,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   A queue call that fails is logged, and the request it follows still
   succeeds.
 - The web app sends a resident report's pushes itself, after the report's
-  `201` is sent; the worker's report-push round is a backstop sweep for a
-  send that never finished
+  `201` is sent; the worker's report-push round is a backstop sweep for
+  users a send never reached. It does not retry a user whose alert was
+  already recorded, even as `PENDING` or `FAILED`
   ([ADR-0022](../adr/0022-report-push-from-the-web-app.md),
   [nearby-incident-push](alerts/nearby-incident-push.md)).
 - Secrets (`DATABASE_URL`, `AUTH_SECRET`, `GITHUB_ID`, `GITHUB_SECRET`,
@@ -69,12 +70,13 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   local fixture in sample mode and validates the configured Overpass URL
   without contacting the provider. `SAFETY_FACILITIES_OVERPASS_URL`
   selects the deployed facility provider and is a non-secret environment
-  variable. The `WEB_PUSH_*` variables are set on both the app and the
-  worker job, with the same production key pair
-  ([ADR-0017](../adr/0017-web-push-notifications.md));
-  `WEB_PUSH_PRIVATE_KEY` is a secret. Set all three in one update: a
-  partial set fails the readiness probe, so that revision never takes
-  traffic. The probe cannot prove migrations ran against the app’s database;
+  variable. Push is off until the `WEB_PUSH_*` variables are set on both
+  the app and the worker job, with the same production key pair
+  ([ADR-0017](../adr/0017-web-push-notifications.md)): provisioning leaves
+  them unset, and the runbook's push step sets them. Until then neither
+  the immediate send nor the backstop runs. `WEB_PUSH_PRIVATE_KEY` is a
+  secret. Set all three in one update: a partial set fails the readiness
+  probe, so that revision never takes traffic. The probe cannot prove migrations ran against the app’s database;
   `.env.example` documents every variable; readiness and liveness probes
   point at /api/health.
 - `PG_POOL_MAX=1` in production — a B1ms or shared Postgres has few connections to spare.

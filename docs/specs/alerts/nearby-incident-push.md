@@ -161,7 +161,10 @@ is and how far away, and opens the incident when tapped.
     - Severity is not in the text. The tap target and tag are the same as for
       an ingested incident.
   - **Re-read before matching.** Both paths load the report by id before
-    matching. They match nothing when the id is unknown, when the
+    matching it. The sweep re-reads each report when its turn comes, not
+    only when it selects the batch, and checks its age against the time
+    then, so a report that closed or passed 15 minutes while an earlier one
+    was sending is skipped. They match nothing when the id is unknown, when the
     incident is not a resident report, or when it is no longer `ACTIVE` or
     `INVESTIGATING` (for example, the reporter already closed it with
     [still-there](../incidents/still-there.md)).
@@ -171,7 +174,10 @@ is and how far away, and opens the incident when tapped.
   - **Filing never waits on push.** The immediate send starts after the
     `201` is sent. A failure in it is logged as `incident-report-push-error`
     and changes nothing for the reporter. The report keeps no record that
-    its push failed; the sweep is what recovers it.
+    its push failed. The sweep recovers it only for users who have no
+    `Alert` for the report yet: a send that stopped after writing a user's
+    `PENDING` record, or that recorded `FAILED`, is not retried, per
+    **Record first, then send** below.
   - **Push off.** When the web app has no push configuration, it sends
     nothing. When the worker has none, the sweep reads nothing.
   - A report is only pushed in the 15 minutes after it is filed. A later
@@ -206,7 +212,8 @@ is and how far away, and opens the incident when tapped.
 | The reporter is subscribed and their saved location is 0.1 mi from their own report | Nothing sent to them, nothing written for them |
 | Subscribed user 1.2 mi from a resident's report | Nothing |
 | A report is filed near a subscribed user | `201` to the reporter; the push arrives within seconds |
-| The immediate send throws | `201` already sent; the failure is logged; the sweep sends the push 2–7 min later |
+| The immediate send throws before recording anyone | `201` already sent; the failure is logged; the sweep sends the push 2–7 min later |
+| The immediate send stops after recording a user's `PENDING` alert | That user's row stays `PENDING` in `/alerts`; the sweep skips them |
 | The same report is passed to `notifyAboutReport` twice | The second run sends nothing and writes nothing |
 | Someone marks the report **Still there** | No second push |
 | Sweep: a report filed 4 min ago, already sent immediately | Nothing sent or written |
@@ -231,8 +238,10 @@ is and how far away, and opens the incident when tapped.
     writes nothing; a closed report pushes nothing.
   - `tests/integration/report-push-round.test.ts`: the sweep, against
     PGlite with a fixed clock: the sweep examples above, including both
-    window edges (2 and 15 minutes), that the reporter is excluded and that
-    an immediate send followed by a sweep writes one `Alert`.
+    window edges (2 and 15 minutes), that the reporter is excluded, that
+    an immediate send followed by a sweep writes one `Alert`, and that a
+    report closed or aged past 15 minutes while an earlier one was sending
+    is skipped.
   - `tests/unit/worker-once.test.ts`: the report-push round runs once per
     execution, after ingest.
   - `tests/integration/self-report.test.ts`: filing schedules exactly one
@@ -336,8 +345,13 @@ is and how far away, and opens the incident when tapped.
   writes, so an immediate send and a sweep running on the same report at
   the same moment could both send. Delivery runs 8 at a time with a
   10-second timeout each, so an immediate send finishes long before 2
-  minutes for any number of subscribers this app has. Starting at 2
-  minutes keeps the two paths apart without a lock.
+  minutes for the number of subscribers this app has. Starting at 2
+  minutes keeps the two paths apart without a lock. It narrows the race;
+  it doesn't close it: an immediate send to more than about 100 nearby
+  users whose push services all answer slowly could still be running when
+  the sweep reaches the same report, and a user then could get two
+  alerts. A unique claim per report and user would close it, at the cost
+  of a schema change this scale doesn't need.
 - **15 minutes is the sweep window.** It covers one tick plus a failed or
   slow execution, so a report filed just after one execution is still
   caught by the next, or the one after it. It matches the SOS email

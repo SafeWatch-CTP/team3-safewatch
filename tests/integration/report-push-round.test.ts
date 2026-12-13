@@ -131,7 +131,8 @@ describe("resident-report push sweep (runReportPushRound)", () => {
     expect(await sweep()).toMatchObject({ reports: 0 });
     expect(send).not.toHaveBeenCalled();
 
-    await fileReport(ago(15 * MIN), { title: "Exactly fifteen minutes" });
+    // Just inside: the age is checked again at delivery, a few ms after `now`.
+    await fileReport(ago(15 * MIN - 1000), { title: "Just inside fifteen minutes" });
     expect(await sweep()).toMatchObject({ reports: 1, sent: 1 });
   });
 
@@ -158,6 +159,45 @@ describe("resident-report push sweep (runReportPushRound)", () => {
       read.mockRestore();
     }
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("skips a report that closed while an earlier report was sending", async () => {
+    await user("near", NEAR);
+    await fileReport(ago(6 * MIN), { title: "First" });
+    const second = await fileReport(ago(4 * MIN), { title: "Second" });
+    send.mockImplementationOnce(async () => {
+      await prisma.incident.update({ where: { id: second.id }, data: { status: "RESOLVED" } });
+      return { ok: true };
+    });
+
+    await sweep();
+
+    expect(send.mock.calls.map(([, payload]) => payload.body)).toEqual([
+      "First approximately 1,600 ft. north of your location",
+    ]);
+    expect(await prisma.alert.count({ where: { incidentId: second.id } })).toBe(0);
+  });
+
+  it("skips a report that aged past 15 minutes while an earlier report was sending", async () => {
+    await user("near", NEAR);
+    await fileReport(ago(14 * MIN + 30_000), { title: "First" });
+    await fileReport(ago(14 * MIN), { title: "Second" });
+    let clock = Date.now();
+    const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    send.mockImplementationOnce(async () => {
+      clock += 2 * MIN; // a slow delivery: Second is now 16 minutes old
+      return { ok: true };
+    });
+
+    try {
+      await sweep();
+    } finally {
+      now.mockRestore();
+    }
+
+    expect(send.mock.calls.map(([, payload]) => payload.body)).toEqual([
+      "First approximately 1,600 ft. north of your location",
+    ]);
   });
 
   it("moves on to the next report when one fails as a whole", async () => {

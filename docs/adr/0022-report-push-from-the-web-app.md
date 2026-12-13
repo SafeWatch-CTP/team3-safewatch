@@ -39,7 +39,8 @@ outside services and depends on neither the database nor Redis, and
    round.
 3. **The worker keeps a backstop sweep** of resident reports filed between
    15 and 2 minutes ago, every 60 seconds in `pnpm dev` and once per
-   scheduled execution in production. It catches a report whose immediate
+   scheduled execution in production. It re-reads each report when its turn
+   comes and checks its age then. It catches a report whose immediate
    send never ran or never finished. The 2-minute start keeps it from
    running at the same moment as the immediate send, because the per-user
    duplicate check reads before it writes.
@@ -79,7 +80,14 @@ job type.
   at a large scale, sending belongs back in a worker behind a real queue.
 - **Accepted tradeoff**: work running in `after()` dies with its replica. A
   deploy or platform restart mid-send loses that send, and the sweep
-  delivers it 2 to about 7 minutes late.
+  delivers it 2 to about 7 minutes late to every user it hadn't recorded
+  yet. A user whose `PENDING` alert was written before the replica stopped
+  is not retried, the same record-first rule ingest follows.
+- **Accepted tradeoff**: the 2-minute grace narrows the race between the
+  two paths without closing it. More than about 100 nearby users with slow
+  push services could keep an immediate send running past 2 minutes, and a
+  user could then get two alerts. A unique claim per report and user would
+  close it, at the cost of a schema change.
 - **Unverified**: how long a revision swap lets in-flight `after()` work
   run before the old replica stops.
 

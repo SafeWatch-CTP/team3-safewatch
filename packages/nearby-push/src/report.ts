@@ -69,17 +69,29 @@ export async function runReportPushRound(
       },
     },
     orderBy: { createdAt: "asc" },
+    select: { id: true },
   });
 
-  for (const incident of reports) {
+  // Delivering one report takes seconds, so each report is re-read when its
+  // turn comes: one closed, or aged past the window, while an earlier one was
+  // sending is skipped. The clock advances from `now` by real elapsed time,
+  // so a test's fixed `now` still works.
+  const startedAt = Date.now();
+  const current = () => now.getTime() + (Date.now() - startedAt);
+
+  for (const { id } of reports) {
     total.reports++;
     try {
+      const incident = await prisma.incident.findUnique({ where: { id } });
+      // The matcher skips it if it has closed since; this only drops a deleted row.
+      if (!incident) continue;
+      if (incident.createdAt.getTime() < current() - REPORT_PUSH_WINDOW_MS) continue;
       const summary = await pushReport(incident, deps);
       total.matched += summary.matched;
       total.sent += summary.sent;
       total.failed += summary.failed;
     } catch (err) {
-      log.error({ err: String(err), incidentId: incident.id }, "report push sweep: report failed");
+      log.error({ err: String(err), incidentId: id }, "report push sweep: report failed");
     }
   }
   if (total.matched > 0) log.info(total, "report push sweep done");
