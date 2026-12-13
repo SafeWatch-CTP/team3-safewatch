@@ -14,10 +14,11 @@ import { categoryLabel, SEVERITY_LABELS } from "./labels";
 import { RelativeTime } from "./relative-time-label";
 import { collectFeedPages, type FeedPage } from "./feed-pagination";
 
+// Each text colour reaches 4.5:1 on its own fill: the pill is 10px text.
 const SEVERITY_STYLE: Record<string, string> = {
-  LOW: "bg-[#EAF1FE] text-[#2F6FEB]",
-  MEDIUM: "bg-[#FFF6E0] text-[#B26A00]",
-  HIGH: "bg-[#FDECEA] text-[#E03E2D]",
+  LOW: "bg-[#EAF1FE] text-[#1C62E9]",
+  MEDIUM: "bg-[#FFF6E0] text-[#A05F00]",
+  HIGH: "bg-[#FDECEA] text-[#CB2E1E]",
   CRITICAL: "bg-[#FBE3E0] text-[#B3261E]",
 };
 
@@ -214,9 +215,9 @@ export function IncidentFeedCards({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-[#8E8E93]">
+                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-muted">
                         <span className="h-2 w-2 rounded-full bg-[#E03E2D]" />
-                        <span className="text-[#E03E2D]">Live</span>
+                        <span className="text-[#DB3220]">Live</span>
                         <span aria-hidden="true">·</span>
                         <span>{categoryLabel(incident.category)}</span>
                         {incident.sourceLabel && (
@@ -249,12 +250,12 @@ export function IncidentFeedCards({
                   </p>
                 )}
 
-                <p className="mt-3 flex items-center gap-1.5 text-[13px] text-[#8E8E93]">
+                <p className="mt-3 flex items-center gap-1.5 text-[13px] text-muted">
                   <PinIcon />
                   <span className="min-w-0 truncate">{incident.address ?? "Location unavailable"}</span>
                 </p>
 
-                <div className="mt-3 flex items-center gap-2 border-t border-[#F0F0F4] pt-3 text-[12.5px] text-[#8E8E93]">
+                <div className="mt-3 flex items-center gap-2 border-t border-[#F0F0F4] pt-3 text-[12.5px] text-muted">
                   <RelativeTime iso={incident.createdAt.toISOString()} />
 
                   {incident.updateCount > 0 && (

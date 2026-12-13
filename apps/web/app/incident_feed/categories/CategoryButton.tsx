@@ -25,38 +25,41 @@ type Props = {
   onOverflow?: (next: number) => void;
 };
 
+// Each label colour reaches 4.5:1 on its own tint and on the count badge
+// (white/70 over the tint). Keep that when changing a hue: these chips are
+// text, not decoration (design-system.md).
 const COLOR: Record<string, { idle: string; selected: string }> = {
   "all": {
     idle: "bg-[#EDF1FF] text-[#3B5BDB] border-[2px] border-transparent",
     selected: "bg-[#EDF1FF] text-[#3B5BDB] border-[2px] border-[#3B5BDB] shadow-[0_2px_8px_#3B5BDB26]",
   },
   "crime": {
-    idle: "bg-[#FDECF2] text-[#D6336C] border-[2px] border-transparent",
-    selected: "bg-[#FDECF2] text-[#D6336C] border-[2px] border-[#D6336C] shadow-[0_2px_8px_#D6336C26]",
+    idle: "bg-[#FDECF2] text-[#CA2961] border-[2px] border-transparent",
+    selected: "bg-[#FDECF2] text-[#CA2961] border-[2px] border-[#CA2961] shadow-[0_2px_8px_#CA296126]",
   },
   "fire": {
-    idle: "bg-[#FDECEA] text-[#E03E2D] border-[2px] border-transparent",
-    selected: "bg-[#FDECEA] text-[#E03E2D] border-[2px] border-[#E03E2D] shadow-[0_2px_8px_#E03E2D26]",
+    idle: "bg-[#FDECEA] text-[#CB2E1E] border-[2px] border-transparent",
+    selected: "bg-[#FDECEA] text-[#CB2E1E] border-[2px] border-[#CB2E1E] shadow-[0_2px_8px_#CB2E1E26]",
   },
   "medical": {
-    idle: "bg-[#E9F8EF] text-[#2B8A3E] border-[2px] border-transparent",
-    selected: "bg-[#E9F8EF] text-[#2B8A3E] border-[2px] border-[#2B8A3E] shadow-[0_2px_8px_#2B8A3E26]",
+    idle: "bg-[#E9F8EF] text-[#277E39] border-[2px] border-transparent",
+    selected: "bg-[#E9F8EF] text-[#277E39] border-[2px] border-[#277E39] shadow-[0_2px_8px_#277E3926]",
   },
   "severe-weather": {
-    idle: "bg-[#EAF1FE] text-[#2F6FEB] border-[2px] border-transparent",
-    selected: "bg-[#EAF1FE] text-[#2F6FEB] border-[2px] border-[#2F6FEB] shadow-[0_2px_8px_#2F6FEB26]",
+    idle: "bg-[#EAF1FE] text-[#1C62E9] border-[2px] border-transparent",
+    selected: "bg-[#EAF1FE] text-[#1C62E9] border-[2px] border-[#1C62E9] shadow-[0_2px_8px_#1C62E926]",
   },
   "traffic-hazard": {
-    idle: "bg-[#FFF0E3] text-[#E8590C] border-[2px] border-transparent",
-    selected: "bg-[#FFF0E3] text-[#E8590C] border-[2px] border-[#E8590C] shadow-[0_2px_8px_#E8590C26]",
+    idle: "bg-[#FFF0E3] text-[#BC480A] border-[2px] border-transparent",
+    selected: "bg-[#FFF0E3] text-[#BC480A] border-[2px] border-[#BC480A] shadow-[0_2px_8px_#BC480A26]",
   },
   "civil-unrest": {
-    idle: "bg-[#E3F7F4] text-[#0C8A7B] border-[2px] border-transparent",
-    selected: "bg-[#E3F7F4] text-[#0C8A7B] border-[2px] border-[#0C8A7B] shadow-[0_2px_8px_#0C8A7B26]",
+    idle: "bg-[#E3F7F4] text-[#0B7A6C] border-[2px] border-transparent",
+    selected: "bg-[#E3F7F4] text-[#0B7A6C] border-[2px] border-[#0B7A6C] shadow-[0_2px_8px_#0B7A6C26]",
   },
   "other": {
-    idle: "bg-[#F3ECFD] text-[#8B4FD8] border-[2px] border-transparent",
-    selected: "bg-[#F3ECFD] text-[#8B4FD8] border-[2px] border-[#8B4FD8] shadow-[0_2px_8px_#8B4FD826]",
+    idle: "bg-[#F3ECFD] text-[#8547D6] border-[2px] border-transparent",
+    selected: "bg-[#F3ECFD] text-[#8547D6] border-[2px] border-[#8547D6] shadow-[0_2px_8px_#8547D626]",
   },
   "uncategorized": {
     idle: "bg-[#EEF0F3] text-[#5C6370] border-[2px] border-transparent",
