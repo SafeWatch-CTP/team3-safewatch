@@ -50,6 +50,10 @@ const RECENTER_ZOOM = 15;
 // outline-white because the ground is dark (docs/specs/design-system.md).
 const CONTROL_BUTTON =
   "grid size-11 place-items-center text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+// The zoom pair sits flush in a rounded panel that clips, so its ring is
+// drawn inside each button rather than around it.
+const ZOOM_BUTTON =
+  "grid size-11 place-items-center rounded-2xl text-xl text-white focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
 const CONTROL_SURFACE = "bg-accent-deep shadow-[0_8px_28px_rgba(16,48,127,0.45)]";
 const CONTROL_PANEL = `rounded-2xl ${CONTROL_SURFACE}`;
 const CONTROL_FOCUS =
@@ -618,7 +622,7 @@ function MapControls() {
             type="button"
             onClick={() => map.zoomIn()}
             aria-label="Zoom in"
-            className={`${CONTROL_BUTTON} text-xl`}
+            className={ZOOM_BUTTON}
           >
             <span aria-hidden="true">+</span>
           </button>
@@ -627,7 +631,7 @@ function MapControls() {
             type="button"
             onClick={() => map.zoomOut()}
             aria-label="Zoom out"
-            className={`${CONTROL_BUTTON} text-xl`}
+            className={ZOOM_BUTTON}
           >
             <span aria-hidden="true">−</span>
           </button>

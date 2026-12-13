@@ -126,12 +126,17 @@
 
 /* Incident map (docs/specs/incidents/incident-map.md). Leaflet's own focus
    styling isn't relied on: every focusable part of the map gets a ring. */
-.incident-map:focus-visible,
 .incident-map a:focus-visible,
 .incident-map .incident-pin:focus-visible,
 .incident-map .incident-popup__title:focus-visible {
   outline: 3px solid #3658e7;
   outline-offset: 2px;
+}
+/* The map's own ring is drawn inside it: the frame around the map is exactly
+   its size and clips, so an outer ring would never be seen. */
+.incident-map:focus-visible {
+  outline: 3px solid #3658e7;
+  outline-offset: -3px;
 }
 
 .incident-map .incident-pin {

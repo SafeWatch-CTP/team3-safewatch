@@ -396,8 +396,12 @@ export function AddressCombobox({
       {/* In the bar there is no room for a button, and Enter submits. It
           stays in the DOM so a pointer user who never sees a suggestion can
           still reach it from the keyboard. */}
+      {/* In the bar it is invisible, so it stays out of the Tab order: a
+          sighted keyboard user would land on a stop they cannot see. Enter
+          in the field submits (user-location.md). */}
       <button
         type="submit"
+        tabIndex={bar ? -1 : undefined}
         disabled={disabled || finding}
         className={
           bar
