@@ -18,6 +18,18 @@ const signupSchema = z.object({
 
 type SignupFormData = z.infer<typeof signupSchema>;
 
+// The fill and text colour are the same in every state, error included; only
+// the border and ring change. The error state once dropped the dark fill and
+// text, which left typed text near-black on the dark card
+// (docs/specs/auth/github-oauth.md).
+function fieldClass(invalid: boolean) {
+  return `mt-1 block w-full rounded-md border bg-white p-2.5 text-sm text-gray-900 shadow-sm transition-colors focus:outline-none focus:ring-2 dark:bg-gray-700 dark:text-white ${
+    invalid
+      ? "border-red-500 focus:border-red-500 focus:ring-red-200 dark:border-red-400"
+      : "border-gray-300 focus:border-blue-500 focus:ring-blue-200 dark:border-gray-600"
+  }`;
+}
+
 export function SignUpForm({ initialName }: { initialName: string }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const router = useRouter();
@@ -112,11 +124,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
               type="text"
               aria-invalid={!!errors.name}
               aria-describedby={errors.name ? "name-error" : undefined}
-              className={`mt-1 block w-full rounded-md border p-2.5 text-sm shadow-sm transition-colors focus:outline-none focus:ring-2 ${
-                errors.name
-                  ? "border-red-500 focus:border-red-500 focus:ring-red-200"
-                  : "border-gray-300 focus:border-blue-500 focus:ring-blue-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              }`}
+              className={fieldClass(!!errors.name)}
               {...register("name")}
             />
             {errors.name && (
@@ -144,11 +152,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
               aria-describedby={
                 errors.phoneNumber ? "phone-error" : undefined
               }
-              className={`mt-1 block w-full rounded-md border p-2.5 text-sm shadow-sm transition-colors focus:outline-none focus:ring-2 ${
-                errors.phoneNumber
-                  ? "border-red-500 focus:border-red-500 focus:ring-red-200"
-                  : "border-gray-300 focus:border-blue-500 focus:ring-blue-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              }`}
+              className={fieldClass(!!errors.phoneNumber)}
               {...register("phoneNumber")}
             />
             {errors.phoneNumber && (
