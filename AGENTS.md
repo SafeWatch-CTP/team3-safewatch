@@ -29,7 +29,8 @@ tests use in-memory PGlite.
 ## Monorepo rules
 
 - `apps/` are deployable processes (web, worker, db-server, migrate);
-  `packages/` are shared libraries (db, services, domain, log, auth).
+  `packages/` are shared libraries (db, services, domain, log, auth, redis,
+  nearby-push).
 - No app imports from another app. Validation + queries live in
   `packages/domain` and are imported by web only.
 - The `@project` scope is a placeholder — do not hardcode it in new code.

@@ -63,7 +63,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   holds its own copy of `database-url`, and so does the worker job, together
   with the Upstash pair and whichever of `SUMMARY_*`, `SMTP_URL` /
   `EMAIL_FROM` and `WEB_PUSH_*` that job is meant to use: rotating any of
-  them reaches three resources.
+  them reaches three resources. The app holds its own copy of
+  `SUMMARY_API_KEY` and `SUMMARY_BASE_URL`, with `TRANSCRIBE_MODEL`, for
+  voice-note transcription, which runs in the web app.
   Before deployment, verify that
   the job’s `DATABASE_URL` and the app’s database URL target the same
   database; update both when rotating it. The readiness probe verifies the

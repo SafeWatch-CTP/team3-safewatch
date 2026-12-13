@@ -199,7 +199,10 @@ what it does, for when it fails partway.
     `az containerapp job secret set -n "$APP-worker" -g "$RG" --secrets ...`
     plus the matching env vars). Unset, summaries fall back to the
     deterministic stand-in and SOS email logs stay `PENDING`. Expiry needs
-    nothing beyond the database.
+    nothing beyond the database. Voice-note transcription runs in the web
+    app, not here: it needs `SUMMARY_API_KEY` (as a secret),
+    `SUMMARY_BASE_URL` and `TRANSCRIBE_MODEL` on the **app**
+    (`az containerapp secret set` / `az containerapp update --set-env-vars`).
 
     Push needs one production key pair on **both** the app and this job
     (ADR-0017). Make it on your own machine, and never reuse a developer's:
