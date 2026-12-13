@@ -37,7 +37,8 @@ doesn't lose anything.
 - `docs/specs/incidents/incident-pin.md`: the pin itself, its colors, its
   category glyphs and its severity badge
 - `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` returns
-  `latitude` and `longitude` on each item
+  optional `latitude` and `longitude`; the page and refresh route keep only
+  incidents that have both coordinates
 - `apps/web/app/api/v1/incidents/route.ts`: `GET`, the map's refresh read
 - `apps/web/app/_components/incident-map-model.ts`: `toMapIncident`, the
   fields the map receives, shared by the page and `GET`; and
@@ -54,15 +55,16 @@ doesn't lose anything.
 
 ## Behavior
 **Data**
-- Incident pins show exactly the incidents in the feed: the same
-  `listActiveIncidents()` call, the same items, in the same order. Each item
-  has `latitude` and `longitude`. Nearby emergency services are a separate
+- Incident pins show the located incidents from the Feed tab's
+  `listRecentIncidents()` result, in the same order. A feed incident with no
+  coordinates has no pin. Nearby emergency services are a separate
   map layer described in
   [nearby-emergency-services](../location/nearby-emergency-services.md).
 - The page sends the client only the fields the map uses: `id`, `title`,
   `status`, `severity`, `category`, `address`, `latitude`, `longitude` and
-  `createdAt`. `description` is not among them: it is the one field a popup
-  deliberately leaves to the detail page.
+  `createdAt`, the community-report boolean and a safe public source label.
+  Raw source values and `description` are not sent; the description is the
+  one field a popup deliberately leaves to the detail page.
 
 **Refresh**
 - While the map is open and the browser tab is visible, it re-reads its
@@ -94,8 +96,9 @@ doesn't lose anything.
   no message. A `401` means the session ended: the map stops polling and
   keeps its pins until the page is reloaded.
 - **`GET /api/v1/incidents`** answers `200 { incidents }`, where `incidents`
-  is the same list the page loads with: `listRecentIncidents()`, in the same
-  order, with each item cut to the same fields by `toMapIncident`. A
+  is the same located list the page loads with: `listRecentIncidents()`
+  filtered to rows with both coordinates, in the same order, with each item
+  cut to the same fields by `toMapIncident`. A
   signed-out request answers `401 UNAUTHORIZED`. A failed read answers
   `500 INTERNAL_ERROR`. Errors use the one shape
   `{ error: { code, message } }`, and no raw error reaches the client. The
@@ -263,6 +266,8 @@ link styles and focus handling are not relied on for this.
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
+| An active MTA alert has no reliable stop coordinates | It remains in the Feed tab but has no map pin |
+| An active MTA alert maps to one known stop | Its pin and popup show its MTA source label |
 | Tab to a pin, press Space | Popup opens; screen reader says the title heading |
 | An ACTIVE incident reported 20 minutes ago | Its popup's small print reads "Active · Reported 20 min ago" |
 | An INVESTIGATING incident reported three days ago | "Investigating · Reported <short date>" |
@@ -305,7 +310,7 @@ link styles and focus handling are not relied on for this.
   tests/integration/nearby-emergency-services.test.ts`: provider response
   parsing, result bounds, user scoping and provider failures.
 - `pnpm vitest run tests/integration/incident-list.test.ts`: feed order, and
-  each item includes its coordinates.
+  each map item has coordinates; feed-only alerts are excluded.
 - `pnpm vitest run tests/unit/incident-map-model.test.ts` also covers
   `mergeIncidents`: a new incident is added, a gone one is dropped, a changed
   one is replaced, and an unchanged one is the identical object it was
@@ -315,7 +320,7 @@ link styles and focus handling are not relied on for this.
   makes no request while hidden, refreshes once on return, never overlaps
   two reads, keeps the last list on a failure and stops on `401`.
 - `pnpm vitest run tests/integration/map-incidents-route.test.ts`: `GET`
-  answers `401` signed out, returns the same ids in the same order as
+  answers `401` signed out, returns the located ids in the same order as
   `listRecentIncidents()`, and returns no `description`.
 - **Refresh drill** (two browsers, signed in as different users, `pnpm dev`
   running):
@@ -350,8 +355,9 @@ link styles and focus handling are not relied on for this.
 
 ## Constraints & decisions
 - The map uses `listRecentIncidents` (city-wide, at most 50 items, newest
-  first), not the nearby route. That way it works on a fresh clone without
-  Upstash and matches the Feed tab. Switching to
+  first) and drops rows without coordinates, not the nearby route. That way
+  it works on a fresh clone without Upstash and follows the Feed tab's order.
+  Switching to
   `/api/v1/incidents/nearby` around the user's location is a behavior change
   to this spec.
 - The Feed tab is the text alternative for the map, reached by the skip

@@ -5,6 +5,7 @@ import { upsertIncident, resolveMissing, resolveAgedOut } from "../incidents";
 import { notifyNearbyUsers, type NearbyPushSummary } from "@project/nearby-push";
 import { fetchNwsRecords } from "./nws";
 import { fetch311Records, windowStart311 } from "./nyc311";
+import { fetchMtaRecords } from "./mta";
 import type { IngestRecord } from "./types";
 
 export const INGEST_INTERVAL_MS = 5 * 60_000;
@@ -30,13 +31,14 @@ export interface IngestSources {
   nws: () => Promise<IngestRecord[]>;
   /** Receives the round's time, so the fetch window and the age-out share one cutoff. */
   nyc311: (now: Date) => Promise<IngestRecord[]>;
+  mta?: () => Promise<IngestRecord[]>;
 }
 
 /** Receives the incidents a round created: docs/specs/alerts/nearby-incident-push.md */
 export type NotifyCreated = (incidents: Incident[]) => Promise<NearbyPushSummary>;
 
 export async function runIngestRound(
-  sources: IngestSources = { nws: fetchNwsRecords, nyc311: (now) => fetch311Records(undefined, now) },
+  sources: IngestSources = { nws: fetchNwsRecords, nyc311: (now) => fetch311Records(undefined, now), mta: fetchMtaRecords },
   notify: NotifyCreated = notifyNearbyUsers,
   now: Date = new Date()
 ) {
@@ -69,10 +71,22 @@ export async function runIngestRound(
     log.error({ err: String(err), source: "nyc311" }, "311 age-out failed — will retry");
   }
 
-  if (createdThisRound.length === 0) return;
+  if (sources.mta) {
+    try {
+      const records = await sources.mta();
+      const created = await save(records, createdThisRound);
+      const resolved = await resolveMissing("mta", records.map((r) => r.externalId));
+      log.info({ source: "mta", fetched: records.length, created, resolved }, "ingest round done");
+    } catch (err) {
+      log.error({ err: String(err), source: "mta" }, "ingest round failed — will retry");
+    }
+  }
+
+  const pushable = createdThisRound.filter((incident) => incident.source !== "mta");
+  if (pushable.length === 0) return;
   try {
-    const summary = await notify(createdThisRound);
-    log.info({ incidents: createdThisRound.length, ...summary }, "nearby push done");
+    const summary = await notify(pushable);
+    log.info({ incidents: pushable.length, ...summary }, "nearby push done");
   } catch (err) {
     // The incidents are saved; only their pushes are lost.
     log.error({ err: String(err) }, "nearby push failed — incidents kept");

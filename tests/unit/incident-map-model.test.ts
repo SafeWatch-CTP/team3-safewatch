@@ -102,8 +102,11 @@ describe("facility pins", () => {
 
 describe("pinName", () => {
   it("leads with severity so it is heard first", () => {
-    expect(pinName({ severity: "CRITICAL", title: "Building fire" })).toBe(
+    expect(pinName({ severity: "CRITICAL", title: "Building fire", sourceLabel: null })).toBe(
       "Critical severity: Building fire"
+    );
+    expect(pinName({ severity: "LOW", title: "Service change", sourceLabel: "MTA" })).toBe(
+      "Low severity: MTA: Service change"
     );
   });
 });
@@ -299,6 +302,7 @@ describe("refreshing the pins", () => {
     longitude: -74,
     createdAt: new Date("2026-12-09T12:00:00Z"),
     isCommunityReport: false,
+    sourceLabel: null,
     ...extra,
   });
 
@@ -353,7 +357,7 @@ describe("refreshing the pins", () => {
     const full = { ...incident("a"), description: "Not for the map", reporterId: "someone" };
 
     expect(Object.keys(toMapIncident(full)).sort()).toEqual(
-      ["address", "category", "createdAt", "id", "isCommunityReport", "latitude", "longitude", "severity", "status", "title"]
+      ["address", "category", "createdAt", "id", "isCommunityReport", "latitude", "longitude", "severity", "sourceLabel", "status", "title"]
     );
   });
 
@@ -363,6 +367,7 @@ describe("refreshing the pins", () => {
     expect(isMapIncidentList(null)).toBe(false);
     expect(isMapIncidentList({ incidents: [] })).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), latitude: "40.7" }])).toBe(false);
+    expect(isMapIncidentList([{ ...incident("a"), sourceLabel: "nyc311" }])).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), id: 7 }])).toBe(false);
   });
 });

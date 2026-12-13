@@ -4,14 +4,14 @@ export type HttpGet = (url: string, params?: Record<string, string | number>) =>
 
 export interface IngestRecord {
   externalId: string;
-  source: "nws" | "nyc311";
+  source: "nws" | "nyc311" | "mta";
   title: string;
   description?: string;
   category: IncidentCategory;
   severity: IncidentSeverity;
   status: IncidentStatus;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   address?: string;
   createdAt: Date;
 }

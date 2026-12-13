@@ -16,6 +16,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, MapPin, Navigation } from "lucide-react";
 import {
   GetIncidentByIdSchema,
+  IncidentFeedSearchSchema,
   ListRecentIncidentsSchema,
   getIncidentDetail,
 } from "@project/domain";
@@ -27,6 +28,7 @@ import { DistanceTile } from "../distance-tile";
 import { requireSignedIn } from "../require-signed-in";
 import { SectionErrorBoundary } from "../../_components/section-error-boundary";
 import { StillThereSection, StillThereSkeleton } from "../still-there-section";
+import { feedHref } from "../categories/mapping";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +49,7 @@ export default async function IncidentDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ category?: string | string[] }>;
+  searchParams: Promise<{ category?: string | string[]; q?: string | string[] }>;
 }) {
   const userId = await requireSignedIn();
 
@@ -57,8 +59,10 @@ export default async function IncidentDetailPage({
   const incident = await getIncidentDetail(parsed.data.id);
   if (!incident) notFound();
 
-  const { category } = ListRecentIncidentsSchema.parse(await searchParams);
-  const backHref = category ? `/incident_feed?category=${category}` : "/incident_feed";
+  const search = await searchParams;
+  const { category } = ListRecentIncidentsSchema.parse(search);
+  const parsedSearch = IncidentFeedSearchSchema.safeParse(search.q);
+  const backHref = feedHref(category, parsedSearch.success ? parsedSearch.data : undefined);
 
   const { street, area } = splitAddress(incident.address);
   const directionsHref = incident.address
@@ -84,6 +88,9 @@ export default async function IncidentDetailPage({
         >
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </Link>
+        {!parsedSearch.success && (
+          <p role="alert" className="mt-2 text-sm text-red-700">The search query in this link is invalid.</p>
+        )}
 
         <header className="mt-5">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent-deep">
@@ -103,6 +110,9 @@ export default async function IncidentDetailPage({
               <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
               {STATUS_LABELS[incident.status] ?? incident.status}
             </span>
+            {incident.sourceLabel && (
+              <span className="rounded-full bg-muted/10 px-2.5 py-1 text-fg">{incident.sourceLabel}</span>
+            )}
             {incident.isCommunityReport && <CommunityReportLabel className="text-xs" />}
           </div>
         </header>

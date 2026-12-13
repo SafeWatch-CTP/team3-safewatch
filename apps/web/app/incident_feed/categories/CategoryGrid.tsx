@@ -15,10 +15,12 @@ import { categoryHref, dbCategoryOf, GRID_ORDER } from "./mapping";
 export default function CategoryGrid({
   counts,
   current,
+  q,
 }: {
   counts: Record<string, number>;
   /** The selected IncidentCategory from the URL, or undefined for "All". */
   current?: string;
+  q?: string;
 }) {
   const [level, setLevel] = useState(0);
   const ids = GRID_ORDER.filter((id) => CATEGORY_BY_ID[id]);
@@ -41,7 +43,7 @@ export default function CategoryGrid({
           key={id}
           category={id}
           count={counts[id] ?? 0}
-          href={categoryHref(id)}
+          href={categoryHref(id, q)}
           selected={dbCategoryOf(id) === current}
           level={level}
           onOverflow={onOverflow}

@@ -1,7 +1,46 @@
-import { describe, expect, it } from "vitest";
-import { IncidentCategory } from "@project/db";
+import { describe, expect, it, vi } from "vitest";
+import { IncidentCategory, IncidentSeverity, IncidentStatus } from "@project/db";
+import type { RecentIncident } from "@project/domain";
 import { CATEGORY_LABELS } from "../../apps/web/app/incident_feed/labels";
 import { formatRelativeTime } from "../../apps/web/app/incident_feed/relative-time";
+import { collectFeedPages, type FeedPage } from "../../apps/web/app/incident_feed/feed-pagination";
+import { categoryHref, feedHref, feedQuery } from "../../apps/web/app/incident_feed/categories/mapping";
+
+describe("Feed search navigation", () => {
+  it("preserves and encodes the search when changing category or returning from details", () => {
+    expect(categoryHref("fire", "W 42nd & 7th")).toBe("/incident_feed?category=FIRE&q=W+42nd+%26+7th");
+    expect(categoryHref("all", "flood")).toBe("/incident_feed?q=flood");
+    expect(feedHref("FIRE")).toBe("/incident_feed?category=FIRE");
+    expect(feedQuery("FIRE", "flood")).toBe("?category=FIRE&q=flood");
+  });
+});
+
+describe("Feed pagination refresh", () => {
+  it("rebuilds the previously loaded depth, stopping at the last page", async () => {
+    const cursor = { id: "cjld2cjxh0000qzrmn831i7rn", createdAt: "2025-02-01T00:00:00.000Z" };
+    const incident: RecentIncident = {
+      id: "first", title: "First", status: IncidentStatus.ACTIVE, description: null,
+      severity: IncidentSeverity.LOW, category: IncidentCategory.FIRE, address: null,
+      latitude: null, longitude: null, createdAt: new Date(cursor.createdAt),
+      updatedAt: new Date(cursor.createdAt), aiSummary: null, updateCount: 0,
+      isCommunityReport: false, sourceLabel: null,
+    };
+    const older = { ...incident, id: "older" };
+    const first: FeedPage = { incidents: [incident], next: cursor };
+    const load = vi.fn(async () => ({ incidents: [older], next: null }));
+    expect(await collectFeedPages(first, 3, load)).toEqual({ incidents: [incident, older], next: null });
+    expect(load).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledWith(cursor);
+  });
+
+  it("surfaces a failed page read instead of returning a partial refresh", async () => {
+    const first: FeedPage = {
+      incidents: [],
+      next: { id: "cjld2cjxh0000qzrmn831i7rn", createdAt: "2025-02-01T00:00:00.000Z" },
+    };
+    await expect(collectFeedPages(first, 2, async () => { throw new Error("offline"); })).rejects.toThrow("offline");
+  });
+});
 
 describe("Feed tab relative time", () => {
   const now = new Date("2025-03-10T12:00:00Z");

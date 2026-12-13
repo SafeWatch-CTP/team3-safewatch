@@ -52,6 +52,8 @@ already open and close them.
   (`ACTIVE` or `INVESTIGATING`). The buttons are rendered only for those.
 - An official incident (any other source) shows no buttons. An answer sent for
   one anyway gets 403 `NOT_MARKABLE`, and nothing is written.
+- A resident report without coordinates cannot be distance-checked, so it
+  also gets 403 `NOT_MARKABLE` for anyone other than its reporter.
 - A resident report that is already resolved or expired shows its status and
   no buttons. An answer sent for one gets 409 `CONFLICT`.
 
@@ -162,6 +164,7 @@ already open and close them.
 | Reporter, 4 mi away, answers Still there | 403 `TOO_FAR`, nothing written |
 | User 0.6 mi away answers Not there | 403 `TOO_FAR`, nothing written |
 | Answer for an NWS alert | 403 `NOT_MARKABLE`, nothing written |
+| Nearby answer for a resident report without coordinates | 403 `NOT_MARKABLE`, nothing written |
 | Answer for a resident report already `RESOLVED` | 409 `CONFLICT`, nothing written |
 | Two concurrent 3rd Not there marks | One status change, one `IncidentUpdate` |
 | Resident report filed 2 h 1 min ago, never confirmed | Next expiry pass: `EXPIRED`, one "Expired…" update |

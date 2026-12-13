@@ -7,10 +7,17 @@ import { CATEGORY_BY_ID } from "./categories";
 export const dbCategoryOf = (id: string): string | undefined =>
   id === "all" ? undefined : id.toUpperCase().replace(/-/g, "_");
 
-export const categoryHref = (id: string) => {
-  const db = dbCategoryOf(id);
-  return db ? `/incident_feed?category=${db}` : "/incident_feed";
+export const feedQuery = (category?: string, q?: string) => {
+  const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  if (q) params.set("q", q);
+  const query = params.toString();
+  return query ? `?${query}` : "";
 };
+
+export const feedHref = (category?: string, q?: string) => `/incident_feed${feedQuery(category, q)}`;
+
+export const categoryHref = (id: string, q?: string) => feedHref(dbCategoryOf(id), q);
 
 // IncidentCategory -> chip id, for turning a database row into chip colours.
 export const chipIdOf = (category: string) => category.toLowerCase().replace(/_/g, "-");

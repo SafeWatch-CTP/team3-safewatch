@@ -32,9 +32,10 @@ reader.
 **Which incidents are labelled**
 - An incident is a community report when its `source` is `USER_REPORT`: it
   was filed by a signed-in user (see [self-report](self-report.md)).
-- Every other incident is unlabelled: National Weather Service alerts
+- Every other incident has no "Community report" label: National Weather Service alerts
   (`nws`), 311 requests (`nyc311`), the seeded dispatch fixture (`DEMO_CAD`)
-  and any row with no source.
+  and any row with no source. An MTA incident may separately carry the safe
+  public source label `MTA`, which does not make it a community report.
 - The label depends only on where the incident came from. It stays the same
   whatever the incident's status, severity or category, and whether or not
   anyone has answered Still there (see [still-there](still-there.md)).
@@ -61,7 +62,7 @@ reader.
   (see [incident-pin](incident-pin.md)). A pin's accessible name is
   unchanged too; the label is read in the popup the pin opens.
 - The raw `source` string doesn't reach the browser. The pages receive the
-  boolean `isCommunityReport` only.
+  boolean `isCommunityReport` and a safe public source label (`MTA` or null).
 
 ## Examples
 
@@ -71,6 +72,7 @@ reader.
 | Same incident's map popup and detail page | Label on the popup's eyebrow line and as a header chip |
 | NWS alert (`source = nws`) | No label anywhere |
 | 311 request (`source = nyc311`) | No label anywhere |
+| MTA alert (`source = mta`) | No "Community report" label; the separate source label reads `MTA` |
 | Seeded dispatch incident (`source = DEMO_CAD`) | No label anywhere |
 | Incident with no source | No label anywhere |
 | Resident report that has been resolved or expired, opened by link | Detail page still shows the label |
@@ -94,10 +96,11 @@ reader.
 - **The label isn't on the pin.** A pin already carries two signals (fill
   for severity, face for category) in a small space. A third would crowd it,
   and the popup is one tap away.
-- **A boolean, not the source string.** Pages only need to know "is this a
+- **A boolean for community status, not the source string.** Pages only need to know "is this a
   resident's report". Sending `source` would put internal values (`nyc311`,
   `DEMO_CAD`) into the browser for every page to compare against, and a
-  renamed source would quietly break the label.
+  renamed source would quietly break the label. The separate public source
+  label is allow-listed and currently exposes only `MTA`.
 - **`DEMO_CAD` is not a community report.** The seed's dispatch fixture
   stands in for a city feed, so it is labelled as one.
 - **"Community report", not "Unverified".** The label says where the report

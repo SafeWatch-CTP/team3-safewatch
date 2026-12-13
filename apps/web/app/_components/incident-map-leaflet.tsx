@@ -299,6 +299,11 @@ function PopupBody({ incident, isOpen }: { incident: MapIncident; isOpen: boolea
         <div className="map-blurb__heading">
           <p className="map-blurb__eyebrow">
             {categoryLabel(incident.category)}
+            {incident.sourceLabel && (
+              <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-700">
+                {incident.sourceLabel}
+              </span>
+            )}
             {incident.isCommunityReport && <CommunityReportLabel className="ml-1.5 text-[10px]" />}
           </p>
           <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">

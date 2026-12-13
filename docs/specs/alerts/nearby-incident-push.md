@@ -84,9 +84,11 @@ is and how far away, and opens the incident when tapped.
   and nothing changes.
 - Signed-out requests to either method answer `401 UNAUTHORIZED`. Errors use
   the one shape `{ error: { code, message } }`.
-- **Matching.** Each ingest round passes the incidents it created to the
-  matcher; updates to existing incidents are never passed. An incident
-  pushes only if it was created `ACTIVE` or `INVESTIGATING`. For each such
+- **Matching.** Each ingest round passes its newly created NWS and 311
+  incidents to the matcher; updates to existing incidents are never passed.
+  MTA service alerts are feed/map-only and do not trigger nearby push. An
+  incident pushes only if it was created `ACTIVE` or `INVESTIGATING` and has
+  coordinates. For each such
   incident, a user is matched when all of these hold:
   - they have at least one push subscription;
   - they have a saved location (from `PUT /api/v1/location`);

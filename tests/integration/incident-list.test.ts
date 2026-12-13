@@ -67,6 +67,14 @@ describe("incident feed ordering", () => {
           longitude: -73.9654,
           createdAt: new Date("2025-01-04T00:00:00Z"),
         },
+        {
+          title: "Transit notice without a map location",
+          status: "ACTIVE",
+          severity: "LOW",
+          latitude: null,
+          longitude: null,
+          createdAt: new Date("2025-01-06T00:00:00Z"),
+        },
       ],
     });
 
@@ -83,6 +91,7 @@ describe("incident feed ordering", () => {
       "Low priority event",
     ]);
     expect(incidents.some((incident) => incident.title === "Resolved event")).toBe(false);
+    expect(incidents.some((incident) => incident.title === "Transit notice without a map location")).toBe(false);
   });
 
   it("gives each incident its coordinates, for the map", async () => {

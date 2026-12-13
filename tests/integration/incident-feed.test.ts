@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 describe("recent incidents for the Feed tab", () => {
   let prisma: any;
   let listRecentIncidents: any;
+  let listIncidentFeedPage: any;
   let getIncidentDetail: any;
   let ids: Record<string, string>;
 
@@ -18,6 +19,7 @@ describe("recent incidents for the Feed tab", () => {
 
     prisma = dbModule.prisma;
     listRecentIncidents = domainModule.listRecentIncidents;
+    listIncidentFeedPage = domainModule.listIncidentFeedPage;
     getIncidentDetail = domainModule.getIncidentDetail;
 
     await prisma.incident.deleteMany();
@@ -110,6 +112,7 @@ describe("recent incidents for the Feed tab", () => {
       "latitude",
       "longitude",
       "severity",
+      "sourceLabel",
       "status",
       "title",
       "updateCount",
@@ -117,6 +120,35 @@ describe("recent incidents for the Feed tab", () => {
     ]);
     expect(first.latitude).toBe(base.latitude);
     expect(first.longitude).toBe(base.longitude);
+    expect(first.sourceLabel).toBeNull();
+  });
+
+  it("keeps MTA notices without coordinates in the feed and exposes only a safe source label", async () => {
+    const row = await prisma.incident.create({
+      data: {
+        title: "Transit notice",
+        source: "mta",
+        severity: "LOW",
+        category: "TRAFFIC_HAZARD",
+        latitude: null,
+        longitude: null,
+      },
+    });
+
+    const [listed] = await listRecentIncidents({ category: "TRAFFIC_HAZARD" });
+    const detail = await getIncidentDetail(row.id);
+
+    expect(listed).toMatchObject({
+      title: "Transit notice",
+      latitude: null,
+      longitude: null,
+      sourceLabel: "MTA",
+    });
+    expect(detail).toMatchObject({ latitude: null, longitude: null, sourceLabel: "MTA" });
+    expect(listed).not.toHaveProperty("source");
+    expect(detail).not.toHaveProperty("source");
+
+    await prisma.incident.delete({ where: { id: row.id } });
   });
 
   // docs/specs/incidents/community-report-label.md
@@ -173,6 +205,35 @@ describe("recent incidents for the Feed tab", () => {
     expect(incidents[0].title).toBe("Bulk 54");
 
     await prisma.incident.deleteMany({ where: { category: "OTHER" } });
+  });
+
+  it("paginates matching active incidents without gaps when timestamps tie", async () => {
+    await prisma.incident.createMany({
+      data: Array.from({ length: 101 }, (_, n) => ({
+        title: `Page ${n}`,
+        severity: "LOW",
+        category: "CIVIL_UNREST",
+        createdAt: new Date("2025-02-01T00:00:00Z"),
+        ...base,
+      })),
+    });
+
+    try {
+      const first = await listIncidentFeedPage({ category: "CIVIL_UNREST" });
+      expect(first.incidents).toHaveLength(50);
+      expect(first.next).not.toBeNull();
+      await prisma.incident.delete({ where: { id: first.next.id } });
+      const second = await listIncidentFeedPage({ category: "CIVIL_UNREST", before: first.next });
+      const third = await listIncidentFeedPage({ category: "CIVIL_UNREST", before: second.next });
+      expect(second.incidents).toHaveLength(50);
+      expect(third.incidents).toHaveLength(1);
+      expect(third.next).toBeNull();
+      const ids = [...first.incidents, ...second.incidents, ...third.incidents].map((row: any) => row.id);
+      expect(new Set(ids).size).toBe(101);
+      expect(await listRecentIncidents({ category: "CIVIL_UNREST" })).toHaveLength(50);
+    } finally {
+      await prisma.incident.deleteMany({ where: { category: "CIVIL_UNREST" } });
+    }
   });
 
   it("gives an incident's timeline oldest first, without alerts", async () => {
