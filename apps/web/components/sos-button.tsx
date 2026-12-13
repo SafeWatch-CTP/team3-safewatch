@@ -214,8 +214,13 @@ export function SosButton() {
                 aria-labelledby="sos-title"
                 className="m-auto overflow-visible bg-transparent p-0 text-fg backdrop:animate-fade-in backdrop:bg-scrim-alert/55 backdrop:backdrop-blur-[3px]"
             >
-                <div className="relative flex w-[min(92vw,360px)] animate-jump-up flex-col items-center gap-4 rounded-3xl bg-dial p-5 ring-1 ring-accent/25 shadow-[0_24px_70px_rgba(16,26,58,0.45)]">
+                {/* The glow sits on a wrapper so the card's own scroll can't clip it.
+                    The card caps at the viewport height and scrolls inside, so
+                    Cancel and the outcome line stay reachable on a phone held
+                    sideways. */}
+                <div className="relative animate-jump-up">
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-danger/20 blur-2xl" />
+                <div className="relative flex max-h-[calc(100dvh-2rem)] w-[min(92vw,360px)] flex-col items-center gap-4 overflow-y-auto overscroll-contain rounded-3xl bg-dial p-5 ring-1 ring-accent/25 shadow-[0_24px_70px_rgba(16,26,58,0.45)]">
                     <h2 id="sos-title" className="text-center font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-danger">Emergency</h2>
 
                     <div className="flex w-full flex-col items-center">
@@ -268,6 +273,7 @@ export function SosButton() {
                     >
                         Cancel
                     </button>
+                </div>
                 </div>
             </dialog>
         </div>
