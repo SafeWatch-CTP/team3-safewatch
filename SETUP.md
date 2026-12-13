@@ -146,7 +146,7 @@ Phones won't work for this locally. Browsers only allow push on HTTPS or on
 (`http://192.168.x.x:3000`) gets neither, so it can't turn push on.
 
 1. Sign in as a different GitHub user in each browser.
-2. In both, open the Alerts page, press **Turn on** and allow
+2. In both, open the Alerts page, turn on the **Push** switch and allow
    notifications.
 3. In both, save a location on the home page, within a mile of each other.
 4. In browser A, file a report. Within a few seconds, browser B gets a

@@ -92,8 +92,8 @@ when" — the bell in the bottom nav leads there.
 - `grep -rE '\[#[0-9a-fA-F]{3,8}\]' apps/web/app apps/web/components` returns
   nothing — the severity colors are tokens, not literals
   ([design-system](../design-system.md)).
-- **Keyboard pass.** Tab through `/alerts` from the top: the window switch's
-  two buttons, the paging button, then the nav. Every stop shows a visible
+- **Keyboard pass.** Tab through `/alerts` from the top: the **Push** switch
+  beside the title, the window switch's two buttons, the paging button, then the nav. Every stop shows a visible
   outline, and the rows themselves take no focus because nothing on them acts.
 - **Window drill.**
   1. Setup: get two alerts for your user (run the

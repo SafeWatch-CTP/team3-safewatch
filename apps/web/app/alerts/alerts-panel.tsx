@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * THE ALERTS SCREEN'S GLASS PANEL
+ * THE ALERTS FEED (inside the glass panel page.tsx draws)
  *
  * Owns the two pieces of state the feed needs and nothing else:
  *  - which time window is selected (24 hours / 7 days)
@@ -53,14 +53,7 @@ export function AlertsPanel({alerts, now}: {alerts: AlertFeedItem[]; now: Date})
     }
 
     return (
-        <div className="-mx-2 min-h-[calc(100dvh-10.5rem)] space-y-5 rounded-3xl border border-white/70 bg-panel/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(47,85,232,0.15)] backdrop-blur-2xl backdrop-saturate-125">
-            <header>
-                <h1 className="font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-fg">
-                    <span className="font-medium text-accent">Alerts</span><br />
-                    <span className="font-light text-fg">Feed</span>
-                </h1>
-            </header>
-
+        <div className="space-y-5">
             <div className="flex w-full gap-1 rounded-full border border-white/60 bg-surface/50 p-1 shadow-[inset_0_1px_2px_rgba(47,85,232,0.08)]">
                 {WINDOWS.map((item) => (
                     <button
