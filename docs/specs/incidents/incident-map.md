@@ -188,7 +188,9 @@ doesn't lose anything.
   `aria-pressed`, and a border marks it when the layer is on.
 - The facility key sits directly above that pill: a white card naming each
   type's symbol, color and name, plus the sample-mode warning (see
-  [nearby-emergency-services](../location/nearby-emergency-services.md)). It
+  [nearby-emergency-services](../location/nearby-emergency-services.md)).
+  Each row is a toggle that shows or hides that type's pins; a hidden
+  type's symbol also fades on the pill. It
   opens whenever the layer is switched on, and its close button dismisses it
   until the layer is next switched on. It is sized to its content and
   anchored to the corner, so it never covers the middle of the map.
@@ -252,6 +254,7 @@ doesn't lose anything.
 | `+` / `-` | map | Zoom in or out |
 | Tab | map | Moves through incident pins in feed order, then facility pins by distance, then zoom buttons and attribution |
 | Enter or Space | facility pill | Switches the facility layer, and reopens the key |
+| Enter or Space | facility key row | Shows or hides that facility type's pins |
 | Enter or Space | pin | Opens the popup and moves focus to its title (Enter on an open pin closes it) |
 | Tab / Shift+Tab | inside popup | Move between its action link and "Close popup" |
 | Escape | pin or inside popup | Closes the popup; focus goes back to the pin |
@@ -268,6 +271,7 @@ link styles and focus handling are not relied on for this.
 | City facilities are returned | Facility pins appear with separate type symbols; the view fits the facilities |
 | Facility layer switched on | The pill reads as pressed and the key opens above it; switching the layer off removes both |
 | Key closed, layer left on | The key goes; the pins, the pill and the warning on the pins stay |
+| "Fire station" pressed in the key | Fire station pins go and its row and pill symbol fade; the view does not move |
 | One active incident | One pin; the view zooms to level 15, not closer |
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
