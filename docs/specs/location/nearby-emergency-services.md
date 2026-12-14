@@ -91,6 +91,19 @@ one.
   the key." when results exist but every type is hidden; and, in live mode,
   the directions-privacy note and the OpenStreetMap attribution. The card is absent while the
   layer is off.
+- One status line, on the page from the first render, speaks the layer's
+  state to a screen reader: loading, the failure, an empty city, every type
+  switched off, or "N emergency services shown on the map". It updates
+  whenever a toggle in the key changes the count; a toggle for a type with
+  none nearby changes no count, and its own pressed state is what is
+  spoken. The card's own text carries no live role, so nothing is read
+  twice.
+- "Try again" leaves with the failure it answers; pressing it moves focus to
+  the status card, which now says it is loading. Closing the key moves focus
+  to the facility switch. The key stays closed while the layer is on; it
+  comes back the next time the layer is switched on, so with the key closed
+  that takes two presses, off and then on. The key's
+  close button and the popup's close disc each have a 44px press area.
 - The map retains its incident pins and incident feed behavior. Facility
   lookup failure does not hide or fail the incident feed.
 - The UI identifies the selected data source. In sample mode the facility

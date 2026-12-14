@@ -106,7 +106,7 @@ function Glyph({ children, size = 28 }: { children: ReactNode; size?: number }) 
 }
 
 const TILE =
-  "flex min-h-[74px] flex-col items-center justify-center gap-1.5 rounded-[16px] border px-1 py-2 text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-not-allowed";
+  "flex min-h-[74px] flex-col items-center justify-center gap-1.5 rounded-[16px] border px-1 py-2 text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-70";
 const TILE_OFF = "border-border bg-tint/35 text-fg hover:border-accent/25 hover:bg-tint";
 const TILE_ON = "border-accent bg-tint text-fg shadow-[inset_0_0_0_1px_var(--color-accent)]";
 
@@ -221,8 +221,10 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
             key={type.value}
             type="button"
             aria-pressed={category === type.value}
-            disabled={busy}
-            onClick={() => setCategory(type.value)}
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) setCategory(type.value);
+            }}
             className={`${TILE} ${category === type.value ? TILE_ON : TILE_OFF}`}
           >
             <span className="text-accent">
@@ -242,7 +244,7 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={100}
-          disabled={busy}
+          readOnly={busy}
           aria-required="true"
           aria-describedby={errorId}
           placeholder="Short description of incident"
@@ -258,9 +260,11 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
               key={level}
               type="button"
               aria-pressed={severity === level}
-              disabled={busy}
-              onClick={() => setSeverity(level)}
-              className={`flex-1 rounded-[12px] border px-3 py-2 text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${
+              aria-disabled={busy || undefined}
+              onClick={() => {
+                if (!busy) setSeverity(level);
+              }}
+              className={`min-h-11 flex-1 rounded-[12px] border px-3 py-2 text-[13px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${
                 severity === level ? TILE_ON : TILE_OFF
               }`}
             >
@@ -270,20 +274,30 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
 
+      {/* A visible label, like the title's: a placeholder-only field loses
+          its only label as soon as it is typed in or transcribed into. */}
+      <div>
+        <label htmlFor="report-description" className="mb-1.5 block text-xs font-semibold text-muted">
+          Details (optional)
+        </label>
       <textarea
-        aria-label="Report description (optional)"
-        placeholder="Describe what you see (optional)"
+        id="report-description"
+        placeholder="Describe what you see"
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         maxLength={200}
-        disabled={busy}
+        readOnly={busy}
         aria-describedby={errorId}
         className="min-h-[84px] w-full resize-y rounded-[14px] border border-border bg-tint/35 p-4 text-[15px] leading-relaxed text-fg transition-colors placeholder:text-muted hover:border-accent/25 focus:border-accent/40 focus:bg-tint/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
       />
+      </div>
 
       <VoiceNoteButton disabled={busy} onAudioReady={receiveAudio} onError={setError} />
 
-      <p className="text-xs leading-relaxed text-muted empty:hidden" role="status">
+      {/* Never display:none: its first message ("Finding your location…")
+          would arrive in a region that had only just appeared, and often
+          go unread. */}
+      <p className="text-xs leading-relaxed text-muted" role="status">
         {busy
           ? status === "locating"
             ? "Finding your location…"
@@ -311,8 +325,9 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
 
       <button
         type="submit"
-        disabled={!category || busy}
-        className="w-full rounded-[16px] bg-accent py-3.5 font-bold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:bg-tint disabled:text-muted"
+        disabled={!category}
+        aria-disabled={busy || undefined}
+        className="w-full rounded-[16px] bg-accent py-3.5 font-bold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:bg-tint disabled:text-muted aria-disabled:opacity-70"
       >
         {!category ? "Choose an incident type to continue" : "Submit community report"}
       </button>

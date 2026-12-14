@@ -76,3 +76,22 @@ export function rememberAddress(
   }
   return next;
 }
+
+// The server keeps only coordinates, and Redis hands them back a little off
+// what was saved (GEOPOS rounds to its geohash). 0.0001° is about 11m: close
+// enough to be the same address, too far to mix up two buildings on a block.
+const SAME_PLACE_DEGREES = 0.0001;
+
+// The label of the recent address the saved point came from, if this browser
+// remembers one. A device or coordinate save has none.
+export function labelForPoint(
+  recent: RecentAddress[],
+  point: { latitude: number; longitude: number },
+): string | null {
+  const match = recent.find(
+    (address) =>
+      Math.abs(address.latitude - point.latitude) <= SAME_PLACE_DEGREES &&
+      Math.abs(address.longitude - point.longitude) <= SAME_PLACE_DEGREES,
+  );
+  return match?.label ?? null;
+}

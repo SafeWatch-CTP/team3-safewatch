@@ -25,6 +25,11 @@ for the full story, without reading raw dispatch data.
   (`mapping.ts`).
 - `apps/web/app/incident_feed/feed-refresh.tsx`: the 60-second refresh and the
   "Refresh" button.
+- `apps/web/app/incident_feed/feed-location-pill.tsx` reads the saved point
+  on the server, and `apps/web/app/incident_feed/feed-location.tsx` draws the
+  header's location pill;
+  `labelForPoint` in `apps/web/app/_components/recent-addresses.ts` names the
+  saved point.
 - `apps/web/app/incident_feed/relative-time.ts`, `relative-time-label.tsx`: the
   relative-time wording and the self-updating label.
 - `apps/web/app/incident_feed/labels.ts`: the display words for categories,
@@ -53,6 +58,17 @@ sent to the landing page.
 **Feed — `/incident_feed`**
 - Lists incidents whose status is `ACTIVE` or `INVESTIGATING`, newest first
   by `createdAt` and then id, initially 50. Severity does not affect the order.
+- **Location pill.** Under the title, a pill names the user's saved location
+  (see [user-location](../location/user-location.md)). The server stores only
+  coordinates, so the words are the address from this browser's recent list
+  that lies within about 11m of the saved point; with no such address
+  (a device or coordinate save, another browser, cleared storage) it reads
+  "Your saved location". With nothing saved, or the store unreachable, it
+  reads "No location saved". Its link, "Change" or "Set location", opens the
+  map, whose location bar sets it. The pill is information only: the feed is
+  not filtered or sorted by distance, so it shows no distance. It streams in
+  its own boundary, so a slow location store delays the pill, never the
+  list.
 - **Load more.** When older matching incidents exist, a "Load more" button
   appends up to 50 at a time, in the same order, until none remain. It keeps
   the selected category and search term; a category or search change starts
@@ -88,7 +104,9 @@ sent to the landing page.
 - A public source label appears when the incident has one (currently `MTA`);
   raw source values are never sent to the page. The whole card is a link to the detail
   view, and carries the selected category so the detail's back link can
-  restore it.
+  restore it. The link is named by the title, the category line and the
+  severity ("High severity"), and described by the address, so a screen
+  reader does not read the whole description as the link's name.
 - A card's footer adds two lines only when they are true: "N reports" when the
   incident has that many updates, and "Updated <relative time>" when
   `updatedAt` is at least a minute past `createdAt`. An incident with neither
@@ -108,7 +126,7 @@ sent to the landing page.
 - The labels are recomputed every 30 seconds without a request.
 - **Filter.** A three-column grid of chips selects one category at a time, in
   this order: Fire, Crime, All / Severe weather, Other, Medical /
-  Traffic hazard, Civil unrest, Uncategorized. Each chip is a link, so the choice is
+  Traffic hazard, Civil unrest, Unknown category. Each chip is a link, so the choice is
   the `category` query parameter (`/incident_feed?category=FIRE`): a filtered
   feed can be linked and survives a reload. The current choice carries
   `aria-current="true"` and is the only chip drawn with a border; colour is
@@ -125,10 +143,16 @@ sent to the landing page.
   so the grid always reads at one size rather than a word at a time.
 - A chip's wording is shortened where the full category name does not fit the
   column — "Weather", "Traffic", "Unrest", "Unknown". The full name is the
-  chip's accessible name, so a screen reader still hears "Uncategorized".
+  chip's accessible name, and it always contains the visible word ("Severe
+  weather", "Unknown category"), so a voice-control user can say what they
+  see.
 - The `category` value is validated with `ListRecentIncidentsSchema` against
   the `IncidentCategory` enum. An unknown value is ignored and the unfiltered
   feed is shown; it is not an error page.
+- **Filters.** The filter button beside Refresh (named "Filters") moves focus
+  to the category chips: the selected chip, or "All". The chips form a group
+  named "Filter by category". Pressed before the chips have streamed in, it
+  moves focus when they arrive, unless focus has gone elsewhere first.
 - **Refresh.** The list re-reads every 60 seconds while the browser tab is
   visible, and the "Refresh" button re-reads on demand. A refresh keeps the
   selected category, search term and number of pages already loaded, updates the
@@ -138,6 +162,13 @@ sent to the landing page.
 - **Empty.** With no incidents at all: "No active incidents right now" and a
   "Check again" button. With a category selected and none matching: "No
   <category> incidents right now" and a "Show all" link.
+- When a press removes the control that had focus ("Check again" finding
+  incidents, Load more coming back with an empty last page, a retry that
+  leaves no more pages), focus moves to the count line ("12 incidents ·
+  Newest first"), or to the empty card's message when nothing is left to
+  count. "Load more" otherwise hands focus to the first card it added. Either
+  move happens only if focus is still on the pressed control or has fallen to
+  the page; focus the user moved elsewhere during the request stays put.
 - **Loading and error.** The list streams in behind a skeleton the size of a
   few cards. If the read fails, only the list region is replaced by the retry
   card "Couldn't load the incident feed" with "Try again"; the header, filter
@@ -192,6 +223,9 @@ sent to the landing page.
 |---|---|
 | Three active incidents created 2 min, 40 min and 3 hr ago | `/incident_feed` lists them in that order, labelled "2 mins ago", "40 mins ago", "3 hrs ago" |
 | A CRITICAL incident from yesterday and a LOW incident from a minute ago | The LOW one is listed first (newest wins, not severity) |
+| Saved "350 5th Avenue, Manhattan, New York" from the map's address field | The pill reads that address, with "Change" |
+| Saved with "Use my location", at a point no recent address matches | The pill reads "Your saved location", with "Change" |
+| Nothing saved | The pill reads "No location saved", with "Set location" |
 | `?category=FIRE`, one FIRE and two MEDICAL incidents | Only the FIRE card; "Fire" is `aria-current`; the chips read Fire 1, Medical 2, All 3 |
 | An incident with three updates, last edited 6 minutes after it was reported | Its card footer reads "… · 3 reports · Updated 6 mins ago" |
 | An incident with no updates, never edited | Its card footer shows the created time alone |
@@ -232,6 +266,9 @@ sent to the landing page.
   schema rules.
 - Manual check with `pnpm dev` running and some seeded incidents:
   - Open `/incident_feed` and confirm newest-first order and relative labels.
+  - Save an address on the map, open the feed: the pill names it. Save with
+    "Use my location" somewhere else: it reads "Your saved location" (at
+    the address just saved, it still names that address).
   - With more than 50 matching incidents, use "Load more" and confirm up to
     50 additional cards appear; refresh and confirm the loaded depth remains.
   - Search by a word in a title, description and address, including an

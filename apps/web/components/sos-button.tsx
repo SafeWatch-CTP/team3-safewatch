@@ -77,15 +77,27 @@ const services: {label: string; icon: ReactNode; href: string; aria: string; ton
 // inward from the dial's rounded-3xl.
 const TILE_SHELL = "flex aspect-square w-full animate-pop-in flex-col items-center justify-center gap-2 rounded-2xl border-2 p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-transform active:scale-95";
 
+// Said when the tile arms and when it disarms on its own (sos-button.md).
+const ARMED_NOTICE = `Armed. Tap again within ${ARM_TIMEOUT_MS / 1000} seconds to send your SOS.`;
+const DISARMED_NOTICE = "SOS not sent.";
+
 export function SosButton() {
     const [open, setOpen] = useState(false);
     const [tile, setTile] = useState<SosTileState>("idle");
     const [status, setStatus] = useState<string | null>(null);
+    // Arming only renames the focused tile, and VoiceOver on iOS does not
+    // always speak a focused control's new name; this line says it instead.
+    const [armNotice, setArmNotice] = useState("");
     // The SOS this tile would resolve, from the send that raised it or from
     // the lookup on open.
     const [activeId, setActiveId] = useState<string | null>(null);
     const ref = useRef<HTMLDialogElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
     const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Counts openings. A request carries the count it started under and drops
+    // its result if the dial has been closed or reopened since, so an old send
+    // can't flip a tile, or its arm notice, that a new opening owns.
+    const opening = useRef(0);
 
     const standDown = useCallback(() => {
         if (armTimer.current) clearTimeout(armTimer.current);
@@ -95,7 +107,13 @@ export function SosButton() {
     useEffect(() => {
         const dialog = ref.current;
         if (!dialog) return;
-        if (open && !dialog.open) dialog.showModal();
+        // showModal would focus the first focusable thing, the EMS tel: link,
+        // leaving a 911 call one stray Enter or double-tap away. The heading
+        // takes focus instead (docs/specs/alerts/sos-button.md).
+        if (open && !dialog.open) {
+            dialog.showModal();
+            titleRef.current?.focus();
+        }
         if (!open && dialog.open) dialog.close();
     }, [open]);
 
@@ -107,8 +125,10 @@ export function SosButton() {
     // may have been raised on another device.
     // docs/specs/alerts/sos-button.md, docs/specs/alerts/sos-resolve.md
     useEffect(() => {
+        opening.current++;
         standDown();
         setStatus(null);
+        setArmNotice("");
         setActiveId(null);
 
         if (!open) {
@@ -131,33 +151,45 @@ export function SosButton() {
     useEffect(() => standDown, [standDown]);
 
     async function onTileTap() {
+        // The tile is aria-disabled, not disabled, while a request is in
+        // flight, so it keeps focus; presses then do nothing here.
+        if (tileBusy(tile)) return;
         const {next, action} = tapTile(tile);
 
         if (action === "none") {
             if (next === "armed") {
                 setStatus(null);
                 setTile("armed");
-                armTimer.current = setTimeout(() => setTile("idle"), ARM_TIMEOUT_MS);
+                setArmNotice(ARMED_NOTICE);
+                armTimer.current = setTimeout(() => {
+                    setTile("idle");
+                    setArmNotice(DISARMED_NOTICE);
+                }, ARM_TIMEOUT_MS);
             }
             return;
         }
 
         standDown();
+        setArmNotice("");
         setTile(next);
-        await (action === "send" ? send() : markSafe());
+        const started = opening.current;
+        const current = () => opening.current === started;
+        await (action === "send" ? send(current) : markSafe(current));
     }
 
-    async function send() {
+    async function send(current: () => boolean) {
         let coordinates: Coordinates;
         try {
             coordinates = await getDeviceLocation();
         } catch (error) {
+            if (!current()) return;
             setTile("idle");
             setStatus(locationMessage(error));
             return;
         }
 
         const result = await postSosAlert(coordinates);
+        if (!current()) return;
         setStatus(sosOutcome(result));
 
         // A send that lands leaves an SOS to resolve, so the tile becomes the
@@ -175,17 +207,19 @@ export function SosButton() {
         }
 
         const active = await getActiveSos();
+        if (!current()) return;
         setActiveId(active?.id ?? null);
         setTile(active ? "active" : "idle");
     }
 
-    async function markSafe() {
+    async function markSafe(current: () => boolean) {
         if (!activeId) {
             setTile("idle");
             return;
         }
 
         const result = await resolveSos(activeId);
+        if (!current()) return;
         if (!result.ok) {
             setStatus(result.message);
             setTile("active");
@@ -203,8 +237,8 @@ export function SosButton() {
                 type="button"
                 onClick={() => setOpen(!open)}
                 aria-haspopup="dialog"
-                aria-label="Emergency options"
-                className="relative z-10 size-[60px] md:size-20 md:text-base rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white bg-[radial-gradient(circle_at_50%_25%,var(--color-sos-hot),var(--color-danger)_65%,var(--color-sos-shade))] font-display text-sm font-extrabold tracking-wide text-white ring-2 ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),inset_0_-2px_6px_rgba(127,29,29,0.35),0_0_16px_rgba(220,38,38,0.35),0_4px_10px_rgba(16,48,127,0.45)] transition-transform active:scale-95"
+                aria-label="SOS: emergency options"
+                className="relative z-10 size-[60px] forced-colors:border-2 md:size-20 md:text-base rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white bg-[radial-gradient(circle_at_50%_25%,var(--color-sos-hot),var(--color-danger)_65%,var(--color-sos-shade))] font-display text-sm font-extrabold tracking-wide text-white ring-2 ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),inset_0_-2px_6px_rgba(127,29,29,0.35),0_0_16px_rgba(220,38,38,0.35),0_4px_10px_rgba(16,48,127,0.45)] transition-transform active:scale-95"
             >SOS</button>
 
             <dialog
@@ -221,7 +255,7 @@ export function SosButton() {
                 <div className="relative animate-jump-up">
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-danger/20 blur-2xl" />
                 <div className="relative flex max-h-[calc(100dvh-2rem)] w-[min(92vw,360px)] flex-col items-center gap-4 overflow-y-auto overscroll-contain rounded-3xl bg-dial p-5 ring-1 ring-accent/25 shadow-[0_24px_70px_rgba(16,26,58,0.45)]">
-                    <h2 id="sos-title" className="text-center font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-danger">Emergency</h2>
+                    <h2 id="sos-title" ref={titleRef} tabIndex={-1} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent text-center font-display text-2xl font-extrabold uppercase tracking-[0.18em] text-danger">Emergency</h2>
 
                     <div className="flex w-full flex-col items-center">
                         <div className="grid w-full grid-cols-2 gap-3">
@@ -242,9 +276,9 @@ export function SosButton() {
                             <button
                                 type="button"
                                 onClick={onTileTap}
-                                disabled={tileBusy(tile)}
+                                aria-disabled={tileBusy(tile) || undefined}
                                 aria-label={TILE_ARIA[tile]}
-                                className={`${TILE_SHELL} disabled:opacity-60 ${
+                                className={`${TILE_SHELL} aria-disabled:opacity-60 ${
                                     tile === "idle" || tile === "checking"
                                         ? "border-accent/30 bg-surface text-accent-deep"
                                         : tile === "active"
@@ -263,6 +297,7 @@ export function SosButton() {
                         <p role="status" aria-live="polite" className="w-full px-2 text-center text-[13px] font-semibold text-fg/80 not-empty:mt-2">
                             {status}
                         </p>
+                        <p role="status" className="sr-only">{armNotice}</p>
                     </div>
 
                     <button

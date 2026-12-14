@@ -14,7 +14,7 @@ import {
 // centring (map-screen.tsx) so the bubble lands beside the control on a
 // desktop as well as on a phone.
 const FRAME =
-  "fixed inset-y-0 left-1/2 m-0 h-full max-h-none w-full max-w-phone -translate-x-1/2 bg-transparent p-0 md:left-30 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
+  "fixed inset-y-0 left-1/2 m-0 h-full max-h-none w-full max-w-phone -translate-x-1/2 bg-transparent p-0 md:left-40 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
 
 export function FacilitiesCoachmark() {
   const ref = useRef<HTMLDialogElement>(null);
@@ -76,7 +76,7 @@ export function FacilitiesCoachmark() {
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="Close"
-            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="absolute right-2 top-2 grid size-11 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <svg
               aria-hidden="true"

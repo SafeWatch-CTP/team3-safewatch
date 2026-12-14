@@ -265,7 +265,31 @@ doesn't lose anything.
 | Enter | "Full report" | Opens that incident's detail page, with its timeline |
 
 Every focusable part of the map shows a visible focus ring. Leaflet's own
-link styles and focus handling are not relied on for this.
+link styles and focus handling are not relied on for this. A ring is drawn
+where nothing clips it: the map's own ring and the zoom buttons' rings sit
+just inside their edges, because the map's frame and the zoom panel both cut
+off anything drawn outside them.
+
+**Kept clear of the overlays.** The location bar floats over the top of the
+map and, on phones, the nav dock over its bottom; the facility stack (status
+card, key and switch) and the report button sit above the dock, and the zoom
+and locate controls down the right side. A pin that takes focus is panned
+until it sits at least 8px clear of all of them, and so is a popup once it
+has drawn. The facility stack and the report button count as covering the
+bottom edge whatever their shape, so a tall key never walls off the left of
+the map. A popup taller than the clear space keeps its top, where its
+title and close button are, in view. Leaflet's own panning is switched off
+on every pin and popup, because it only keeps them inside the map's edge,
+which those overlays cover. A pin focused while the map is still moving (a
+recentring glide, say) is panned once the move ends, since a pan in the
+middle of the glide would be undone by it. The pan honours reduced motion.
+
+**Reduced motion.** With `prefers-reduced-motion: reduce`, every move the map
+makes on its own or from its controls is a jump, not a glide: the zoom
+buttons, recentring on the device or a newly saved location, fitting the
+facility pins, and the overlay pan above. Leaflet's gesture animations
+(double-tap and pinch zoom, marker zoom, tile fade) are off for a map opened
+with the setting on.
 
 ## Examples
 
@@ -277,6 +301,8 @@ link styles and focus handling are not relied on for this.
 | Key closed, layer left on | The key goes; the pins, the pill and the warning on the pins stay |
 | "Fire station" pressed in the key | Fire station pins go and its row and pill symbol fade; the view does not move |
 | One active incident | One pin; the view zooms to level 15, not closer |
+| Tab reaches a pin hidden under the nav dock | The map pans until the pin sits clear above the dock |
+| A pin near the top edge is opened | The map pans until the popup's top sits below the location bar |
 | Three pins in the city and a weather alert near Buffalo | The view fits the three city pins; the Buffalo pin is on the map but off screen until the user zooms out |
 | Only upstate pins, no saved location | Map centered on NYC at zoom 11; the summary still counts the upstate pins |
 | No saved location; user leaves the Home tab and comes back | The map opens on the same city fit, not on the whole state |
@@ -316,6 +342,8 @@ link styles and focus handling are not relied on for this.
 | `GET /api/v1/incidents` signed in | `200`; the same ids in the same order as the page load, each with only the map's fields (no `description`) |
 
 ## Verify
+- `pnpm vitest run tests/unit/incident-map-model.test.ts` covers how far the
+  overlays cover the map and the pan that clears a pin or popup of them.
 - `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity and
   facility styles (distinct colors, severity letters and facility symbols,
   no facility symbol reused from an incident category, 4.5:1 contrast with
@@ -361,6 +389,10 @@ link styles and focus handling are not relied on for this.
 - With `pnpm dev` running and incidents seeded, at `http://localhost:3000`:
   - **Keyboard only, mouse in a drawer:** walk the table above row by row.
     After every row, check where focus ended up.
+  - **Overlays, on a 390px-wide phone:** pan so a pin sits under the nav
+    dock, then Tab to it: the map moves it up into view. Open a pin near the
+    top edge: the popup's title and close button end below the location
+    bar, not under it.
   - **Screen reader (NVDA or VoiceOver):** Tab to a pin and confirm it's read
     as "Critical severity: <title>, button". Open it and confirm the title
     is read as a heading. Press Escape and confirm focus is back on the pin.
@@ -470,6 +502,5 @@ link styles and focus handling are not relied on for this.
   on (see [nearby-emergency-services](../location/nearby-emergency-services.md)).
 - The Feed tab's 60-second refresh: see [incident-feed](./incident-feed.md).
 - Clustering dense pins, and drawing a search radius: no spec yet.
-- Reduced-motion and forced-colors tuning for map animations and pin
-  colors: no spec yet.
+- Forced-colors tuning for pin colors: no spec yet.
 - The feed cards themselves (layout, severity badge colors): no spec yet.

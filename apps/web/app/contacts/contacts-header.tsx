@@ -11,12 +11,14 @@
  * contact happen in a bottom sheet, which carries its own title, so this one
  * never changes.
  *
- * The edit control is a toggle button, so aria-pressed carries the state and
- * the accessible name stays put. It is 40px, matching the rows' call buttons
- * rather than the 44px touch minimum: a 44px pill outweighs the title it sits
- * beside, and this is a secondary control.
+ * The edit control's name is its visible text, "Edit circle" or "Done", so a
+ * voice-control user can say what they see. The label carries the state, so
+ * there is no aria-pressed: "Done, pressed" would say the opposite of the
+ * truth. On a phone the pill is 36px, lighter than the title beside it; an
+ * invisible margin around it makes the press area 44px.
  */
 
+import type {Ref} from 'react';
 import {Icon} from '@/components/icon';
 
 function ShieldCheck() {
@@ -29,7 +31,11 @@ function ShieldCheck() {
     );
 }
 
-export function ContactsHeader({editMode, onEdit}: {editMode: boolean; onEdit: () => void}) {
+export function ContactsHeader({editMode, onEdit, editButton}: {
+    editMode: boolean;
+    onEdit: () => void;
+    editButton?: Ref<HTMLButtonElement>;
+}) {
     return (
         <header className="shrink-0">
             <p className="flex items-center gap-2 font-display text-[13px] font-bold uppercase tracking-[0.18em] text-accent lg:text-[15px]">
@@ -51,15 +57,11 @@ export function ContactsHeader({editMode, onEdit}: {editMode: boolean; onEdit: (
                     <p className="mt-1 text-sm text-muted lg:text-base">A little circle. A lot of peace of mind.</p>
                 </div>
 
-                {/* The visible text swaps Edit circle/Done, so the accessible
-                    name is pinned: a name that changes alongside aria-pressed
-                    announces as "Done, pressed" — the opposite of the truth. */}
                 <button
+                    ref={editButton}
                     type="button"
                     onClick={onEdit}
-                    aria-pressed={editMode}
-                    aria-label="Edit contacts"
-                    className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-11 md:gap-2 md:px-4 md:text-sm lg:px-5 ${editMode ? "border-transparent bg-linear-to-r from-accent to-accent-deep text-white" : "border-border bg-surface text-accent shadow-[0_2px_10px_rgba(15,23,42,0.06)] hover:bg-tint"}`}
+                    className={`relative flex h-9 after:absolute after:-inset-1 md:after:inset-0 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-11 md:gap-2 md:px-4 md:text-sm lg:px-5 ${editMode ? "border-transparent bg-linear-to-r from-accent to-accent-deep text-white" : "border-border bg-surface text-accent shadow-[0_2px_10px_rgba(15,23,42,0.06)] hover:bg-tint"}`}
                 >
                     <Icon src="/icons/user-pen.png" size={16} />
                     {editMode ? "Done" : "Edit circle"}

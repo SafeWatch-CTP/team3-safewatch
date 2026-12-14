@@ -430,3 +430,77 @@ export function initialView(
     ],
   };
 }
+// docs/specs/incidents/incident-map.md, "Kept clear of the overlays".
+// Screen boxes, as getBoundingClientRect gives them.
+export type Box = { top: number; right: number; bottom: number; left: number };
+export type Insets = Box;
+export type Edge = keyof Insets;
+
+// How far the overlays floating over the map (the location bar, the nav, the
+// facility stack, the report button, the map controls) cover it, measured in
+// from each edge. An overlay may name the edge it covers: a corner stack that
+// is taller than it is wide still belongs to the bottom. Otherwise a band
+// wider than it is tall covers the top or bottom edge nearest its middle; a
+// taller one, the left or right.
+export function overlayInsets(frame: Box, overlays: (Box & { edge?: Edge })[]): Insets {
+  const insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  for (const overlay of overlays) {
+    const top = Math.max(overlay.top, frame.top);
+    const bottom = Math.min(overlay.bottom, frame.bottom);
+    const left = Math.max(overlay.left, frame.left);
+    const right = Math.min(overlay.right, frame.right);
+    if (right <= left || bottom <= top) continue; // not over the map
+    const named = {
+      top: bottom - frame.top,
+      bottom: frame.bottom - top,
+      left: right - frame.left,
+      right: frame.right - left,
+    };
+    if (overlay.edge) {
+      insets[overlay.edge] = Math.max(insets[overlay.edge], named[overlay.edge]);
+      continue;
+    }
+    if (right - left >= bottom - top) {
+      if ((top + bottom) / 2 < (frame.top + frame.bottom) / 2) insets.top = Math.max(insets.top, bottom - frame.top);
+      else insets.bottom = Math.max(insets.bottom, frame.bottom - top);
+    } else if ((left + right) / 2 < (frame.left + frame.right) / 2) {
+      insets.left = Math.max(insets.left, right - frame.left);
+    } else {
+      insets.right = Math.max(insets.right, frame.right - left);
+    }
+  }
+  return insets;
+}
+
+// The map.panBy offset that brings `target` inside the map, clear of the
+// insets by `margin`. When the target is taller or wider than the clear
+// space, its top and left edges win: a popup's title and close button are
+// at its top.
+export function panToClear(target: Box, frame: Box, insets: Insets, margin = 8): { dx: number; dy: number } {
+  const axis = (start: number, end: number, low: number, high: number) =>
+    start < low ? start - low : end > high ? Math.min(end - high, start - low) : 0;
+  return {
+    dx: axis(target.left, target.right, frame.left + insets.left + margin, frame.right - insets.right - margin),
+    dy: axis(target.top, target.bottom, frame.top + insets.top + margin, frame.bottom - insets.bottom - margin),
+  };
+}
+
+// What the facility layer's live region says. One region, always on the
+// page, carries every state: a status card that mounts with its text is
+// often not read, and a key toggle that changes the pins said nothing.
+export type FacilityPhase = "off" | "loading" | "error" | "ready";
+
+export function facilityAnnouncement(phase: FacilityPhase, total: number, shown: number): string {
+  switch (phase) {
+    case "off":
+      return "";
+    case "loading":
+      return "Loading emergency services…";
+    case "error":
+      return "Emergency services couldn’t be loaded. The incident map is still available.";
+    case "ready":
+      if (total === 0) return "No matching facilities were found in New York City.";
+      if (shown === 0) return "Every facility type is switched off in the key.";
+      return `${shown} emergency ${shown === 1 ? "service" : "services"} shown on the map.`;
+  }
+}

@@ -39,7 +39,10 @@ export function ContactsOrbit({contacts, children}: {contacts: Contact[]; childr
 
     return (
         <section className="flex flex-col rounded-2xl border border-white/70 bg-surface/35 px-3 py-4 shadow-[0_8px_30px_rgba(15,23,42,0.05)] lg:h-full lg:px-5 lg:py-5" aria-label="Your safety circle">
-            <div className="relative mx-auto grid h-[296px] w-full max-w-80 place-items-center lg:my-auto lg:scale-125">
+            {/* aria-hidden: the ring repeats the first three people of the
+                list beside it, so a screen reader would read them twice. The
+                count under it still says how many there are. */}
+            <div aria-hidden="true" className="relative mx-auto grid h-[296px] w-full max-w-80 place-items-center lg:my-auto lg:scale-125">
                 {/* Spokes, under everything: both ends are covered by the shapes they join */}
                 <svg aria-hidden="true" viewBox="-148 -148 296 296" className="absolute size-[296px] text-accent/30">
                     {seats.map(({contact, x, y}) => (

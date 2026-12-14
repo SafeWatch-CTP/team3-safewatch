@@ -15,7 +15,7 @@
  * Behavior: docs/specs/contact-management.md
  */
 
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {ContactForm} from './contacts-form'
 import {ContactsHeader} from './contacts-header';
@@ -30,14 +30,34 @@ type Sheet = {kind: 'add'} | {kind: 'edit'; contact: SelectedContact};
 export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?: ReactNode}) {
     const [editMode, setEditMode] = useState(false);
     const [sheet, setSheet] = useState<Sheet | null>(null);
+    const [announcement, setAnnouncement] = useState('');
+    const editButton = useRef<HTMLButtonElement>(null);
+    const focusEdit = useRef(false);
 
     // Closing always leaves edit mode too: the sheet is only reachable from a
     // row while editing, and staying in edit mode after saving leaves the
     // list tinted with nothing left to do.
-    function closeSheet() {
+    //
+    // The dialog hands focus back to the row that opened it, but leaving edit
+    // mode replaces that row (and a delete removes it), so focus moves to
+    // Edit instead, and the result is said aloud.
+    function closeSheet(result: string) {
         setSheet(null);
         setEditMode(false);
+        // Cleared first: a second "Contact saved" is the same text, and a
+        // live region only speaks when its contents change.
+        setAnnouncement('');
+        window.setTimeout(() => setAnnouncement(result), 50);
+        focusEdit.current = true;
     }
+
+    // Runs after BottomSheet's own effect has closed the dialog.
+    useEffect(() => {
+        if (sheet === null && focusEdit.current) {
+            focusEdit.current = false;
+            editButton.current?.focus();
+        }
+    }, [sheet]);
 
     const addButton = (
         <button
@@ -61,13 +81,13 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
                     ? <><span className="text-accent">New</span> <span className="font-light text-fg">Contact</span></>
                     : <><span className="text-accent">Edit</span> <span className="font-light text-fg">Contact</span></>}
             >
-                {sheet?.kind === 'add' && <ContactForm key="add" onSaved={closeSheet} />}
+                {sheet?.kind === 'add' && <ContactForm key="add" onSaved={() => closeSheet('Contact added')} />}
                 {sheet?.kind === 'edit' && (
                     <ContactForm
                         key={sheet.contact.id}
                         initial={sheet.contact}
-                        onSaved={closeSheet}
-                        onDeleted={closeSheet}
+                        onSaved={() => closeSheet('Contact saved')}
+                        onDeleted={() => closeSheet('Contact removed')}
                     />
                 )}
             </BottomSheet>
@@ -78,9 +98,21 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
 
                 The panel is a fixed-height flex column so the header holds
                 still and only the content below it scrolls — at twenty
-                contacts, Edit would otherwise scroll off the top. */}
-            <div className="-mx-6 -mt-12 flex h-dvh flex-col gap-3 border-b border-white/70 bg-panel/70 px-2 pt-4 pb-24 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(54,88,231,0.15)] backdrop-blur-2xl backdrop-saturate-125 md:-mx-2 md:mt-0 md:h-[calc(100dvh-5.5rem)] md:gap-5 md:rounded-3xl md:border md:p-4 lg:mx-0 lg:h-dvh lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-6 lg:py-5">
-                <ContactsHeader editMode={editMode} onEdit={() => setEditMode(!editMode)} />
+                contacts, Edit would otherwise scroll off the top.
+
+                Under 30rem of height (a phone held sideways, 400% zoom) that
+                trade fails: the header alone can fill the screen and leave
+                the list no height at all. There the panel grows to fit and
+                the page scrolls instead (contact-management.md). The !
+                outranks the md and lg heights above. */}
+            <div className="-mx-6 -mt-12 flex h-dvh flex-col gap-3 border-b border-white/70 bg-panel/70 px-2 pt-4 pb-24 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(54,88,231,0.15)] backdrop-blur-2xl backdrop-saturate-125 md:-mx-2 md:mt-0 md:h-[calc(100dvh-5.5rem)] md:gap-5 md:rounded-3xl md:border md:p-4 lg:mx-0 lg:h-dvh lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-6 lg:py-5 [@media(max-height:30rem)]:h-auto! [@media(max-height:30rem)]:min-h-dvh">
+                <ContactsHeader
+                    editMode={editMode}
+                    onEdit={() => setEditMode(!editMode)}
+                    editButton={editButton}
+                />
+                {/* On the page from the first render, so a change is announced. */}
+                <p role="status" className="sr-only">{announcement}</p>
 
                 {/* min-h-0 is what lets a flex child actually scroll: without
                     it the child's content sets a floor and the panel grows
@@ -91,8 +123,12 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
                     side by side, the circle to the left and the people to the
                     right. The circle card fills the panel's height; the
                     people card stops after its footer and scrolls its rows
-                    inside itself. */}
-                <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-6 lg:overflow-hidden">
+                    inside itself.
+
+                    -mx-1 px-1 pb-1: a scroller clips what overflows it, and
+                    the full-width Log out and "Grow your circle" draw their
+                    focus outline 4px outside themselves. */}
+                <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1 lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-6 lg:overflow-hidden [@media(max-height:30rem)]:flex-none! [@media(max-height:30rem)]:overflow-visible!">
                     {/* Hidden in edit mode: that mode is for working through
                         the rows you have, not adding another. With no contacts
                         there is no ring to put the button in, so it stands on

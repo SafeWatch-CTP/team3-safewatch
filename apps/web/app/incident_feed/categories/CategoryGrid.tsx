@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import CategoryButton from "./CategoryButton";
 import { CATEGORY_BY_ID } from "./categories";
 import { categoryHref, dbCategoryOf, GRID_ORDER } from "./mapping";
+import { CATEGORY_FILTER_ID } from "../feed-refresh";
 
 export default function CategoryGrid({
   counts,
@@ -37,7 +38,7 @@ export default function CategoryGrid({
   const onOverflow = (next: number) => setLevel((cur) => (next > cur ? next : cur));
 
   return (
-    <div className="grid grid-cols-3 gap-2.5">
+    <div id={CATEGORY_FILTER_ID} role="group" aria-label="Filter by category" className="grid grid-cols-3 gap-2.5">
       {ids.map((id) => (
         <CategoryButton
           key={id}

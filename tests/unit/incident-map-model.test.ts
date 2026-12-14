@@ -10,7 +10,10 @@ import {
   FACILITY_ORDER,
   FACILITY_PIN,
   facilityGlyphSvg,
+  facilityAnnouncement,
   filterFacilities,
+  overlayInsets,
+  panToClear,
   SEVERITY_ORDER,
   SEVERITY_PIN,
   categoryLabel,
@@ -433,5 +436,79 @@ describe("refreshing the pins", () => {
     expect(isMapIncidentList([{ ...incident("a"), latitude: "40.7" }])).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), sourceLabel: "nyc311" }])).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), id: 7 }])).toBe(false);
+  });
+});
+
+// docs/specs/incidents/incident-map.md, "Kept clear of the overlays"
+describe("keeping a focused pin or an open popup clear of the overlays", () => {
+  // A 390x844 phone map, a location bar across the top and the nav dock
+  // across the bottom.
+  const frame = { top: 0, left: 0, right: 390, bottom: 844 };
+  const bar = { top: 12, left: 12, right: 378, bottom: 66 };
+  const dock = { top: 755, left: 12, right: 378, bottom: 832 };
+
+  it("measures the bar from the top edge and the dock from the bottom", () => {
+    expect(overlayInsets(frame, [bar, dock])).toEqual({ top: 66, right: 0, bottom: 89, left: 0 });
+  });
+
+  it("counts a full-height rail as covering the left edge, not the top", () => {
+    const rail = { top: 0, left: -40, right: 40, bottom: 844 };
+    expect(overlayInsets(frame, [rail])).toEqual({ top: 0, right: 0, bottom: 0, left: 40 });
+  });
+
+  it("takes the edge an overlay names over the one its shape suggests", () => {
+    // The facility stack: bottom-left, 250 wide and 300 tall, above the dock.
+    const stack = { top: 432, left: 12, right: 262, bottom: 732 };
+    expect(overlayInsets(frame, [{ ...stack, edge: "bottom" }])).toEqual({ top: 0, right: 0, bottom: 412, left: 0 });
+    // Unnamed, its shape alone would wall off the left two thirds of the map.
+    expect(overlayInsets(frame, [stack]).left).toBe(262);
+  });
+
+  it("ignores an overlay that isn't over the map", () => {
+    expect(overlayInsets(frame, [{ top: 900, left: 0, right: 390, bottom: 980 }])).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  });
+
+  it("pans a pin hidden under the dock up until it clears it", () => {
+    const pin = { top: 780, left: 100, right: 128, bottom: 808 };
+    // The clear space ends at 844 - 89 - 8 = 747, so the pin's bottom moves up by 61.
+    expect(panToClear(pin, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 61 });
+  });
+
+  it("pans a popup under the bar down until its top clears it", () => {
+    const popup = { top: 20, left: 80, right: 340, bottom: 220 };
+    expect(panToClear(popup, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: -54 });
+  });
+
+  it("leaves a pin that is already clear where it is", () => {
+    const pin = { top: 400, left: 100, right: 128, bottom: 428 };
+    expect(panToClear(pin, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it("keeps the top of a popup taller than the clear space in view", () => {
+    const tall = { top: 100, left: 80, right: 340, bottom: 900 };
+    // Moving its bottom into view would push its top under the bar; the top wins.
+    expect(panToClear(tall, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 26 });
+  });
+});
+
+describe("facilityAnnouncement", () => {
+  it("says nothing while the layer is off", () => {
+    expect(facilityAnnouncement("off", 0, 0)).toBe("");
+  });
+
+  it("names loading, failure and an empty city", () => {
+    expect(facilityAnnouncement("loading", 0, 0)).toBe("Loading emergency services…");
+    expect(facilityAnnouncement("error", 0, 0)).toMatch(/couldn’t be loaded/);
+    expect(facilityAnnouncement("ready", 0, 0)).toBe(
+      "No matching facilities were found in New York City.",
+    );
+  });
+
+  it("counts the pins left after the key's filter", () => {
+    expect(facilityAnnouncement("ready", 12, 5)).toBe("5 emergency services shown on the map.");
+    expect(facilityAnnouncement("ready", 12, 1)).toBe("1 emergency service shown on the map.");
+    expect(facilityAnnouncement("ready", 12, 0)).toBe(
+      "Every facility type is switched off in the key.",
+    );
   });
 });

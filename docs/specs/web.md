@@ -24,7 +24,9 @@ on every branch, for every feature.
 
 - Every async region has three states: loading (skeleton), empty (with a
   primary action), error (retry card that refetches). Sections stream in their
-  own Suspense boundaries — no full-page spinners.
+  own Suspense boundaries — no full-page spinners. "Try again" leaves with
+  the retry card, so focus moves to the section that replaces it (its
+  skeleton, then its content), never to the top of the page.
 - Quick actions apply optimistically and roll back with an explanatory toast.
 - Errors surface; they are never silently swallowed.
 

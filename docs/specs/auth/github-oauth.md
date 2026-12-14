@@ -29,13 +29,27 @@ prefill available profile details.
   the contact list) and from `/signup`; signing out invalidates the Auth.js
   session and returns them to the landing page. The home map carries no
   sign-out control.
+- `/signup` scrolls when its card is taller than the screen (a phone held
+  sideways, 200% zoom, a 320px-wide viewport), and its content clears the
+  bottom nav dock on phones and the rail from 768px, so "Continue to App"
+  can always be reached and is never under the nav.
+- The `/signup` fields keep the same fill and text colour in every state:
+  in dark mode, typed text stays light on the dark field after a failed
+  submit, and only the border turns red.
 - `/signup` is available only to signed-in users who still need a phone number.
   The form is prefilled with the GitHub name when available and updates the
   session user's name and phone through `PATCH /api/user/profile`.
+- Both fields are marked required (`aria-required`, and a visible "* Required"
+  line explains the mark) and carry `autocomplete` (`name`, `tel`), so a
+  browser or password manager can fill them.
 - Profile completion validates the name and phone number, updates only the
   session user, and never accepts a user id from the client. A phone number
   already belonging to another account returns 409 without changing either
-  account.
+  account. The form then marks the phone field with "Phone number already
+  registered." and moves focus to it, so a screen reader reads the field and
+  the message together. While the request is in flight "Continue to App"
+  keeps focus and ignores presses (`aria-disabled`); a server error is
+  announced in an alert region that is on the page before its text.
 - GitHub's verified primary email may link to an existing account with the
   same email. An unverified email never links accounts.
 - The callback validates GitHub's OAuth issuer (`https://github.com/login/oauth`)
@@ -56,6 +70,8 @@ prefill available profile details.
 | A returning user has no phone number | The user reaches `/signup` to complete their profile. |
 | A signed-out user opens `/signup` | The user is returned to the landing page. |
 | A user with a phone number opens `/signup` | The user is returned to the dashboard. |
+| `/signup` in dark mode, submitted with an invalid phone number | The typed number stays readable, light on the dark field; the border turns red and the error shows below |
+| `/signup` on a phone held sideways, or at 200% zoom | The page scrolls; the heading and "Continue to App" are both reachable and neither sits under the nav. |
 | A signed-in user chooses “로그아웃” | The session ends and the user returns to the landing page. |
 | Profile completion uses an existing phone number | The API returns 409 and leaves both accounts unchanged. |
 | GitHub reports an unverified email matching an existing account | The app does not link the account and sign-in fails safely. |
@@ -73,6 +89,10 @@ prefill available profile details.
   session cookie is stored and the correct destination is reached.
 - Deny authorization at GitHub and confirm the landing page shows a clear
   cancellation notice without exposing callback details.
+- Open `/signup` in a 568×320 viewport (a small phone held sideways) and at
+  200% zoom: scroll to the bottom and confirm "Continue to App" sits fully
+  above the nav dock, and scroll to the top and confirm the heading is not
+  cut off.
 
 ## Constraints & decisions
 

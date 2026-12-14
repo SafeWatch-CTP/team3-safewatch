@@ -24,6 +24,9 @@
   --color-tint: #e2e8ff;
   --color-panel: #e9edff;
   --color-dial: #c7d3ed;   /* the SOS dial — a step deeper than the panel */
+  /* A label that is neither a control nor an alarm: the community-report pill. */
+  --color-neutral: #f2f2f7;
+  --color-neutral-fg: #3a3a3c;
 
   /* Modal scrims: neutral for ordinary sheets, deep violet for the SOS dial
      so the emergency path dims the app differently from everything else. */
@@ -81,8 +84,38 @@
 
 /* The spring entrances (jump-up especially) are exactly the kind of motion
    that triggers vestibular symptoms, so honour the OS setting. */
+/* Windows High Contrast (forced colours) repaints backgrounds, drops box
+   shadows and background images, so a state carried by a fill, a gradient or
+   a ring vanishes: a pressed chip looks idle, the current tab looks like the
+   rest. Every pressed, current or checked control is painted in the system
+   highlight instead. Outside the layers, so it outranks every utility.
+   docs/specs/design-system.md, "Interaction standards". */
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  [aria-current="true"],
+  [aria-current="page"],
+  [role="switch"][aria-checked="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: HighlightText;
+  }
+
+  /* components/icon.tsx: a glyph painted as a currentColor background. `none`
+     alone would keep the author's colour (white on a nav link) even on a light
+     theme; preserve-parent-color takes the parent's forced colour instead.
+     `none` first, for a browser without the newer value. */
+  .icon-mask {
+    forced-color-adjust: none;
+    forced-color-adjust: preserve-parent-color;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* The delay too: a staggered entrance (the SOS tiles, the contact ring)
+     uses `backwards` fill, so it would sit invisible for its whole delay. */
   *, *::before, *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -126,12 +159,17 @@
 
 /* Incident map (docs/specs/incidents/incident-map.md). Leaflet's own focus
    styling isn't relied on: every focusable part of the map gets a ring. */
-.incident-map:focus-visible,
 .incident-map a:focus-visible,
 .incident-map .incident-pin:focus-visible,
 .incident-map .incident-popup__title:focus-visible {
   outline: 3px solid #3658e7;
   outline-offset: 2px;
+}
+/* The map's own ring is drawn inside it: the frame around the map is exactly
+   its size and clips, so an outer ring would never be seen. */
+.incident-map:focus-visible {
+  outline: 3px solid #3658e7;
+  outline-offset: -3px;
 }
 
 .incident-map .incident-pin {
@@ -309,6 +347,14 @@ dialog[open].coachmark {
   line-height: 24px;
 }
 
+/* The disc stays 24px; the press area around it is 44px. Leaflet already
+   positions the button absolutely, so the pseudo-element anchors to it. */
+.incident-map .map-blurb-popup a.leaflet-popup-close-button::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
 /* card body */
 .map-blurb { padding: 14px; letter-spacing: 0; }
 
@@ -416,3 +462,11 @@ dialog[open].coachmark {
 }
 
 .incident-map .map-blurb__link:hover { text-decoration: underline; }
+
+/* The link stays 24px tall in the card; its press area is 44px. */
+.incident-map .map-blurb__link { position: relative; }
+.incident-map .map-blurb__link::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}

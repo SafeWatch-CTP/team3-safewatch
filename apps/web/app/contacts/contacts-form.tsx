@@ -1,6 +1,6 @@
 "use client";
 
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 
 export type ContactFormValues = {
@@ -30,9 +30,25 @@ export function ContactForm({initial, onSaved, onDeleted}: {
     // contact's name in front of the person doing the deleting.
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const router = useRouter();
+    // Each half of the delete swap removes the button that was pressed, so
+    // focus follows it: into Keep when the question appears, back to
+    // "Remove this contact" when it goes (Keep, or a failed delete).
+    const keepButton = useRef<HTMLButtonElement>(null);
+    const removeEntry = useRef<HTMLButtonElement>(null);
+    const askedBefore = useRef(false);
+    useEffect(() => {
+        if (confirmingDelete) keepButton.current?.focus();
+        // Only when the question took the focus with it: a user who tabbed on
+        // while a slow delete failed keeps their place.
+        else if (askedBefore.current && (!document.activeElement || document.activeElement === document.body)) {
+            removeEntry.current?.focus();
+        }
+        askedBefore.current = confirmingDelete;
+    }, [confirmingDelete]);
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        if (status === "saving" || status === "deleting") return;
 
         const payload = {
             firstName,
@@ -84,7 +100,7 @@ export function ContactForm({initial, onSaved, onDeleted}: {
     }
 
     async function handleDelete() {
-        if (!initial) return;
+        if (!initial || status === "saving" || status === "deleting") return;
 
         setStatus("deleting");
         setMessage(null);
@@ -116,13 +132,16 @@ export function ContactForm({initial, onSaved, onDeleted}: {
     return (
         <div>
             <form onSubmit={handleSubmit} className= "flex flex-col gap-4">
+                {/* The asterisks are aria-hidden: each required field says so
+                    itself (aria-required), and this line explains the mark. */}
+                <p className="text-xs text-muted"><span aria-hidden="true" className="text-accent">*</span> Required</p>
                 {message && (
                     <p role="alert" id="contact-form-error" className= "rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                         {message}
                     </p>
                 )}
                 <div className= "flex flex-col gap-1">
-                    <label htmlFor= "firstName" className= "text-[11px] uppercase tracking-widest text-muted">First Name <span className= "text-accent">*</span></label>
+                    <label htmlFor= "firstName" className= "text-[11px] uppercase tracking-widest text-muted">First Name <span aria-hidden="true" className= "text-accent">*</span></label>
                     <input
                         id= "firstName"
                         required
@@ -132,11 +151,11 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                         placeholder="Alex"
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
-                        className= "w-full rounded-lg border border-white/70 bg-surface/75 px-3 py-2 text-fg outline-none backdrop-blur-sm placeholder:text-muted/50 focus-visible:border-accent focus-visible:bg-surface focus-visible:shadow-[0_0_0_3px_rgba(54,88,231,0.15)]"
+                        className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     />
                 </div>
                 <div className= "flex flex-col gap-1">
-                    <label htmlFor= "lastName" className= "text-[11px] uppercase tracking-widest text-muted">Last Name <span className= "text-accent">*</span></label>
+                    <label htmlFor= "lastName" className= "text-[11px] uppercase tracking-widest text-muted">Last Name <span aria-hidden="true" className= "text-accent">*</span></label>
                     <input
                         id= "lastName"
                         required
@@ -146,11 +165,11 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                         placeholder= "Chalif"
                         value= {lastName}
                         onChange={(e) => setLastName(e.target.value)}
-                        className= "w-full rounded-lg border border-white/70 bg-surface/75 px-3 py-2 text-fg outline-none backdrop-blur-sm placeholder:text-muted/50 focus-visible:border-accent focus-visible:bg-surface focus-visible:shadow-[0_0_0_3px_rgba(54,88,231,0.15)]"
+                        className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     />
                 </div>
                     <div className= "flex flex-col gap-1">
-                        <label htmlFor= "phoneNumber" className= "text-[11px] uppercase tracking-widest text-muted">Phone Number <span className= "text-accent">*</span></label>
+                        <label htmlFor= "phoneNumber" className= "text-[11px] uppercase tracking-widest text-muted">Phone Number <span aria-hidden="true" className= "text-accent">*</span></label>
                         <input
                             id= "phoneNumber"
                         required
@@ -160,7 +179,7 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                             placeholder= "561-309-3489"
                             value= {phoneNumber}
                             onChange={(e) => setPhoneNumber(e.target.value)}
-                            className= "w-full rounded-lg border border-white/70 bg-surface/75 px-3 py-2 text-fg outline-none backdrop-blur-sm placeholder:text-muted/50 focus-visible:border-accent focus-visible:bg-surface focus-visible:shadow-[0_0_0_3px_rgba(54,88,231,0.15)]"
+                            className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         />
                     </div>
                     <div className= "flex flex-col gap-1">
@@ -168,10 +187,11 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                         <input
                             id= "email"
                             type= "email"
+                            aria-describedby={message ? "contact-form-error" : undefined}
                             placeholder= "bearthecat@gmail.com"
                             value= {email}
                             onChange={(e) => setEmail(e.target.value)}
-                            className= "w-full rounded-lg border border-white/70 bg-surface/75 px-3 py-2 text-fg outline-none backdrop-blur-sm placeholder:text-muted/50 focus-visible:border-accent focus-visible:bg-surface focus-visible:shadow-[0_0_0_3px_rgba(54,88,231,0.15)]"
+                            className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         />
                     </div>
                 <div className= "grid grid-cols-2 gap-3">
@@ -181,7 +201,7 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                             id= "relationship"
                             value= {relationship}
                             onChange={(e) => setRelationship(e.target.value)}
-                            className= "h-10.5 w-full rounded-lg border border-white/70 bg-surface/75 px-3 text-fg outline-none backdrop-blur-sm focus-visible:border-accent focus-visible:bg-surface focus-visible:shadow-[0_0_0_3px_rgba(54,88,231,0.15)]"
+                            className= "h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 text-fg backdrop-blur-sm focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         >
                             <option value= "">Select</option>
                             <option value= "PARENT">Parent</option>
@@ -193,7 +213,7 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                     </div>
                     <label className= "flex flex-col gap-1 pl-4 text-[11px] uppercase tracking-widest text-muted">
                         Primary Contact?
-                        <span className= "flex h-10.5 items-center gap-3 text-base normal-case tracking-normal">
+                        <span className= "flex h-11 items-center gap-3 text-base normal-case tracking-normal">
                             <input
                                 type= "checkbox"
                                 checked= {isPrimary}
@@ -206,8 +226,9 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                     </label>
                 </div>
                     <button type="submit" 
-                    disabled={busy || !firstName.trim() || !lastName.trim() || !phoneNumber.trim()} 
-                    className="bg-linear-to-r from-accent to-accent-deep text-white hover:brightness-110 focus-visible:ring-4 focus-visible:outline-none focus-visible:ring-accent/30 font-medium text-sm px-4 py-2.5 text-center leading-5 rounded-2xl transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:brightness-100">Save Contact</button>
+                    disabled={!firstName.trim() || !lastName.trim() || !phoneNumber.trim()}
+                    aria-disabled={busy || undefined}
+                    className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-linear-to-r from-accent to-accent-deep text-white hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent min-h-11 font-medium text-sm px-4 py-2.5 text-center leading-5 rounded-2xl transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:brightness-100">Save Contact</button>
             </form>
 
             {/* Only an existing contact can be deleted, so this is absent on
@@ -224,16 +245,17 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                                 <button
                                     type="button"
                                     onClick={handleDelete}
-                                    disabled={busy}
-                                    className="flex-1 rounded-2xl bg-muted px-4 py-2.5 text-sm font-medium leading-5 text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                                    aria-disabled={busy || undefined}
+                                    className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 flex-1 min-h-11 rounded-2xl bg-muted px-4 py-2.5 text-sm font-medium leading-5 text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {status === "deleting" ? "Removing..." : "Remove contact"}
                                 </button>
                                 <button
+                                    ref={keepButton}
                                     type="button"
-                                    onClick={() => setConfirmingDelete(false)}
-                                    disabled={busy}
-                                    className="flex-1 rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm font-medium leading-5 text-fg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent hover:bg-tint active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                                    onClick={() => { if (!busy) setConfirmingDelete(false); }}
+                                    aria-disabled={busy || undefined}
+                                    className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 min-h-11 flex-1 rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm font-medium leading-5 text-fg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent hover:bg-tint active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     Keep
                                 </button>
@@ -241,10 +263,11 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                         </div>
                     ) : (
                         <button
+                            ref={removeEntry}
                             type="button"
-                            onClick={() => setConfirmingDelete(true)}
-                            disabled={busy}
-                            className="w-full rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm font-medium leading-5 text-muted transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent hover:bg-tint hover:text-fg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                            onClick={() => { if (!busy) setConfirmingDelete(true); }}
+                            aria-disabled={busy || undefined}
+                            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 min-h-11 w-full rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm font-medium leading-5 text-muted transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent hover:bg-tint hover:text-fg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Remove this contact
                         </button>

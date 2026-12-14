@@ -7,8 +7,15 @@ import { profileCompletionRedirect } from "./_components/profile-access";
 import { MapScreen, MapScreenSkeleton } from "./_components/map-screen";
 import { toMapIncident } from "./_components/incident-map-model";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+// Signed in, this is the map; signed out, the landing page keeps the bare name.
+export async function generateMetadata(): Promise<Metadata> {
+  const session = await auth();
+  return { title: session?.user ? "Map" : { absolute: "SafeWatch" } };
+}
 
 export default async function Home({
   searchParams,
@@ -50,7 +57,7 @@ export default async function Home({
         >
           <button
             type="submit"
-            className="w-full rounded-lg bg-accent px-5 py-3 font-semibold text-white transition hover:bg-accent-strong focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
+            className="w-full rounded-lg bg-accent px-5 py-3 font-semibold text-white transition hover:bg-accent-strong forced-colors:border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Continue with GitHub
           </button>
@@ -64,12 +71,16 @@ export default async function Home({
 
   // The map streams in behind a skeleton the same size; a failed read
   // replaces it with the retry card rather than the whole page.
+  // <main> with no classes: the map frame is position:fixed, so the
+  // landmark adds no box of its own.
   return (
-    <SectionErrorBoundary title="the incident map">
-      <Suspense fallback={<MapScreenSkeleton />}>
-        <MapHome userId={session.user.id} />
-      </Suspense>
-    </SectionErrorBoundary>
+    <main>
+      <SectionErrorBoundary title="the incident map">
+        <Suspense fallback={<MapScreenSkeleton />}>
+          <MapHome userId={session.user.id} />
+        </Suspense>
+      </SectionErrorBoundary>
+    </main>
   );
 }
 

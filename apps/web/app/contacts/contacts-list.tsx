@@ -121,9 +121,11 @@ export function ContactsList({contacts, editMode, onSelect}: {
                                 keeps an edge the avatar and the badge do not have,
                                 and fills in on hover: pale all the way across
                                 would leave the row with nothing that reads as a
-                                control (docs/specs/design-system.md). */}
+                                control (docs/specs/design-system.md). The
+                                transparent border is that edge in forced
+                                colours, which drop the ring. */}
                             <a href={`tel:${contact.phoneNumber}`} aria-label={`Call ${contact.firstName}`}
-                                className="relative z-20 ml-1 grid size-11 shrink-0 place-items-center rounded-full bg-surface text-accent ring-1 ring-accent/30 shadow-[0_1px_4px_rgba(15,23,42,0.08)] transition hover:bg-linear-to-br hover:from-accent hover:to-accent-deep hover:text-white hover:ring-transparent active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:ml-2">
+                                className="relative z-20 ml-1 grid size-11 shrink-0 place-items-center rounded-full border border-transparent bg-surface text-accent ring-1 ring-accent/30 shadow-[0_1px_4px_rgba(15,23,42,0.08)] transition hover:bg-linear-to-br hover:from-accent hover:to-accent-deep hover:text-white hover:ring-transparent active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:ml-2">
                                  <Icon src="/icons/phone.png" size={20} />
                             </a>
 
