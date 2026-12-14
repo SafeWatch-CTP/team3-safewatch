@@ -126,7 +126,7 @@ Start at [`docs/README.md`](docs/README.md).
 ## Team
 
 - Alexander Chalif — [@achalif](https://github.com/achalif)
-- Zihao Chen — [@Lenfried](https://github.com/Lenfried)
+- Zihao Chen — [@Lenfried](https://github.com/Lenfried) - Map, device location, push notifications, Waze-style reporting, workers and expiry, Azure infrastructure, accessibility & UX
 - Yewon Cho — [@yewon041](https://github.com/yewon041)
 - Xiomara Estevez — [@XiomaraCs](https://github.com/XiomaraCs)
 
