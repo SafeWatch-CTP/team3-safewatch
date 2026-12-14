@@ -29,9 +29,19 @@ export default async function Home({
     return (
       <main className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center gap-6">
         <header className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-wider text-accent-deep">
-            SafeWatch
-          </p>
+          <div className="flex items-center gap-3">
+              <img
+                src="/logo.svg"
+                alt=""
+                aria-hidden="true"
+                width={40}
+                height={40}
+                className="size-10 shrink-0 rounded-xl shadow-[0_6px_18px_rgba(15,23,42,0.14)]"
+              />
+              <p className="font-display text-lg font-extrabold tracking-tight text-fg">
+                SafeWatch
+              </p>
+            </div>
           <h1 className="text-3xl font-bold tracking-tight">
             Safety starts with staying connected.
           </h1>
