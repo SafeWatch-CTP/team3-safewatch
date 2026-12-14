@@ -15,7 +15,9 @@
  *
  * The window switch is a pair of aria-pressed buttons, not a tablist — the
  * known, accepted deviation for a two-item switch in
- * docs/specs/design-system.md, matching the Add/Contacts toggle.
+ * docs/specs/design-system.md, matching the Add/Contacts toggle. It is a
+ * segmented track rather than two full-width buttons: at the head of a card
+ * it sits beside the heading instead of spanning the panel.
  */
 
 import {useEffect, useMemo, useRef, useState} from 'react';
@@ -77,35 +79,54 @@ export function AlertsPanel({alerts, now}: {alerts: AlertFeedItem[]; now: Date})
     }
 
     return (
-        <div className="space-y-5">
-            <div className="flex w-full gap-1 rounded-full border border-white/60 bg-surface/50 p-1 shadow-[inset_0_1px_2px_rgba(47,85,232,0.08)]">
-                {WINDOWS.map((item) => (
-                    <button
-                        key={item.id}
-                        type="button"
-                        aria-pressed={windowId === item.id}
-                        onClick={() => selectWindow(item.id)}
-                        className={`min-h-11 flex-1 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent px-4 py-2 text-sm transition-colors ${windowId === item.id ? "bg-linear-to-r from-accent to-accent-deep text-white shadow-[0_2px_8px_rgba(47,85,232,0.3)]" : "text-muted hover:text-accent"}`}
-                    >
-                        {item.label}
-                    </button>
-                ))}
-            </div>
+        <div className="flex min-h-full flex-col">
+            {/* The card's head: what the list is, how much of it there is, and
+                the window it covers. The count is of the whole window, not of
+                the rows on screen, so paging never changes it. */}
+            <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-border px-4 py-5 sm:px-6">
+                <div>
+                    <h2 className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-fg sm:text-2xl">
+                        Latest nearby
+                        <span className="grid min-w-8 place-items-center rounded-xl bg-tint px-2 py-1 text-sm font-semibold text-accent-deep tabular-nums">
+                            {inWindow.length}
+                        </span>
+                    </h2>
+                    <p className="mt-1 text-sm text-muted">
+                        Newest first <span aria-hidden="true">·</span> last {active.label}
+                    </p>
+                </div>
+
+                <div className="flex gap-1 rounded-full bg-tint p-1">
+                    {WINDOWS.map((item) => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            aria-pressed={windowId === item.id}
+                            onClick={() => selectWindow(item.id)}
+                            className={`min-h-11 rounded-full px-5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${windowId === item.id ? "bg-surface font-semibold text-accent shadow-[0_1px_3px_rgba(47,85,232,0.18)]" : "font-medium text-accent-deep/70 hover:text-accent-deep"}`}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
+            </header>
 
             <p role="status" className="sr-only">{announcement}</p>
 
-            <div ref={rows}>
+            <div ref={rows} className="flex-1">
                 <AlertsFeed alerts={shown} now={now} emptyMessage={active.empty} />
             </div>
 
             {remaining > 0 && (
-                <button
-                    type="button"
-                    onClick={showMore}
-                    className="w-full rounded-full border border-accent/15 bg-accent/10 min-h-11 px-4 py-2.5 text-sm font-medium text-accent-strong transition-colors hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                    Show {Math.min(remaining, PAGE_SIZE)} more
-                </button>
+                <div className="border-t border-border p-4 sm:p-5">
+                    <button
+                        type="button"
+                        onClick={showMore}
+                        className="min-h-11 w-full rounded-xl border border-accent/15 bg-accent/10 px-4 text-sm font-medium text-accent-strong transition-colors hover:bg-accent/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    >
+                        Show {Math.min(remaining, PAGE_SIZE)} more
+                    </button>
+                </div>
             )}
         </div>
     );

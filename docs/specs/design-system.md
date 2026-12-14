@@ -55,6 +55,10 @@ looks fine in isolation, because the next screen will invent a different one.
 | `--color-alert-critical` | `#ff9f6b` | alert-feed severity — pale orange |
 | `--color-alert-warning` | `#ffd98e` | alert-feed severity — pale gold |
 | `--color-alert-info` | `#8ecbff` | alert-feed severity — pale sky |
+| `--color-alert-emergency-ink` | `#be123c` | the same rose at text depth |
+| `--color-alert-critical-ink` | `#c2410c` | the same orange at text depth |
+| `--color-alert-warning-ink` | `#a16207` | the same gold at text depth |
+| `--color-alert-info-ink` | `#1d4ed8` | the same sky at text depth |
 | `--color-map-blurb-surface` | `oklch(0.99 0.002 260)` | a map popup's ground |
 | `--color-map-blurb-soft` | `oklch(0.96 0.007 260)` | a map popup's address row and close button |
 | `--color-map-blurb-edge` | `oklch(0.9 0.012 260)` | a map popup's border and footer rule |
@@ -68,7 +72,12 @@ looks fine in isolation, because the next screen will invent a different one.
   hue is a palette decision, not a component decision. The four
   `--color-alert-*` severities in the alerts feed are the one standing
   exception, and five hues is the ceiling — a sixth needs an ADR that first
-  says which of these it replaces. A screen that needs to separate categories
+  says which of these it replaces. Each of those four exists at two depths,
+  a pale fill and an `-ink` that clears 4.5:1 on `surface`; a hue and its
+  ink are one color, not two, the same way `rel-tint` and `rel-deep` are.
+  The inks match `SEVERITY_PIN` in `_components/incident-map-model.ts`, so a
+  severity is the same color on the map and in the feed.
+  A screen that needs to separate categories
   reaches for depth within the brand blue before it reaches for a hue; the
   contacts list does exactly that, and ADR-0019 records the hue-per-
   relationship version that was tried and dropped.
@@ -104,12 +113,12 @@ looks fine in isolation, because the next screen will invent a different one.
 - **Color is never the only carrier.** The badge spells the relationship out,
   and the avatar repeats the badge's group rather than hashing the name, so a
   reader who cannot separate two depths of blue loses nothing and a reader who
-  can gets a shortcut. The same holds in the feed: the severity colors sit
-  beside a pill that names the alert's type and an `sr-only` severity.
+  can gets a shortcut. The same holds in the feed: the severity word is
+  printed beside its dot, and a chip names the alert's type in words.
 - **Red belongs to SOS.** The emergency button, the dial's title, and its
   Cancel. Nothing else is red — a failing metric or a destructive secondary
   action uses `muted` plus a glyph, so red never stops meaning emergency. The
-  feed's `--color-alert-emergency` is a pale rose rather than the SOS red, and
+  feed's `--color-alert-emergency` and its ink are rose rather than the SOS red, and
   it marks the severity of an alert the SOS path produced; it never appears on
   a control. The SOS button's face is a radial gradient through `sos-hot` →
   `danger` → `sos-shade`, lit from above, and it carries a crimson ambient
