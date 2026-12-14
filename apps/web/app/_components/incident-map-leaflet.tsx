@@ -251,6 +251,25 @@ function KeepClearOfOverlays() {
   useEffect(() => {
     const container = map.getContainer();
 
+    // panBy does not cancel a flyTo, whose later frames would carry the pin
+    // straight back under an overlay; so a request made mid-flight waits for
+    // the move to end. The latest request wins.
+    let moving = false;
+    let pending: (() => void) | null = null;
+    const onMoveStart = () => {
+      moving = true;
+    };
+    const onMoveEnd = () => {
+      moving = false;
+      const run = pending;
+      pending = null;
+      run?.();
+    };
+    function whenStill(run: () => void) {
+      if (moving) pending = run;
+      else run();
+    }
+
     function clear(target: Element) {
       const frame = boxOf(container);
       // data-map-overlay="bottom" (or top, left, right) names the edge an
@@ -266,25 +285,34 @@ function KeepClearOfOverlays() {
 
     function onFocusIn(event: FocusEvent) {
       const target = event.target as HTMLElement;
-      if (target.classList.contains("incident-pin")) clear(target);
+      if (!target.classList.contains("incident-pin")) return;
+      whenStill(() => {
+        if (document.activeElement === target) clear(target);
+      });
     }
 
     // Two frames: react-leaflet portals the popup's body in after it opens,
     // so its height is only final once that has rendered.
     function onPopupOpen(event: PopupEvent) {
       requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const element = event.popup.getElement();
-          if (element && event.popup.isOpen()) clear(element);
-        })
+        requestAnimationFrame(() =>
+          whenStill(() => {
+            const element = event.popup.getElement();
+            if (element && event.popup.isOpen()) clear(element);
+          })
+        )
       );
     }
 
     container.addEventListener("focusin", onFocusIn);
     map.on("popupopen", onPopupOpen);
+    map.on("movestart", onMoveStart);
+    map.on("moveend", onMoveEnd);
     return () => {
       container.removeEventListener("focusin", onFocusIn);
       map.off("popupopen", onPopupOpen);
+      map.off("movestart", onMoveStart);
+      map.off("moveend", onMoveEnd);
     };
   }, [map]);
 

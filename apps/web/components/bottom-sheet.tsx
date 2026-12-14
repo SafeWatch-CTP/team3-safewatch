@@ -49,7 +49,7 @@ export function BottomSheet({open, onClose, title, children, tone = 'panel'}: {
                 <div className="mb-4 flex items-center justify-between">
                     <h2 id="sheet-title" className="font-display text-3xl font-extrabold tracking-tight">{title}</h2>
                     <button type="button" onClick={onClose} aria-label="Close"
-                        className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent  bg-surface text-muted hover:bg-tint hover:text-accent">
+                        className="grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent  bg-surface text-muted hover:bg-tint hover:text-accent">
                         ✕
                     </button>
                 </div>

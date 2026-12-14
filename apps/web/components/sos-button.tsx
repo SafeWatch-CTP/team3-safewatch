@@ -94,6 +94,10 @@ export function SosButton() {
     const ref = useRef<HTMLDialogElement>(null);
     const titleRef = useRef<HTMLHeadingElement>(null);
     const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Counts openings. A request carries the count it started under and drops
+    // its result if the dial has been closed or reopened since, so an old send
+    // can't flip a tile, or its arm notice, that a new opening owns.
+    const opening = useRef(0);
 
     const standDown = useCallback(() => {
         if (armTimer.current) clearTimeout(armTimer.current);
@@ -121,6 +125,7 @@ export function SosButton() {
     // may have been raised on another device.
     // docs/specs/alerts/sos-button.md, docs/specs/alerts/sos-resolve.md
     useEffect(() => {
+        opening.current++;
         standDown();
         setStatus(null);
         setArmNotice("");
@@ -167,20 +172,24 @@ export function SosButton() {
         standDown();
         setArmNotice("");
         setTile(next);
-        await (action === "send" ? send() : markSafe());
+        const started = opening.current;
+        const current = () => opening.current === started;
+        await (action === "send" ? send(current) : markSafe(current));
     }
 
-    async function send() {
+    async function send(current: () => boolean) {
         let coordinates: Coordinates;
         try {
             coordinates = await getDeviceLocation();
         } catch (error) {
+            if (!current()) return;
             setTile("idle");
             setStatus(locationMessage(error));
             return;
         }
 
         const result = await postSosAlert(coordinates);
+        if (!current()) return;
         setStatus(sosOutcome(result));
 
         // A send that lands leaves an SOS to resolve, so the tile becomes the
@@ -198,17 +207,19 @@ export function SosButton() {
         }
 
         const active = await getActiveSos();
+        if (!current()) return;
         setActiveId(active?.id ?? null);
         setTile(active ? "active" : "idle");
     }
 
-    async function markSafe() {
+    async function markSafe(current: () => boolean) {
         if (!activeId) {
             setTile("idle");
             return;
         }
 
         const result = await resolveSos(activeId);
+        if (!current()) return;
         if (!result.ok) {
             setStatus(result.message);
             setTile("active");

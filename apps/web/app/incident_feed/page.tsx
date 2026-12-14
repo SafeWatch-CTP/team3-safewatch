@@ -9,12 +9,12 @@
  *
  * force-dynamic: every request (and every refresh) re-reads the list.
  */
-import { getSavedLocation, IncidentFeedSearchSchema, ListRecentIncidentsSchema } from "@project/domain";
+import { IncidentFeedSearchSchema, ListRecentIncidentsSchema } from "@project/domain";
 import { Suspense } from "react";
 import { SectionErrorBoundary } from "../_components/section-error-boundary";
 import { CategoryGridSkeleton, CategoryStrip } from "./category-strip";
 import { FeedFilterButton, FeedRefresh } from "./feed-refresh";
-import { FeedLocation } from "./feed-location";
+import { FeedLocationPill, FeedLocationSkeleton } from "./feed-location-pill";
 import { IncidentFeedList, IncidentFeedListSkeleton } from "./incident-feed-list";
 import { requireSignedIn } from "./require-signed-in";
 import { Plus_Jakarta_Sans } from "next/font/google";
@@ -34,8 +34,7 @@ export default async function IncidentsPage({
 }) {
   const userId = await requireSignedIn();
 
-  // Read alongside the params; an unreachable store gives no point, not an error.
-  const [params, savedLocation] = await Promise.all([searchParams, getSavedLocation(userId)]);
+  const params = await searchParams;
   const { category } = ListRecentIncidentsSchema.parse(params);
   const search = IncidentFeedSearchSchema.safeParse(params.q);
   const q = search.success ? search.data : undefined;
@@ -58,7 +57,11 @@ export default async function IncidentsPage({
               <span className="font-semibold text-[#3B5BDB]">Incident</span>{" "}
               <span className="font-extrabold text-[#1A1A1C]">Feed</span>
             </h1>
-            <FeedLocation userId={userId} saved={savedLocation} />
+            {/* Its own boundary: a slow location store holds up the pill,
+                never the feed. */}
+            <Suspense fallback={<FeedLocationSkeleton />}>
+              <FeedLocationPill userId={userId} />
+            </Suspense>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <FeedRefresh />

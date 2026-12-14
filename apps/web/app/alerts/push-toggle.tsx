@@ -64,11 +64,16 @@ export function PushToggle({publicKey}: {publicKey: string | null}) {
                     aria-checked={on}
                     aria-label="Push notifications"
                     aria-busy={busy}
-                    aria-disabled={!canAct || undefined}
+                    // Natively disabled until the browser answers, so it can't
+                    // take focus that the answer might then remove with it.
+                    // Once it can act, aria-disabled: an action in progress
+                    // keeps the focus it was pressed with.
+                    disabled={status === null}
+                    aria-disabled={(status !== null && !canAct) || undefined}
                     onClick={() => {
                         if (canAct) act(() => (on ? turnOffPush(browserPush()) : turnOnPush(browserPush(), publicKey)));
                     }}
-                    className="flex min-h-11 shrink-0 items-center gap-2 rounded-full pr-1 pl-3 text-sm font-medium text-fg transition-opacity aria-disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="flex min-h-11 shrink-0 items-center gap-2 rounded-full pr-1 pl-3 text-sm font-medium text-fg transition-opacity aria-disabled:opacity-60 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                     <span aria-hidden="true">Push Notifications</span>
                     {/* Transparent borders: forced colours draw them, so the

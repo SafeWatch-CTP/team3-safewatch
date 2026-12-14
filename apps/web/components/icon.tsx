@@ -5,14 +5,15 @@
  * of whatever it sits in.
  *
  * Forced colours would repaint that background as the page colour and erase
- * the glyph; opting the mask out keeps it painted in the (forced) text colour.
+ * the glyph. The .icon-mask rule in globals.css opts it out with
+ * preserve-parent-color, so the glyph takes the parent's forced text colour.
  */
 
 export function Icon({src, size = 24, className = ""}: {src: string; size?: number; className?: string}) {
     return (
         <span
             aria-hidden="true"
-            className={`inline-block shrink-0 bg-current forced-colors:forced-color-adjust-none ${className}`}
+            className={`inline-block shrink-0 icon-mask bg-current ${className}`}
             style={{
                 width: size,
                 height: size,

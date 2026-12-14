@@ -100,6 +100,15 @@
     color: HighlightText;
     border-color: HighlightText;
   }
+
+  /* components/icon.tsx: a glyph painted as a currentColor background. `none`
+     alone would keep the author's colour (white on a nav link) even on a light
+     theme; preserve-parent-color takes the parent's forced colour instead.
+     `none` first, for a browser without the newer value. */
+  .icon-mask {
+    forced-color-adjust: none;
+    forced-color-adjust: preserve-parent-color;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

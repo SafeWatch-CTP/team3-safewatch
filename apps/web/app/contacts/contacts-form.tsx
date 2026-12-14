@@ -38,7 +38,11 @@ export function ContactForm({initial, onSaved, onDeleted}: {
     const askedBefore = useRef(false);
     useEffect(() => {
         if (confirmingDelete) keepButton.current?.focus();
-        else if (askedBefore.current) removeEntry.current?.focus();
+        // Only when the question took the focus with it: a user who tabbed on
+        // while a slow delete failed keeps their place.
+        else if (askedBefore.current && (!document.activeElement || document.activeElement === document.body)) {
+            removeEntry.current?.focus();
+        }
         askedBefore.current = confirmingDelete;
     }, [confirmingDelete]);
 

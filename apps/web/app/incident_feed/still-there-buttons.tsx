@@ -48,6 +48,7 @@ export function StillThereButtons({
   // When an answer closes the report the buttons go, and the focus with
   // them; the section heading takes it instead.
   const heading = useRef<HTMLHeadingElement>(null);
+  const buttons = useRef<HTMLDivElement>(null);
 
   const open = isOpen(summary.status);
   const phrases = countPhrases(summary);
@@ -86,11 +87,14 @@ export function StillThereButtons({
         rollBack(result.message);
         return;
       }
+      // Only focus still on the buttons follows them; a user who has moved
+      // on (to the directions link, say) is left where they are.
+      const hadFocus = buttons.current?.contains(document.activeElement) ?? false;
       setMessage(resultMessage(previous, result.summary));
       setSummary(result.summary);
       // A closed report has a new status and timeline entry to show.
       if (!isOpen(result.summary.status)) {
-        requestAnimationFrame(() => heading.current?.focus());
+        if (hadFocus) requestAnimationFrame(() => heading.current?.focus());
         router.refresh();
       }
     } finally {
@@ -105,7 +109,7 @@ export function StillThereButtons({
       </h2>
 
       {open && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div ref={buttons} className="mt-3 grid grid-cols-2 gap-2">
           {BUTTONS.map(({ answer: choice, label, Icon }) => {
             const pressed = summary.yourAnswer === choice;
             return (

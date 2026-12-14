@@ -161,7 +161,9 @@ export function VoiceNoteButton({
   }, [status]);
 
   function startHold(key: GestureOwner) {
-    if (disabled) return;
+    // The screen stays on view while it slides out; a press then must not
+    // start a recording that the closed screen could no longer stop.
+    if (disabled || !screenOpen) return;
     const { next, action } = press(gesture.current, key, Date.now(), state.current === "idle");
     setGesture(next);
     if (action === "start") controller.current?.start();

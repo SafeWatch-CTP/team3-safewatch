@@ -98,25 +98,28 @@ export function IncidentFeedCards({
   // After Load more, focus goes to the first card it added: the button may
   // be gone (no more pages), and the new cards are what the user asked for.
   const list = useRef<HTMLUListElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
   const focusFrom = useRef<number | null>(null);
   // Set by a press that may remove its own button: "Check again" when it
   // finds incidents, Load more when the last page comes back empty, a retry
   // that leaves no more pages. If focus has fallen to the page once the new
-  // list renders, the count line takes it.
+  // list renders, the count line takes it, or the empty card's message when
+  // there is no count. Focus the user has moved elsewhere meanwhile stays put.
   const rescue = useRef(false);
 
   useEffect(() => {
+    const active = document.activeElement;
+    const fallen = !active || active === document.body;
     if (focusFrom.current !== null) {
       const card = list.current?.children[focusFrom.current]?.querySelector("a");
       focusFrom.current = null;
       rescue.current = false;
-      card?.focus();
+      if (fallen || active === more.current) card?.focus();
       return;
     }
     if (!rescue.current) return;
     rescue.current = false;
-    const active = document.activeElement;
-    if (!active || active === document.body) document.getElementById(FEED_COUNT_ID)?.focus();
+    if (fallen) document.getElementById(FEED_COUNT_ID)?.focus();
   }, [page]);
 
   useEffect(() => {
@@ -179,44 +182,40 @@ export function IncidentFeedCards({
   const incidents = page.incidents;
 
   if (incidents.length === 0) {
-    // "Check again" goes with this card when it finds incidents.
+    // "Check again" goes with this card when it finds incidents. The message
+    // carries the count line's id, so a rescue has somewhere to land here too.
+    const emptyMessage = q
+      ? "No incidents match your search."
+      : category
+        ? `No ${categoryLabel(category)} incidents right now.`
+        : "No active incidents right now.";
     return (
       <div
         onClickCapture={() => {
           rescue.current = true;
         }}
         className="space-y-3 rounded-2xl border border-white/70 bg-surface/70 p-6 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(47,85,232,0.08)] backdrop-blur-md">
-        <Announce
-          text={
-            q
-              ? "No incidents match your search."
-              : category
-                ? `No ${categoryLabel(category)} incidents right now.`
-                : "No active incidents right now."
-          }
-        />
+        <Announce text={emptyMessage} />
+        <p
+          id={FEED_COUNT_ID}
+          tabIndex={-1}
+          className="rounded text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {emptyMessage}
+        </p>
         {q ? (
-          <>
-            <p className="text-muted">No incidents match your search.</p>
-            <Link href={feedHref(category)} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-              Clear search
-            </Link>
-          </>
+          <Link href={feedHref(category)} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            Clear search
+          </Link>
         ) : category ? (
-          <>
-            <p className="text-muted">No {categoryLabel(category)} incidents right now.</p>
-            <Link
-              href="/incident_feed"
-              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              Show all
-            </Link>
-          </>
+          <Link
+            href="/incident_feed"
+            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Show all
+          </Link>
         ) : (
-          <>
-            <p className="text-muted">No active incidents right now.</p>
-            <RefreshButton label="Check again" pendingLabel="Checking…" />
-          </>
+          <RefreshButton label="Check again" pendingLabel="Checking…" />
         )}
       </div>
     );
@@ -361,10 +360,12 @@ export function IncidentFeedCards({
       )}
       {(page.next || error === "refresh") && (
         <button
+          ref={more}
           type="button"
           onClick={
             error === "refresh"
               ? () => {
+                  if (loading) return;
                   rescue.current = true;
                   router.refresh();
                 }

@@ -46,12 +46,33 @@ export function FeedRefresh() {
 
 // The filters are the category chips below the search; this takes focus to
 // the selected one (or the first), which also scrolls the grid into view.
-function focusCategoryFilter() {
+function focusChip() {
   const grid = document.getElementById(CATEGORY_FILTER_ID);
   const chip =
     grid?.querySelector<HTMLElement>('[aria-current="true"], [aria-pressed="true"]') ??
     grid?.querySelector<HTMLElement>("a, button");
   chip?.focus();
+  return Boolean(chip);
+}
+
+// The chips stream in after the header, so a press before they arrive waits
+// for them, unless the user moves focus elsewhere first or they never come.
+const CHIP_WAIT_MS = 10_000;
+
+function focusCategoryFilter(event: React.MouseEvent<HTMLButtonElement>) {
+  if (focusChip()) return;
+  const button = event.currentTarget;
+  const observer = new MutationObserver(() => {
+    const active = document.activeElement;
+    const movedOn = active && active !== button && active !== document.body;
+    if (movedOn || focusChip()) stop();
+  });
+  const timer = setTimeout(() => stop(), CHIP_WAIT_MS);
+  function stop() {
+    observer.disconnect();
+    clearTimeout(timer);
+  }
+  observer.observe(document.body, { childList: true, subtree: true });
 }
 
 export const CATEGORY_FILTER_ID = "category-filter";
