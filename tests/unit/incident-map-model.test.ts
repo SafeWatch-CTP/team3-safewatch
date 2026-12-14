@@ -420,6 +420,14 @@ describe("keeping a focused pin or an open popup clear of the overlays", () => {
     expect(overlayInsets(frame, [rail])).toEqual({ top: 0, right: 0, bottom: 0, left: 40 });
   });
 
+  it("takes the edge an overlay names over the one its shape suggests", () => {
+    // The facility stack: bottom-left, 250 wide and 300 tall, above the dock.
+    const stack = { top: 432, left: 12, right: 262, bottom: 732 };
+    expect(overlayInsets(frame, [{ ...stack, edge: "bottom" }])).toEqual({ top: 0, right: 0, bottom: 412, left: 0 });
+    // Unnamed, its shape alone would wall off the left two thirds of the map.
+    expect(overlayInsets(frame, [stack]).left).toBe(262);
+  });
+
   it("ignores an overlay that isn't over the map", () => {
     expect(overlayInsets(frame, [{ top: 900, left: 0, right: 390, bottom: 980 }])).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
   });

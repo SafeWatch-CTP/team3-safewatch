@@ -13,7 +13,7 @@ import { ReportFab } from "./report-fab";
 
 // The frame itself, shared by the screen and its loading skeleton.
 const FRAME =
-  "fixed inset-y-0 left-1/2 z-0 w-full max-w-phone -translate-x-1/2 overflow-hidden md:left-30 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
+  "fixed inset-y-0 left-1/2 z-0 w-full max-w-phone -translate-x-1/2 overflow-hidden md:left-40 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
 
 const HEADING_ID = "incident-map-heading";
 const HELP_ID = "incident-map-help";
@@ -57,7 +57,7 @@ export function MapScreen({
           in its center, with a gap above it so the label clears the bar. From
           md the nav is a rail on the left, so it drops to the bottom-right
           corner, high enough to clear Leaflet's attribution. */}
-      <div className="absolute bottom-28 right-1.5 z-[1000] md:bottom-6">
+      <div data-map-overlay="bottom" className="absolute bottom-28 right-1.5 z-[1000] md:bottom-6">
         <ReportFab />
       </div>
 

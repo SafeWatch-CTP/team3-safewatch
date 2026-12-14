@@ -71,12 +71,15 @@ export function PushToggle({publicKey}: {publicKey: string | null}) {
                     className="flex min-h-11 shrink-0 items-center gap-2 rounded-full pr-1 pl-3 text-sm font-medium text-fg transition-opacity aria-disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                     <span aria-hidden="true">Push Notifications</span>
+                    {/* Transparent borders: forced colours draw them, so the
+                        track and the knob keep their outline and position
+                        when the fills are repainted. */}
                     <span
                         aria-hidden="true"
-                        className={`relative h-6 w-11 rounded-full transition-colors motion-reduce:transition-none ${on ? "bg-linear-to-r from-accent to-accent-deep" : "bg-fg/20"}`}
+                        className={`relative h-6 w-11 rounded-full border border-transparent transition-colors motion-reduce:transition-none ${on ? "bg-linear-to-r from-accent to-accent-deep" : "bg-fg/20"}`}
                     >
                         <span
-                            className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${on ? "translate-x-5" : ""}`}
+                            className={`absolute top-px left-px h-5 w-5 rounded-full border border-transparent bg-white shadow-sm transition-transform motion-reduce:transition-none ${on ? "translate-x-5" : ""}`}
                         />
                     </span>
                 </button>

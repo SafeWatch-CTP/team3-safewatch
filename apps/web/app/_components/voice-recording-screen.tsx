@@ -193,12 +193,15 @@ export function VoiceRecordingScreen({
           ref={mic}
           type="button"
           aria-label={discName}
-          disabled={finishing}
+          // aria-disabled, not disabled: the disc holds focus when recording
+          // stops, and a disabled button would drop it to the page behind
+          // the dialog. Presses while finishing are ignored below.
+          aria-disabled={finishing || undefined}
           className={`mx-auto mb-4 mt-6 grid size-[132px] touch-none select-none place-items-center rounded-full border-[12px] text-white transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${
             recording ? "scale-105 border-accent/30 bg-accent-deep" : "border-tint bg-accent"
           }`}
           onPointerDown={(e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || finishing) return;
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
             onHoldStart(e.pointerId);
@@ -211,14 +214,14 @@ export function VoiceRecordingScreen({
           // that activates without pointer events. Space and Enter can't
           // reach here: their key handlers cancel the click. Treat it as a tap.
           onClick={(e) => {
-            if (e.detail !== 0) return;
+            if (e.detail !== 0 || finishing) return;
             onHoldStart("activate");
             onHoldEnd("activate");
           }}
           onKeyDown={(e) => {
             if (e.key === " " || e.key === "Enter") {
               e.preventDefault();
-              if (!e.repeat) onHoldStart(e.key);
+              if (!e.repeat && !finishing) onHoldStart(e.key);
             }
           }}
           onKeyUp={(e) => {

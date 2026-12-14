@@ -418,11 +418,15 @@ export function initialView(
 // Screen boxes, as getBoundingClientRect gives them.
 export type Box = { top: number; right: number; bottom: number; left: number };
 export type Insets = Box;
+export type Edge = keyof Insets;
 
-// How far the overlays floating over the map (the location bar, the nav)
-// cover it, measured in from each edge. A band wider than it is tall covers
-// the top or bottom edge nearest its middle; a taller one, the left or right.
-export function overlayInsets(frame: Box, overlays: Box[]): Insets {
+// How far the overlays floating over the map (the location bar, the nav, the
+// facility stack, the report button, the map controls) cover it, measured in
+// from each edge. An overlay may name the edge it covers: a corner stack that
+// is taller than it is wide still belongs to the bottom. Otherwise a band
+// wider than it is tall covers the top or bottom edge nearest its middle; a
+// taller one, the left or right.
+export function overlayInsets(frame: Box, overlays: (Box & { edge?: Edge })[]): Insets {
   const insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   for (const overlay of overlays) {
     const top = Math.max(overlay.top, frame.top);
@@ -430,6 +434,16 @@ export function overlayInsets(frame: Box, overlays: Box[]): Insets {
     const left = Math.max(overlay.left, frame.left);
     const right = Math.min(overlay.right, frame.right);
     if (right <= left || bottom <= top) continue; // not over the map
+    const named = {
+      top: bottom - frame.top,
+      bottom: frame.bottom - top,
+      left: right - frame.left,
+      right: frame.right - left,
+    };
+    if (overlay.edge) {
+      insets[overlay.edge] = Math.max(insets[overlay.edge], named[overlay.edge]);
+      continue;
+    }
     if (right - left >= bottom - top) {
       if ((top + bottom) / 2 < (frame.top + frame.bottom) / 2) insets.top = Math.max(insets.top, bottom - frame.top);
       else insets.bottom = Math.max(insets.bottom, frame.bottom - top);

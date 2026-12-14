@@ -10,6 +10,7 @@ import { ArrowUpRight, MapPin, Navigation } from "lucide-react";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { SafetyFacility, SafetyFacilitySource } from "@project/services";
 import {
+  type Edge,
   FACILITY_ORDER,
   FACILITY_PIN,
   facilityGlyphSvg,
@@ -51,17 +52,19 @@ const FACILITY_FIT_OPTIONS: FitBoundsOptions = { padding: [32, 32], maxZoom: 15 
 const RECENTER_ZOOM = 15;
 // The map's controls take the nav dock's navy and its shadow, so the chrome
 // over the tiles belongs to the same surface as the nav. White glyphs, and
-// outline-white because the ground is dark (docs/specs/design-system.md).
-const CONTROL_BUTTON =
-  "grid size-11 place-items-center text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+// an outline-white ring drawn inside the control, on the navy: outside it the
+// ring would sit on light map tiles at about 1.15:1 and not be seen
+// (docs/specs/design-system.md).
+const INSET_FOCUS =
+  "focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
+const CONTROL_BUTTON = `grid size-11 place-items-center text-white ${INSET_FOCUS}`;
 // The zoom pair sits flush in a rounded panel that clips, so its ring is
-// drawn inside each button rather than around it.
+// inside each button for that reason too.
 const ZOOM_BUTTON =
   "grid size-11 place-items-center rounded-2xl text-xl text-white focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
 const CONTROL_SURFACE = "bg-accent-deep shadow-[0_8px_28px_rgba(16,48,127,0.45)]";
 const CONTROL_PANEL = `rounded-2xl ${CONTROL_SURFACE}`;
-const CONTROL_FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+const CONTROL_FOCUS = INSET_FOCUS;
 type FacilityState =
   | { status: "off" }
   | { status: "loading" }
@@ -240,6 +243,8 @@ function boxOf(element: Element): Box {
   return { top, right, bottom, left };
 }
 
+const EDGES = new Set(["top", "right", "bottom", "left"]);
+
 function KeepClearOfOverlays() {
   const map = useMap();
 
@@ -248,7 +253,12 @@ function KeepClearOfOverlays() {
 
     function clear(target: Element) {
       const frame = boxOf(container);
-      const overlays = Array.from(document.querySelectorAll("[data-map-overlay]"), boxOf);
+      // data-map-overlay="bottom" (or top, left, right) names the edge an
+      // overlay covers; an empty value leaves it to the overlay's shape.
+      const overlays = Array.from(document.querySelectorAll<HTMLElement>("[data-map-overlay]"), (element) => {
+        const edge = element.dataset.mapOverlay;
+        return { ...boxOf(element), edge: EDGES.has(edge ?? "") ? (edge as Edge) : undefined };
+      });
       const { dx, dy } = panToClear(boxOf(target), frame, overlayInsets(frame, overlays));
       if (dx === 0 && dy === 0) return;
       map.panBy([dx, dy], { animate: !reducedMotion() });
@@ -688,6 +698,7 @@ function MapControls() {
     <>
       <div
         ref={ref}
+        data-map-overlay="right"
         className="absolute right-3 top-[38%] z-[1000] flex flex-col items-end gap-2"
       >
         <div className={`${CONTROL_PANEL} overflow-hidden`}>
@@ -1043,7 +1054,12 @@ export function IncidentMapLeaflet({
           switch that turns it on, clear of the nav dock. The stack spans the
           map's width but its children are w-fit, so only they take pointer
           events; the map stays draggable and its pins clickable beside them. */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10 space-y-2 md:bottom-3 [&>*]:pointer-events-auto">
+      {/* data-map-overlay="bottom": a focused pin or popup is kept above the
+          stack (incident-map.md, "Kept clear of the overlays"). */}
+      <div
+        data-map-overlay="bottom"
+        className="pointer-events-none absolute inset-x-3 bottom-28 z-10 space-y-2 md:bottom-3 [&>*]:pointer-events-auto"
+      >
         <FacilityStatus
           visible={visible}
           allHidden={allHidden}

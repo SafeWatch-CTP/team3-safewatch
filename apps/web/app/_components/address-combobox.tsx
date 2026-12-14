@@ -371,7 +371,13 @@ export function AddressCombobox({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(option)}
               onMouseEnter={() => setActive(index)}
-              className={`flex min-h-11 cursor-pointer items-center px-3 py-2 ${index === active ? "bg-tint" : ""}`}
+              // Focus stays in the field (aria-activedescendant), so this row's
+              // look is the only sign of where the keyboard is: an inset
+              // accent outline, not the tint alone (1.22:1 on white), and an
+              // outline survives forced colours where a background does not.
+              className={`flex min-h-11 cursor-pointer items-center px-3 py-2 ${
+                index === active ? "bg-tint outline-2 -outline-offset-2 outline-accent" : ""
+              }`}
             >
               {option.label}
             </li>

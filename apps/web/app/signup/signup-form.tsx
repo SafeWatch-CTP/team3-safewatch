@@ -39,6 +39,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
     register,
     handleSubmit,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -68,6 +69,9 @@ export function SignUpForm({ initialName }: { initialName: string }) {
           type: "manual",
           message: "Phone number already registered.",
         });
+        // A frame later, so the field already names the message in its
+        // aria-describedby when focus lands and the reader speaks both.
+        requestAnimationFrame(() => setFocus("phoneNumber"));
         return;
       }
 
@@ -103,16 +107,32 @@ export function SignUpForm({ initialName }: { initialName: string }) {
           </p>
         </header>
 
-        {serverError && (
-          <div
-            role="alert"
-            className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400"
-          >
-            {serverError}
-          </div>
-        )}
+        {/* On the page before its text, so the message is announced; it
+            takes the card's spacing only when it has something to say. */}
+        <div
+          role="alert"
+          className={
+            serverError
+              ? "rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400"
+              : "sr-only"
+          }
+        >
+          {serverError}
+        </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        {/* A press while saving is ignored here: the button stays focusable
+            (aria-disabled) rather than dropping focus to the page. */}
+        <form
+          onSubmit={(event) => {
+            if (isSubmitting) {
+              event.preventDefault();
+              return;
+            }
+            return handleSubmit(onSubmit)(event);
+          }}
+          className="space-y-4"
+          noValidate
+        >
           <div>
             <label
               htmlFor="name"
@@ -168,8 +188,8 @@ export function SignUpForm({ initialName }: { initialName: string }) {
 
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+            aria-disabled={isSubmitting || undefined}
+            className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           >
             {isSubmitting ? "Saving..." : "Continue to App"}
           </button>

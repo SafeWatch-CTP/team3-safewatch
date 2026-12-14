@@ -84,6 +84,24 @@
 
 /* The spring entrances (jump-up especially) are exactly the kind of motion
    that triggers vestibular symptoms, so honour the OS setting. */
+/* Windows High Contrast (forced colours) repaints backgrounds, drops box
+   shadows and background images, so a state carried by a fill, a gradient or
+   a ring vanishes: a pressed chip looks idle, the current tab looks like the
+   rest. Every pressed, current or checked control is painted in the system
+   highlight instead. Outside the layers, so it outranks every utility.
+   docs/specs/design-system.md, "Interaction standards". */
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  [aria-current="true"],
+  [aria-current="page"],
+  [role="switch"][aria-checked="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: HighlightText;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* The delay too: a staggered entrance (the SOS tiles, the contact ring)
      uses `backwards` fill, so it would sit invisible for its whole delay. */
