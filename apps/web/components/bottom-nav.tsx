@@ -1,11 +1,12 @@
 "use client";
+import type {ReactNode} from 'react';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {Icon} from './icon';
 import {SosButton} from './sos-button';
 
 
-export function BottomNav() {
+export function BottomNav({logout}: {logout?: ReactNode}) {
     const icons = [
         {href: "/", label: "Home", icon: "/icons/house.png"},
         {href: "/incident_feed", label: "Feed", icon: "/icons/feed.png"},
@@ -52,6 +53,16 @@ export function BottomNav() {
                         Emergency help
                     </span>
                 </li>
+                {/* The rail only. The dock is a five-column grid with SOS in
+                    the middle and no room for a sixth item, so on a phone
+                    sign-out stays under the contacts list. Rendered from the
+                    layout rather than imported: this is a client component,
+                    and sign-out is a server action. */}
+                {logout && (
+                    <li className="hidden md:block md:mt-4 md:border-t md:border-white/15 md:pt-4">
+                        {logout}
+                    </li>
+                )}
             </ul>
         </nav>    
     );
