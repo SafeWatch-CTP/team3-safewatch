@@ -52,8 +52,11 @@ top-level request-body key of the issue its `message` describes.
   one for the error.
 - Only the first issue is reported, as now. A form with two invalid fields
   learns about the second on the next submit.
-- There is no shared error helper; each route builds its own response. A
-  route that adopts `field` does so in its own validation branch.
+- There is no shared error helper; each route builds its own response. The
+  two contact routes share `issueField`
+  (`apps/web/app/api/v1/contacts/validation-field.ts`), which picks the key
+  and leaves out the route's own `id`. The next route to adopt `field` moves
+  it somewhere both can import.
 
 ## Alternatives considered
 

@@ -8,6 +8,7 @@ Users need a personal emergency-contact list so a panic flow can notify trusted 
 
 ## Where it lives
 - `apps/web/app/api/v1/contacts/route.ts` — list and create
+- `apps/web/app/api/v1/contacts/validation-field.ts` — which body field a `400` names ([ADR-0024](../adr/0024-validation-errors-may-name-the-field.md))
 - `apps/web/app/api/v1/contacts/[id]/route.ts` — update and delete one contact
 - `packages/domain/src/queries/contacts.ts`
 - `packages/domain/src/zod_schemas/contacts.ts`
