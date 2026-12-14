@@ -98,7 +98,7 @@ describe("recent incidents for the Feed tab", () => {
 
     // Grows only when a screen reading this query actually shows the field:
     // aiSummary is the card body with description as its fallback, updateCount
-    // the "N reports" line, updatedAt the "Updated" line, and status the home
+    // the "N reports" line, lastUpdateAt the "Updated" line, and status the home
     // map's popups (the feed card does not print it). Prisma's _count is
     // flattened away, so its shape never reaches the browser.
     expect(Object.keys(first).sort()).toEqual([
@@ -109,6 +109,7 @@ describe("recent incidents for the Feed tab", () => {
       "description",
       "id",
       "isCommunityReport",
+      "lastUpdateAt",
       "latitude",
       "longitude",
       "severity",
@@ -116,11 +117,25 @@ describe("recent incidents for the Feed tab", () => {
       "status",
       "title",
       "updateCount",
-      "updatedAt",
     ]);
     expect(first.latitude).toBe(base.latitude);
     expect(first.longitude).toBe(base.longitude);
     expect(first.sourceLabel).toBeNull();
+  });
+
+  it("dates the Updated line from the newest timeline update, not the row's last write", async () => {
+    // A background write (an AI summary attempt) moves the row's updatedAt
+    // but adds nothing to the timeline, so it must not read as an update.
+    await prisma.incident.update({ where: { id: ids.lowNewest }, data: { aiSummaryAt: new Date() } });
+    const touched = await prisma.incident.findUnique({ where: { id: ids.lowNewest } });
+    expect(touched.updatedAt.getTime()).toBeGreaterThan(touched.createdAt.getTime() + 60_000);
+
+    const byId = new Map<string, any>((await listRecentIncidents()).map((i: any) => [i.id, i]));
+
+    expect(byId.get(ids.lowNewest).lastUpdateAt).toBeNull();
+    // Inserted out of order: the newest is still the one reported.
+    expect(byId.get(ids.criticalYesterday).lastUpdateAt).toEqual(new Date("2025-01-04T02:00:00Z"));
+    expect(byId.get(ids.fireInvestigating).lastUpdateAt).toBeNull();
   });
 
   it("keeps MTA notices without coordinates in the feed and exposes only a safe source label", async () => {
