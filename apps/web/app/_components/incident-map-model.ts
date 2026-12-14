@@ -383,13 +383,28 @@ export const MAX_FIT_ZOOM = 15;
 // because it is a deliberate action, not an arrival.
 export const SAVED_LOCATION_ZOOM = 13;
 
+// The five boroughs: the same box as the facility search in
+// packages/services/src/openstreetmap.ts. Keep the two in step.
+export const NYC_BOUNDS = { south: 40.47, west: -74.3, north: 40.95, east: -73.68 };
+
+export function inNewYorkCity(point: { latitude: number; longitude: number }): boolean {
+  return (
+    point.latitude >= NYC_BOUNDS.south &&
+    point.latitude <= NYC_BOUNDS.north &&
+    point.longitude >= NYC_BOUNDS.west &&
+    point.longitude <= NYC_BOUNDS.east
+  );
+}
+
 export type InitialView =
   | { kind: "center"; center: [number, number]; zoom: number }
   | { kind: "bounds"; bounds: [[number, number], [number, number]] };
 
-// A saved location wins: fitting every pin can span the whole state, and at
-// that zoom the user's own pin is a speck. Otherwise fit every pin, and with
-// nothing to show fall back to the city.
+// A saved location wins: at a fit's zoom the user's own pin is a speck.
+// Otherwise fit the pins inside the city. Weather alerts cover the whole
+// state, and fitting them too opens the map on all of New York State
+// (incident-map.md, "The opening fit is the city, not every pin"). With no
+// pin in the city, fall back to its center.
 export function initialView(
   incidents: Pick<MapIncident, "latitude" | "longitude">[],
   savedLocation: { latitude: number; longitude: number } | null = null
@@ -401,11 +416,12 @@ export function initialView(
       zoom: SAVED_LOCATION_ZOOM,
     };
   }
-  if (incidents.length === 0) {
+  const inCity = incidents.filter(inNewYorkCity);
+  if (inCity.length === 0) {
     return { kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM };
   }
-  const lats = incidents.map((i) => i.latitude);
-  const lngs = incidents.map((i) => i.longitude);
+  const lats = inCity.map((i) => i.latitude);
+  const lngs = inCity.map((i) => i.longitude);
   return {
     kind: "bounds",
     bounds: [

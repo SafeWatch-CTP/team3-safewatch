@@ -228,7 +228,7 @@ describe("initialView", () => {
     expect(initialView([])).toEqual({ kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
   });
 
-  it("fits a box around every pin", () => {
+  it("fits a box around every pin in the city", () => {
     const view = initialView([
       { latitude: 40.7, longitude: -74.0 },
       { latitude: 40.8, longitude: -73.9 },
@@ -241,6 +241,42 @@ describe("initialView", () => {
         [40.8, -73.9],
       ],
     });
+  });
+
+  it("leaves pins outside the city out of the fit, so a statewide alert can't zoom out to the state", () => {
+    const view = initialView([
+      { latitude: 40.7, longitude: -74.0 },
+      { latitude: 42.89, longitude: -78.88 }, // Buffalo
+      { latitude: 40.8, longitude: -73.9 },
+      { latitude: 44.7, longitude: -73.45 }, // Plattsburgh
+    ]);
+    expect(view).toEqual({
+      kind: "bounds",
+      bounds: [
+        [40.7, -74.0],
+        [40.8, -73.9],
+      ],
+    });
+  });
+
+  it("falls back to the city when every pin is outside it", () => {
+    expect(
+      initialView([
+        { latitude: 42.89, longitude: -78.88 },
+        { latitude: 42.65, longitude: -73.75 },
+      ])
+    ).toEqual({ kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+  });
+
+  it("counts a pin on each borough's far edge as in the city", () => {
+    for (const point of [
+      { latitude: 40.5, longitude: -74.25 }, // Tottenville, Staten Island
+      { latitude: 40.91, longitude: -73.87 }, // Riverdale edge, Bronx
+      { latitude: 40.74, longitude: -73.7 }, // Glen Oaks, Queens
+      { latitude: 40.58, longitude: -73.96 }, // Coney Island, Brooklyn
+    ]) {
+      expect(initialView([point]).kind).toBe("bounds");
+    }
   });
 
   it("opens on the saved location instead, so the user's own pin is never a speck", () => {
