@@ -78,7 +78,12 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
                 open={sheet !== null}
                 onClose={() => setSheet(null)}
                 title={sheet?.kind === 'add'
-                    ? <><span className="text-accent">New</span> <span className="font-light text-fg">Contact</span></>
+                    ? (
+                          <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
+                              <img src="/logo.svg" alt="" aria-hidden="true" width={28} height={28} className="size-7 shrink-0 rounded-lg" />
+                              <span><span className="text-accent">New</span> <span className="font-light text-fg">Contact</span></span>
+                          </span>
+                      )
                     : <><span className="text-accent">Edit</span> <span className="font-light text-fg">Contact</span></>}
             >
                 {sheet?.kind === 'add' && <ContactForm key="add" onSaved={() => closeSheet('Contact added')} />}

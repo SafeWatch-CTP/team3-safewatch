@@ -51,9 +51,13 @@ export default async function AlertsPage() {
                     <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent lg:text-[15px]">
                         Less noise, more clarity.
                     </p>
-                    <h1 className="mt-1.5 font-display text-[40px] font-extrabold leading-[1.05] tracking-tight text-fg md:text-5xl">
-                        Alerts<span className="text-accent">.</span>
-                    </h1>
+                    <h1 className="inline-flex items-center gap-2.5 whitespace-nowrap font-display text-[28px] font-extrabold leading-[1.05] tracking-tight text-fg sm:text-[32px]">
+                          <img src="/logo.svg" alt="" aria-hidden="true" width={28} height={28} className="size-7 shrink-0 rounded-lg" />
+                          <span>
+                              <span className="font-medium text-accent">Alerts</span>{" "}
+                              <span className="font-light text-fg">Feed</span>
+                          </span>
+                      </h1>
                     <p className="mt-2 text-[15px] text-muted">A clear view of what&rsquo;s happening nearby.</p>
                 </div>
                 {/* Read per request, so one built image serves any key pair.

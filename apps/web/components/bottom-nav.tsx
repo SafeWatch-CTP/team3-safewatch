@@ -31,6 +31,17 @@ export function BottomNav({logout}: {logout?: ReactNode}) {
         // clear of the nav (docs/specs/incidents/incident-map.md).
         <nav data-map-overlay aria-label= "Primary" className= "fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[369px] md:inset-y-0 md:left-0 md:translate-x-0 md:w-40 md:max-w-none md:px-3 md:py-6 md:overflow-y-auto md:overscroll-contain rounded-[22px] md:rounded-none bg-linear-to-b from-accent-deep to-nav-deep px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_8px_28px_rgba(16,48,127,0.45)] md:shadow-[8px_0_28px_rgba(16,48,127,0.18)]">
             <ul className = "grid grid-cols-5 items-center md:flex md:min-h-full md:flex-col md:items-stretch md:gap-1">
+                  {/* Desktop rail only (768px and up): links to the home map. The phone dock has no logo. */}
+                  <li className="hidden md:block md:mb-4">
+                      <Link
+                          href="/"
+                          aria-label="SafeWatch home"
+                          className="flex items-center gap-2.5 rounded-2xl px-2.5 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:hover:bg-white/10"
+                      >
+                          <img src="/logo.svg" alt="" aria-hidden="true" width={32} height={32} className="size-8 shrink-0 rounded-lg" />
+                          <span className="font-display text-[15px] font-bold tracking-tight text-white">SafeWatch</span>
+                      </Link>
+                  </li>
                 {icons.map((item, i) => {
                     const isActive = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
                     return (

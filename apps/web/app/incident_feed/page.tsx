@@ -49,14 +49,17 @@ export default async function IncidentsPage({
             {/* Sized against the viewport so the one line never clips between
                 the screen edge and the two buttons. */}
             <h1
-              className={`${jakarta.className} whitespace-nowrap tracking-[-0.03em]`}
-              style={{ fontSize: "clamp(30px, 9vw, 38px)", lineHeight: 1.1 }}
-            >
-              {/* 800 is this face's heaviest weight, so "Feed" reads bolder by
-                  the gap to "Incident" rather than by going heavier itself. */}
-              <span className="font-semibold text-[#3B5BDB]">Incident</span>{" "}
-              <span className="font-extrabold text-[#1A1A1C]">Feed</span>
-            </h1>
+                className={`${jakarta.className} inline-flex items-center gap-2.5 whitespace-nowrap tracking-[-0.03em]`}
+                style={{ fontSize: "clamp(26px, 7.6vw, 38px)", lineHeight: 1.1 }}
+              >
+                <img src="/logo.svg" alt="" aria-hidden="true" width={28} height={28} className="size-7 shrink-0 rounded-lg" />
+                {/* 800 is this face's heaviest weight, so "Feed" reads bolder by
+                    the gap to "Incident" rather than by going heavier itself. */}
+                <span>
+                  <span className="font-semibold text-[#3B5BDB]">Incident</span>{" "}
+                  <span className="font-extrabold text-[#1A1A1C]">Feed</span>
+                </span>
+              </h1>
             {/* Its own boundary: a slow location store holds up the pill,
                 never the feed. */}
             <Suspense fallback={<FeedLocationSkeleton />}>
