@@ -6,7 +6,10 @@ type: feature
 ## Why
 An alert that arrives while the app is closed is, today, gone. A user who was
 away from their phone needs one screen that answers "what did I miss, and
-when" — the bell in the bottom nav leads there.
+when" — the bell in the bottom nav leads there. A feed that only ever grows
+answers that once: the second visit cannot tell what is new from what was
+already handled, so an alert stays in the inbox until the user says
+otherwise.
 
 ## Where it lives
 - `apps/web/app/alerts/page.tsx` — the route, its identity check and the
@@ -23,6 +26,14 @@ when" — the bell in the bottom nav leads there.
 - `apps/web/app/alerts/alert-type-icon.tsx` — one glyph per emergency type
 - `apps/web/app/alerts/alert-feed-item.ts` — `AlertFeedItem`, the one shape
   every component reads
+- `apps/web/app/alerts/alert-state.ts` — which view an alert belongs to, the
+  buttons a row offers, and the distance label; pure
+- `apps/web/app/api/v1/alerts/[id]/state/route.ts` — `PUT`, moving one of the
+  caller's own alerts between views
+- `packages/db/prisma/schema/alerts.prisma` — `AlertLog.readAt`,
+  `dismissedAt` and `distanceMeters`
+- `packages/nearby-push/src/matcher.ts` — records the recipient's distance
+  when the alert is raised
 - `apps/web/app/globals.css` — the `--color-alert-*` severity tokens
 - `apps/web/components/bottom-nav.tsx` — the bell that links here
 
@@ -47,9 +58,34 @@ when" — the bell in the bottom nav leads there.
   user id is read from the URL or the client.
 - The screen is `force-dynamic`: it is never served from a cached render.
 - The feed is one card: a head naming the list (`Latest nearby`), the count
-  of alerts in the selected window, and the window switch; then the rows;
-  then the paging button in a foot. The count is of the whole window, so
-  paging never changes it.
+  of alerts in the selected window, and the window switch; then the three
+  views; then the rows; then the paging button in a foot. The count is of
+  the whole window, so paging never changes it.
+- An alert sits in exactly one of three **views**: **Inbox**, **Read** or
+  **Dismissed**. The view is derived from two timestamps, never stored as a
+  status: dismissed if `dismissedAt` is set, else read if `readAt` is set,
+  else inbox. Dismissing takes precedence, so clearing an alert that was
+  already read is one action, not two.
+- The three views are a tablist, each tab carrying the count of its view
+  within the selected window. Switching views returns paging to the first
+  rows; the window switch and the view are independent filters.
+- A row offers only the moves it does not already hold: **Read** and
+  **Dismiss** from the inbox, **Unread** and **Dismiss** from read,
+  **Restore** from dismissed. Each button names the alert it acts on for a
+  screen reader.
+- A move is shown at once and then confirmed: the row leaves its view before
+  the request returns, the server's answer replaces the guess, and a request
+  that fails puts the row back and says so. The alert's buttons are disabled
+  while its own move is in flight.
+- Dismissing does not clear `readAt`, so **Restore** returns an alert to
+  whichever view it came from. Returning one to the inbox clears both
+  timestamps.
+- Moving an alert to the state it already holds succeeds and changes nothing
+  the user can see, so a double tap or a retried request is never an error.
+- An alert is only ever moved by its owner. The id in the path is an
+  `AlertLog` id — one user's copy — and ownership is part of the update's
+  `WHERE`, so another user's alert answers **404**, the same as an id that
+  does not exist.
 - A time window narrows the list. Two windows exist: **24 hours** (the
   default) and **7 days**. An alert appears only when it arrived at or after
   the window's cutoff.
@@ -65,11 +101,17 @@ when" — the bell in the bottom nav leads there.
 - A window holding no alerts says so in words naming that window, rather than
   rendering an empty list.
 - Rows are flush and separated by a hairline, as one list inside the card,
-  not as separate cards. A row shows the title, the body in full, and a chip
-  naming the emergency type with that type's glyph; severity and arrival
-  time sit in a right-hand column beside the title, and lead the row on a
-  phone, where there is one column. Underscores in a type read as spaces
-  (`SEVERE_WEATHER` → `Severe weather`).
+  not as separate cards. A row shows the title, the body in full, how far
+  away the incident was, and a chip naming the emergency type with that
+  type's glyph; severity and arrival time sit in a right-hand column beside
+  the title, and lead the row on a phone, where there is one column.
+  Underscores in a type read as spaces (`SEVERE_WEATHER` → `Severe weather`).
+- Distance reads `1.4 mi away`, and `under 0.1 mi away` below a tenth of a
+  mile — the same words the push notification used. It is the distance
+  recorded when the alert was raised, in `AlertLog.distanceMeters`, not a
+  distance measured from where the user is now. A row with no recorded
+  distance prints no distance line: an SOS has no incident, and rows written
+  before the column existed never recorded one.
 - Arrival time is relative: under a minute is `just now`, then `Nm ago`,
   `Nh ago`, and `Nd ago` past 24 hours. The row also carries the exact
   timestamp in a machine-readable `datetime`.
@@ -78,7 +120,8 @@ when" — the bell in the bottom nav leads there.
   that severity's ink and a dot of the same ink precedes it. The color is
   never the only cue, because the hues are too close to tell apart and a
   colour-blind reader cannot separate them.
-- Nothing on a row is interactive: the feed is read-only.
+- A row's only controls are its move buttons. The alert itself does not open:
+  there is no detail view.
 
 ## Examples
 
@@ -98,11 +141,28 @@ when" — the bell in the bottom nav leads there.
 | Alert arrived 2 days ago, 7-day window | `2d ago` |
 | Alert arrived 9 days ago, 7-day window | Not shown |
 | Alert of type `TRAFFIC_HAZARD` | Chip reads `Traffic hazard`, cone glyph |
+| A new alert arrives | It is in Inbox; Read and Dismissed are unchanged |
+| **Read** on an inbox alert | It leaves Inbox for Read; both counts change |
+| **Dismiss** on an alert already read | It moves to Dismissed; `readAt` is kept |
+| **Restore** on that alert | It returns to Read, not to Inbox |
+| **Unread** on a read alert | It returns to Inbox; both timestamps are cleared |
+| **Read** twice on the same alert | `200` both times; it stays in Read |
+| Another user's alert id is sent to the state route | `404 NOT_FOUND` |
+| An `AlertLog` id addressed to an emergency contact | `404 NOT_FOUND`: it is not the user's copy |
+| The move request fails | The row returns to its view and the page says it didn't save |
+| An alert raised 2253 m away | The row reads `1.4 mi away` |
+| An alert raised 60 m away | The row reads `under 0.1 mi away` |
+| An SOS, which has no incident | No distance line on the row |
+| A `TRAFFIC_HAZARD` alert from before `distanceMeters` existed | No distance line; the row is otherwise unchanged |
 
 ## Verify
 - `pnpm typecheck` and `pnpm test` pass.
-- `tests/integration/alert-feed-query.test.ts`: ownership, the 7-day cut and
-  the type mapping.
+- `tests/integration/alert-feed-query.test.ts`: ownership, the 7-day cut, the
+  type mapping, the recorded distance, and every `setAlertState` move,
+  including the two that must answer `null` (another user's alert, and a log
+  addressed to an emergency contact).
+- `tests/unit/alert-state.test.ts`: which view each pair of timestamps lands
+  in, the buttons each view offers, and the distance label's rounding.
 - `curl -s -o /dev/null -w "%{http_code}" localhost:3000/alerts` with no
   session cookie returns `307`, with `pnpm dev` running.
 - `grep -rE '\[#[0-9a-fA-F]{3,8}\]' apps/web/app/alerts` returns nothing — the
@@ -111,8 +171,21 @@ when" — the bell in the bottom nav leads there.
   `apps/web/app` still reports `incident_feed/`, which predates the token
   table and is not this feature's to fix.
 - **Keyboard pass.** Tab through `/alerts` from the top: the **Push** switch
-  beside the title, the window switch's two buttons, the paging button, then the nav. Every stop shows a visible
-  outline, and the rows themselves take no focus because nothing on them acts.
+  beside the title, the window switch's two buttons, the three view tabs,
+  then each row's move buttons in order, then the paging button, then the
+  nav. Every stop shows a visible outline. The rows themselves take no focus
+  except when the paging button hands it to one.
+- **Move drill.** With at least one alert in the inbox: press **Read**. The
+  row leaves immediately, both tab counts change, and the screen reader
+  announcement says where it went. Reload: it is still in **Read**, so the
+  move was saved and not only shown. Press **Dismiss** there, then
+  **Restore** from **Dismissed**, and confirm it comes back to **Read**
+  rather than to **Inbox**.
+- **Ownership drill.** With `pnpm dev` running and a session cookie, take an
+  `AlertLog` id belonging to another user and
+  `curl -X PUT localhost:3000/api/v1/alerts/<id>/state -H 'Content-Type: application/json' -d '{"state":"read"}'`.
+  It answers `404` with `{ error: { code, message } }`, and the row is
+  unchanged in the database.
 - **Window drill.**
   1. Setup: get two alerts for your user (run the
      [nearby-incident-push](nearby-incident-push.md) drill twice). In Prisma
@@ -173,18 +246,45 @@ when" — the bell in the bottom nav leads there.
   alert that is half-readable is worse than a longer row.
 - **The two windows are fixed** at one day and seven days. A custom range is a
   change to this spec.
+- **The view is derived from timestamps, not stored as a status.** Two
+  nullable columns already carry when something happened; a third column
+  naming where it sits could disagree with them. Precedence settles the one
+  ambiguous pair: an alert with both timestamps is dismissed, because the
+  user's last act was to clear it.
+- **Moving an alert is a route, not a server action.** Every other mutation
+  in the app is a `/api/v1` route the client calls, and the feed is already
+  a client component for its windowing. The route takes an `AlertLog` id,
+  never an `Alert` id: an `Alert` can reach many people, and one of them
+  marking it read must not mark it read for everyone.
+- **The move is shown before it is saved.** A list the user is clearing has
+  to answer immediately, and the request is a single small write. The guess
+  is laid over the server's rows rather than replacing them, so the refresh
+  that follows is what the user ends up looking at, and a failure puts the
+  row back rather than leaving the feed lying.
+- **Distance is recorded, not computed.** `AlertLog.distanceMeters` is
+  written by the matcher when the alert is raised, because it cannot be
+  recovered later: the user's saved location moves and the incident's does
+  not, so a distance computed at render time would answer a question nobody
+  asked. It is on `AlertLog` rather than `Alert` because one incident
+  reaches several people at several distances. The label is duplicated from
+  `formatMiles` in `packages/nearby-push` rather than imported, because the
+  feed is in the client bundle and that package is not.
 
 ## Out of scope
 - `GET /api/v1/alerts` — no spec yet. The page reads the user-scoped query
   directly.
 - The short "Your alerts" strip on the home page, which reuses this feed's row
   — no spec yet.
-- Marking an alert read or dismissing one. `AlertLog.readAt` exists and is
-  never written.
 - Delivering alerts. A push about a new incident nearby is
   [nearby-incident-push](nearby-incident-push.md); raising an SOS is
   [trigger-sos](trigger-sos.md), and its SMS delivery has no spec yet.
 - An alert detail view.
+- A count on the nav's bell. The inbox count exists on this screen only.
+- Clearing or reading every alert at once; each one is moved on its own.
+- Writing an `AlertLog` for a nearby incident when the user has no push
+  subscription. Today a row is only written when a push is about to be sent
+  (`packages/nearby-push/src/matcher.ts`), so an unsubscribed user's feed
+  stays empty however near the incident was.
 - Deriving an alert's title and body from CAD codes rather than storing them
   as written — no spec yet.
 - The `/incidents` route the nav's Feed tab points at, which does not exist.

@@ -21,6 +21,7 @@
 
 import {AlertTypeIcon} from './alert-type-icon';
 import {RelativeTime} from './relative-time-label';
+import {actionsFor, alertState, distanceLabel, type AlertState} from './alert-state';
 import type {AlertFeedItem, AlertSeverity, AlertType} from './alert-feed-item';
 
 /**
@@ -43,10 +44,24 @@ const typeLabel = (type: AlertType) => {
     return type === "SOS" ? "SOS" : words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-export function AlertsFeed({alerts, now, emptyMessage}: {
+function PinGlyph() {
+    return (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 10c0 4.4-8 12-8 12s-8-7.6-8-12a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+        </svg>
+    );
+}
+
+export function AlertsFeed({alerts, now, emptyMessage, onMove, pending}: {
     alerts: AlertFeedItem[];
     now: Date;
     emptyMessage: string;
+    /** Moves one alert to another view. The caller owns the request. */
+    onMove: (id: string, state: AlertState) => void;
+    /** The alert whose move is in flight, if any: its buttons wait. */
+    pending: string | null;
 }) {
     if (alerts.length === 0) {
         return <p className="px-5 py-12 text-center text-sm text-muted">{emptyMessage}</p>;
@@ -56,6 +71,8 @@ export function AlertsFeed({alerts, now, emptyMessage}: {
         <ul className="divide-y divide-border">
             {alerts.map((alert) => {
                 const severity = SEVERITY[alert.severity];
+                const state = alertState(alert);
+                const distance = distanceLabel(alert.distanceMeters);
 
                 return (
                     <li
@@ -84,12 +101,37 @@ export function AlertsFeed({alerts, now, emptyMessage}: {
                                 {alert.title}
                             </p>
                             <p className="mt-1.5 break-words text-sm leading-[1.5] text-muted">{alert.body}</p>
-                            <p className="mt-3">
+
+                            {/* How far away it was when the alert was raised, not
+                                where the incident is from here now. */}
+                            {distance && (
+                                <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
+                                    <PinGlyph />
+                                    {distance}
+                                </p>
+                            )}
+
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
                                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-accent/20 bg-accent/10 py-1 pl-2 pr-2.5 text-[13px] font-medium text-accent-deep">
                                     <AlertTypeIcon type={alert.type} size={16} />
                                     {typeLabel(alert.type)}
                                 </span>
-                            </p>
+
+                                <span className="ml-auto flex gap-2">
+                                    {actionsFor(state).map((action) => (
+                                        <button
+                                            key={action.state}
+                                            type="button"
+                                            disabled={pending === alert.id}
+                                            onClick={() => onMove(alert.id, action.state)}
+                                            className="min-h-11 rounded-xl border border-accent/25 px-4 text-sm font-medium text-accent transition-colors hover:bg-accent/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-progress disabled:opacity-60"
+                                        >
+                                            {action.label}
+                                            <span className="sr-only">: {alert.title}</span>
+                                        </button>
+                                    ))}
+                                </span>
+                            </div>
                         </div>
                     </li>
                 );
