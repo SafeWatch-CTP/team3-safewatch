@@ -114,6 +114,32 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     },
   );
 
+  it("rejects malformed JSON before creating or scheduling", async () => {
+    push.on = true;
+    const res = await POST(new Request("http://localhost/", {
+      method: "POST", headers: { origin: "http://localhost:3000" }, body: "{",
+    }));
+    expect(res.status).toBe(400);
+    expect(await prisma.incident.count()).toBe(0);
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it("serializes concurrent admissions and keeps quotas account scoped", async () => {
+    push.on = true;
+    // Stub at the static seam for parallel calls: Vitest can bypass a
+    // dynamic import mock while another resolution is in flight.
+    const identity = vi.spyOn(await import("../../packages/auth/src/current-user"), "currentUserId").mockResolvedValue("reporter");
+    const responses = await Promise.all(Array.from({ length: 6 }, (_, i) =>
+      report({ ...validReport, title: "Report " + i }))).finally(() => identity.mockRestore());
+    expect(responses.filter(r => r.status === 201)).toHaveLength(5);
+    expect(responses.find(r => r.status === 429)?.headers.get("Retry-After")).toBe("60");
+    expect(await prisma.incident.count()).toBe(5);
+    expect(scheduled).toHaveLength(5);
+    expect(indexIncident).toHaveBeenCalledTimes(5);
+    authMock.mockResolvedValue({ user: { id: "someone-else", phoneNumber: "+15550000002" } });
+    expect((await report(validReport)).status).toBe(201);
+  });
+
   it("writes the report, attributes it to the session user, and leaves it unverified", async () => {
     const response = await report(validReport);
 
@@ -270,7 +296,7 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
 
   it("returns the standard error shape without leaking a database failure", async () => {
     const broken = vi
-      .spyOn(prisma.incident, "create")
+      .spyOn(prisma, "$transaction")
       .mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:5432"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 

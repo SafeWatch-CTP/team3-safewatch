@@ -163,6 +163,8 @@ describe("incident routes", () => {
       expect(response.status).toBe(200);
       const payload = await response.json();
       expect(payload.title).toBe("Warehouse fire");
+      expect(payload).not.toHaveProperty("reporterId");
+      expect(payload).not.toHaveProperty("externalId");
       expect(payload.updates.map((u: any) => u.message)).toEqual(["Crews on scene"]);
       expect(payload.alerts).toEqual([]);
     });

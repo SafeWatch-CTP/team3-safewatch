@@ -26,7 +26,7 @@
  * 6. createSelfReport(userId, input)
  *      - Writes one community report filed by a signed-in user and indexes its
  *        coordinates, for POST /api/v1/incidents. It expires REPORT_TTL_MS
- *        after filing unless someone nearby says it's still there.
+ *        after filing.
  *
  */
 
@@ -124,7 +124,17 @@ export async function listNearbyIncidents(
 export async function getIncidentById(id: string, userId: string) {
     return prisma.incident.findUnique({
         where : { id },
-        include : { alerts : { where: { logs: { some: { userId } } } }, updates: true },
+        select: {
+            id: true, title: true, description: true, category: true, status: true, severity: true,
+            address: true, latitude: true, longitude: true, source: true, createdAt: true,
+            resolvedAt: true, verifiedAt: true, ttlExpiresAt: true, lastConfirmedAt: true,
+            aiSummary: true, aiBrief: true, aiBriefAt: true,
+            updates: { select: { id: true, message: true, createdAt: true } },
+            alerts: {
+                where: { logs: { some: { userId } } },
+                select: { id: true, title: true, body: true, severity: true, status: true, createdAt: true },
+            },
+        },
     });
 }
 
@@ -349,46 +359,56 @@ export async function getIncidentDetail(id: string) {
  */
 
 export async function createSelfReport(userId: string, input: CreateSelfReportInput) {
-  // One instant for filing and expiry, so the report lives exactly
-  // REPORT_TTL_MS rather than that minus the database's clock skew.
-  const now = new Date();
+  // Serialize admission and insertion across replicas on the reporter row.
+  // READ COMMITTED gives the count a fresh snapshot after waiting for the lock.
+  const incident = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    const [time] = await tx.$queryRaw<{ now: number }[]>`SELECT (extract(epoch FROM clock_timestamp()) * 1000)::float8 AS now`;
+    const now = new Date(time!.now);
+    const recent = await tx.incident.count({
+      where: {
+        reporterId: userId, source: USER_REPORT_SOURCE,
+        createdAt: { gt: new Date(now.getTime() - 60_000) },
+      },
+    });
+    if (recent >= 5) return null;
 
-  // Fields are listed rather than spread so a later schema addition cannot
-  // reach a column without someone deciding it should.
-  const incident = await prisma.incident.create({
-    data: {
-      title: input.title,
-      category: input.category,
-      severity: input.severity,
-      description: input.description,
-      address: input.address,
-      latitude: input.latitude,
-      longitude: input.longitude,
-      // Set here, never from the body: source marks the row as filed by a
-      // user rather than ingested, and the reporter is the session user.
-      // externalId and verifiedAt stay null. The worker expires the report
-      // at ttlExpiresAt unless a Still there pushes it later
-      // (docs/specs/incidents/still-there.md).
-      source: USER_REPORT_SOURCE,
-      reporterId: userId,
-      status: IncidentStatus.ACTIVE,
-      createdAt: now,
-      ttlExpiresAt: new Date(now.getTime() + REPORT_TTL_MS),
-    },
-    select: {
-      id: true,
-      title: true,
-      category: true,
-      severity: true,
-      status: true,
-      description: true,
-      address: true,
-      latitude: true,
-      longitude: true,
-      source: true,
-      createdAt: true,
-    },
-  });
+    return tx.incident.create({
+      data: {
+        title: input.title,
+        category: input.category,
+        severity: input.severity,
+        description: input.description,
+        address: input.address,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        // Set here, never from the body: source marks the row as filed by a
+        // user rather than ingested, and the reporter is the session user.
+        // externalId and verifiedAt stay null. The worker expires the report
+        // at ttlExpiresAt
+        // (docs/specs/incidents/still-there.md).
+        source: USER_REPORT_SOURCE,
+        reporterId: userId,
+        status: IncidentStatus.ACTIVE,
+        createdAt: now,
+        ttlExpiresAt: new Date(now.getTime() + REPORT_TTL_MS),
+      },
+      select: {
+        id: true,
+        title: true,
+        category: true,
+        severity: true,
+        status: true,
+        description: true,
+        address: true,
+        latitude: true,
+        longitude: true,
+        source: true,
+        createdAt: true,
+      },
+    });
+  }, { isolationLevel: "ReadCommitted" });
+  if (!incident) return null;
 
   // Postgres is the source of truth and the feed reads it directly, so a failed
   // index degrades radius search until the next write rather than the request.

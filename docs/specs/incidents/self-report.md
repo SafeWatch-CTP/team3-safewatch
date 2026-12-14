@@ -92,3 +92,12 @@ answer.
 - The feed and detail views a report appears in — see [incident-feed](incident-feed.md).
 - The map and its pins — see [incident-map](incident-map.md).
 - The JSON nearby and detail APIs — see [nearby-and-detail](nearby-and-detail.md).
+
+## Admission
+
+Malformed JSON returns 400. Under a Postgres user row lock, at most five
+community reports per rolling minute per account can commit across replicas.
+Excess requests return 429 with Retry-After 60 and skip indexing and push.
+Database failures deny admission with a generic 500. The UI supplies no stable
+submission key, so identical content can represent independent reports and
+each submission counts.

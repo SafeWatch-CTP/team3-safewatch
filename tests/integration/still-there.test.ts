@@ -78,19 +78,28 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     authMock.mockReset();
   });
 
-  it("confirms a report: saves the mark, sets lastConfirmedAt, pushes expiry two hours out", async () => {
+  it("ignores unverified proximity and preserves status, confirmation and expiry", async () => {
     const incident = await residentReport();
-    const before = Date.now();
+    for (const id of ["u1", "u2", "u3", "reporter"]) {
+      expect((await answerAs(id, incident.id, "STILL_THERE", SPOT)).status).toBe(403);
+      if (id !== "reporter") {
+        expect((await answerAs(id, incident.id, "NOT_THERE", SPOT)).status).toBe(403);
+      }
+    }
+    expect(await reload(incident.id)).toEqual(incident);
+    expect(await marksOf(incident.id)).toHaveLength(0);
+    expect(await updatesOf(incident.id)).toHaveLength(0);
+  });
 
-    const response = await answerAs("u1", incident.id, "STILL_THERE");
-
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body).toMatchObject({ status: "ACTIVE", stillThere: 1, notThere: 0, yourAnswer: "STILL_THERE" });
-
-    const row = await reload(incident.id);
-    expect(row.lastConfirmedAt.getTime()).toBeGreaterThanOrEqual(before);
-    expect(row.ttlExpiresAt.getTime() - row.lastConfirmedAt.getTime()).toBe(2 * 60 * 60 * 1000);
+  it("serializes simultaneous owner closures", async () => {
+    const incident = await residentReport();
+    as("reporter");
+    // Stub at the static seam for parallel calls: Vitest can bypass a
+    // dynamic import mock while another resolution is in flight.
+    const identity = vi.spyOn(await import("../../packages/auth/src/current-user"), "currentUserId").mockResolvedValue("reporter");
+    const responses = await Promise.all([1, 2].map(() => put(incident.id, { answer: "NOT_THERE" }))).finally(() => identity.mockRestore());
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    expect(await updatesOf(incident.id)).toHaveLength(1);
   });
 
   it("does not allow nearby marks on a report without coordinates", async () => {
@@ -103,71 +112,6 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     expect(await marksOf(incident.id)).toHaveLength(0);
   });
 
-  it("stores no coordinates on the mark", async () => {
-    const incident = await residentReport();
-    await answerAs("u1", incident.id, "STILL_THERE");
-
-    const [mark] = await marksOf(incident.id);
-    expect(Object.keys(mark).sort()).toEqual(["answer", "answeredAt", "id", "incidentId", "userId"]);
-  });
-
-  it("resolves a report on the third Not there, with one timeline entry", async () => {
-    const incident = await residentReport();
-    await answerAs("u1", incident.id, "NOT_THERE");
-    await answerAs("u2", incident.id, "NOT_THERE");
-    expect((await reload(incident.id)).status).toBe("ACTIVE");
-
-    const response = await answerAs("u3", incident.id, "NOT_THERE", northBy(0.3));
-
-    expect(response.status).toBe(200);
-    expect((await response.json()).status).toBe("RESOLVED");
-    const row = await reload(incident.id);
-    expect(row.status).toBe("RESOLVED");
-    expect(row.resolvedAt).toBeInstanceOf(Date);
-    const updates = await updatesOf(incident.id);
-    expect(updates.map((u: any) => u.message)).toEqual(["Closed: 3 people nearby said it's no longer there."]);
-  });
-
-  it("counts a repeated answer from the same user once", async () => {
-    const incident = await residentReport();
-    await answerAs("u1", incident.id, "NOT_THERE");
-    await answerAs("u1", incident.id, "NOT_THERE");
-    const third = await answerAs("u1", incident.id, "NOT_THERE");
-
-    expect(third.status).toBe(200);
-    expect((await third.json()).notThere).toBe(1);
-    expect(await marksOf(incident.id)).toHaveLength(1);
-    expect((await reload(incident.id)).status).toBe("ACTIVE");
-  });
-
-  it("resets the Not there count on a Still there", async () => {
-    const incident = await residentReport();
-    await answerAs("u1", incident.id, "NOT_THERE");
-    await answerAs("u2", incident.id, "NOT_THERE");
-    await answerAs("u3", incident.id, "STILL_THERE");
-    await answerAs("u4", incident.id, "NOT_THERE");
-    const fifth = await answerAs("u5", incident.id, "NOT_THERE");
-
-    // Four Not there marks exist, but only the two after the Still there count.
-    expect((await fifth.json()).notThere).toBe(2);
-    expect((await reload(incident.id)).status).toBe("ACTIVE");
-
-    await answerAs("u6", incident.id, "NOT_THERE");
-    expect((await reload(incident.id)).status).toBe("RESOLVED");
-  });
-
-  it("switching Not there to Still there removes the Not there and confirms", async () => {
-    const incident = await residentReport();
-    await answerAs("u1", incident.id, "NOT_THERE");
-
-    const response = await answerAs("u1", incident.id, "STILL_THERE");
-
-    expect(await response.json()).toMatchObject({ stillThere: 1, notThere: 0, yourAnswer: "STILL_THERE" });
-    const marks = await marksOf(incident.id);
-    expect(marks.map((m: any) => m.answer)).toEqual(["STILL_THERE"]);
-    expect((await reload(incident.id)).lastConfirmedAt).toBeInstanceOf(Date);
-  });
-
   it("lets the reporter close their own report from 4 mi away with no position", async () => {
     const incident = await residentReport();
 
@@ -177,30 +121,6 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     expect((await reload(incident.id)).status).toBe("RESOLVED");
     const updates = await updatesOf(incident.id);
     expect(updates.map((u: any) => u.message)).toEqual(["Closed by the person who reported it."]);
-  });
-
-  it("holds the reporter's Still there to the radius", async () => {
-    const incident = await residentReport();
-
-    const response = await answerAs("reporter", incident.id, "STILL_THERE", northBy(4));
-
-    expect(response.status).toBe(403);
-    expect((await response.json()).error.code).toBe("TOO_FAR");
-    expect(await marksOf(incident.id)).toHaveLength(0);
-    expect((await reload(incident.id)).lastConfirmedAt).toBeNull();
-  });
-
-  it("accepts an answer just inside half a mile and refuses one just outside", async () => {
-    const incident = await residentReport();
-
-    expect((await answerAs("u1", incident.id, "STILL_THERE", northBy(0.49))).status).toBe(200);
-
-    const outside = await answerAs("u2", incident.id, "NOT_THERE", northBy(0.6));
-    expect(outside.status).toBe(403);
-    expect(await outside.json()).toEqual({
-      error: { code: "TOO_FAR", message: "You need to be within 0.5 mi of this report to answer." },
-    });
-    expect(await marksOf(incident.id)).toHaveLength(1);
   });
 
   it("refuses an answer on an official incident", async () => {
@@ -223,86 +143,6 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     expect(await marksOf(incident.id)).toHaveLength(0);
   });
 
-  it("closes once when two third answers arrive together", async () => {
-    const incident = await residentReport();
-    await answerAs("u1", incident.id, "NOT_THERE");
-    await answerAs("u2", incident.id, "NOT_THERE");
-
-    authMock.mockReset();
-    authMock.mockResolvedValueOnce({ user: { phoneNumber: "+15550000001", id: "u3" } }).mockResolvedValueOnce({ user: { phoneNumber: "+15550000001", id: "u4" } });
-    await Promise.all([
-      put(incident.id, { answer: "NOT_THERE", ...NEAR }),
-      put(incident.id, { answer: "NOT_THERE", ...NEAR }),
-    ]);
-
-    expect((await reload(incident.id)).status).toBe("RESOLVED");
-    expect(await updatesOf(incident.id)).toHaveLength(1);
-  });
-
-  describe("answer order (markIncident with a fixed clock)", () => {
-    let markIncident: any;
-    const T = new Date("2026-12-09T18:00:00.000Z");
-    const at = (d: Date) => () => d;
-    const notThere = { answer: "NOT_THERE", ...NEAR };
-    const stillThere = { answer: "STILL_THERE", ...NEAR };
-
-    beforeAll(async () => {
-      ({ markIncident } = await import("@project/domain"));
-    });
-
-    it("counts Not there answers stamped in the same millisecond as the confirmation", async () => {
-      const incident = await residentReport();
-      await markIncident("u1", incident.id, stillThere, at(T));
-      await markIncident("u2", incident.id, notThere, at(T));
-      await markIncident("u3", incident.id, notThere, at(T));
-      const third = await markIncident("u4", incident.id, notThere, at(T));
-
-      expect(third.summary.status).toBe("RESOLVED");
-    });
-
-    it("never moves lastConfirmedAt backward for an answer stamped before it", async () => {
-      const incident = await residentReport();
-      await markIncident("u1", incident.id, stillThere, at(T));
-      await markIncident("u2", incident.id, notThere, at(new Date(T.getTime() + 5)));
-      await markIncident("u3", incident.id, notThere, at(new Date(T.getTime() + 6)));
-
-      // A confirmation whose clock reads earlier than the last one still lands after it,
-      // so the two Not there answers it follows stop counting.
-      const late = await markIncident("u4", incident.id, stillThere, at(new Date(T.getTime() - 10)));
-
-      expect(late.summary.notThere).toBe(0);
-      const row = await reload(incident.id);
-      expect(row.lastConfirmedAt.getTime()).toBeGreaterThan(T.getTime());
-      await markIncident("u5", incident.id, notThere, at(new Date(T.getTime() + 7)));
-      expect((await reload(incident.id)).status).toBe("ACTIVE");
-    });
-  });
-
-  it("takes an answer back without undoing the confirmation", async () => {
-    const incident = await residentReport();
-    await answerAs("u1", incident.id, "STILL_THERE");
-    const confirmed = await reload(incident.id);
-
-    as("u1");
-    const response = await del(incident.id);
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ stillThere: 0, yourAnswer: null });
-    expect(await marksOf(incident.id)).toHaveLength(0);
-    const row = await reload(incident.id);
-    expect(row.lastConfirmedAt).toEqual(confirmed.lastConfirmedAt);
-    expect(row.ttlExpiresAt).toEqual(confirmed.ttlExpiresAt);
-  });
-
-  it("requires a position from anyone but the closing reporter", async () => {
-    const incident = await residentReport();
-
-    const response = await answerAs("u1", incident.id, "NOT_THERE", null);
-
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
-    expect(await marksOf(incident.id)).toHaveLength(0);
-  });
 
   const malformed: { why: string; body: unknown }[] = [
     { why: "an answer outside the enum", body: { answer: "MAYBE", ...NEAR } },

@@ -51,8 +51,8 @@ function pushToNearbyUsers(incidentId: string) {
     after(async () => {
         try {
             await notifyAboutReport(incidentId);
-        } catch (error) {
-            console.error("incident-report-push-error", { incidentId, error: String(error) });
+        } catch {
+            console.error("incident-report-push-error", { incidentId });
         }
     });
 }
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     try {
         const userId = await currentUserId();
         if (!trustedWrite(request)) return forbiddenOrigin(); // FIRST — before the body is read
-        const body = await request.json();
+        const body = await request.json().catch(() => null);
         const parsed = CreateSelfReportSchema.safeParse(body);
 
         if (!parsed.success) {
@@ -97,10 +97,15 @@ export async function POST(request: Request) {
         }
 
         const incident = await createSelfReport(userId, parsed.data);
+        if (!incident) {
+            return Response.json(
+                { error: { code: "RATE_LIMITED", message: "Too many reports. Retry in one minute." } },
+                { status: 429, headers: { "Retry-After": "60" } },
+            );
+        }
         pushToNearbyUsers(incident.id);
         return Response.json(incident, { status: 201 });
     } catch (error) {
-        console.error("incident-self-report-error", error);
 
         if (error instanceof AuthenticationRequiredError) {
             return Response.json(
