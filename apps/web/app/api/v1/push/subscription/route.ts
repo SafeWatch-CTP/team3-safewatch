@@ -4,7 +4,7 @@ import { trustedWrite, forbiddenOrigin } from "../../../origin";
  * Endpoint: /api/v1/push/subscription
  *
  * PUT    — stores this browser's Web Push subscription for the current user.
- *          Keyed by endpoint: one already stored moves to this user. The
+ *          Only owners can refresh existing keys. The
  *          endpoint must be on a known browser push service (400 otherwise).
  *          200 { endpoint }.
  * DELETE — removes the endpoint if the current user owns it. 204; unknown or
@@ -67,7 +67,9 @@ export async function PUT(request: Request) {
       return errorResponse(400, "VALIDATION_ERROR", "endpoint is not a known push service.");
     }
 
-    return Response.json(await savePushSubscription(userId, body.data));
+    const saved = await savePushSubscription(userId, body.data);
+    if (!saved) return errorResponse(404, "NOT_FOUND", "Push subscription not found.");
+    return Response.json(saved);
   } catch (error) {
     return failure(error, "push-subscribe-error");
   }

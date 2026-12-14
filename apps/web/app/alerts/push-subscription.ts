@@ -126,8 +126,8 @@ function precondition(browser: PushBrowser | null, publicKey: string | null): Pu
 
 /**
  * The state when the page loads. A subscription this browser already holds
- * is sent again, which refreshes its keys and makes the signed-in user its
- * owner. One made with another VAPID key is dropped.
+ * is sent again, which refreshes only the owner’s keys. A different account
+ * needs a fresh browser subscription.
  */
 export async function readPushStatus(
   browser: PushBrowser | null,
@@ -145,7 +145,11 @@ export async function readPushStatus(
       await subscription.unsubscribe();
       return { state: "off" };
     }
-    const saved = await request("PUT", subscriptionBody(subscription), timeoutMs);
+    const saved = await request("PUT", { ...subscriptionBody(subscription), refreshOnly: true }, timeoutMs);
+    if (!saved.ok && saved.status === 404) {
+      await subscription.unsubscribe();
+      return { state: "off" };
+    }
     // The browser is subscribed either way; a failed resync is retried on the next visit.
     return saved.ok ? { state: "on" } : { state: "on", message: saved.message };
   } catch {
@@ -171,12 +175,11 @@ export async function turnOnPush(
   try {
     const manager = await browser!.register();
     const existing = await manager.getSubscription();
-    // One made with another VAPID key can't receive our pushes.
-    if (existing && !sameKey(existing, publicKey!)) await existing.unsubscribe();
-    subscription =
-      existing && sameKey(existing, publicKey!)
-        ? existing
-        : await manager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationServerKey(publicKey!) });
+    // An explicit opt-in always starts fresh, even after an account switch.
+    if (existing && !(await existing.unsubscribe())) return { state: "off", message: MESSAGES.failed };
+    subscription = await manager.subscribe({
+      userVisibleOnly: true, applicationServerKey: applicationServerKey(publicKey!),
+    });
   } catch {
     return { state: "off", message: MESSAGES.failed };
   }

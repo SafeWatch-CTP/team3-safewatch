@@ -22,6 +22,7 @@ const key = (name: string) =>
 
 export const pushSubscriptionSchema = z.object({
   endpoint,
+  refreshOnly: z.boolean().optional(),
   keys: z.object(
     { p256dh: key("keys.p256dh"), auth: key("keys.auth") },
     { required_error: "keys is required.", invalid_type_error: "keys must be an object." }

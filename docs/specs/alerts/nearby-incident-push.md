@@ -68,7 +68,7 @@ is and how far away, and opens the incident when tapped.
   denied, the switch is hidden and the message shows under the title.
 - **Resync.** When `/alerts` loads in a browser that already has permission
   and a subscription, it sends that subscription again with `PUT`. That
-  refreshes the keys and makes the signed-in user its owner. A subscription
+  uses refreshOnly. A missing or foreign endpoint returns 404 and the browser unsubscribes. A subscription
   made with a different VAPID public key is unsubscribed, and the control
   reads off.
 - **`PUT /api/v1/push/subscription`** takes
@@ -82,8 +82,7 @@ is and how far away, and opens the incident when tapped.
   - A body that fails validation answers `400 VALIDATION_ERROR`, and
     nothing is stored.
   - Subscriptions are keyed by endpoint. Sending one that already exists
-    updates its keys and moves it to the current user, so a browser
-    delivers to at most one user.
+    updates keys atomically only for its owner. A foreign conflict is a silent no-op.
 - **`DELETE /api/v1/push/subscription`** takes `{ endpoint }`. It deletes
   that endpoint only if the current user owns it and answers `204`. An
   unknown endpoint, or one owned by another user, answers `404 NOT_FOUND`
@@ -210,7 +209,7 @@ is and how far away, and opens the incident when tapped.
 | Incident 0.05 mi away, severity `HIGH` | Body `High severity · under 0.1 mi from your saved location` |
 | `PUT` with an `http://` endpoint | `400 VALIDATION_ERROR` |
 | `PUT` with `https://internal.service.local/hook` | `400 VALIDATION_ERROR`; nothing stored |
-| `PUT` an endpoint another user holds | `200`; the endpoint now belongs to the caller |
+| `PUT` an endpoint another user holds | `200`; ownership and keys remain unchanged |
 | `DELETE` an endpoint another user holds | `404 NOT_FOUND`; their subscription is untouched |
 | Permission denied in the browser prompt | Control says notifications are blocked; no request sent |
 | Server without VAPID keys | Control says push isn't set up; health reports `push: { source: "off" }` |
@@ -308,7 +307,7 @@ is and how far away, and opens the incident when tapped.
   timeout per match. Delivery still finishes before the next round is
   scheduled.
 - **The ownership re-check narrows a race; it doesn't close it.** An endpoint
-  moved by `PUT` between that read and the send itself still gets that push.
+  removed between that read and the send itself still gets that push.
   The window is the length of one request. Closing it would mean
   serializing subscription changes with delivery, which this scale doesn't
   need.
@@ -323,10 +322,8 @@ is and how far away, and opens the incident when tapped.
 - **Severity maps by rank** for the alert's color in `/alerts`:
   `CRITICAL → EMERGENCY`, `HIGH → CRITICAL`, `MEDIUM → WARNING`,
   `LOW → INFO`. The notification's text uses the incident's own word.
-- **A browser belongs to the last user who subscribed it.** The endpoint is
-  unique, and `PUT` moves it. Pushes for one account can never reach a
-  browser that another account claimed after it. Signing out does not
-  unsubscribe the browser.
+- Explicit opt-in requests a fresh subscription. Signing out alone does
+  not unsubscribe a device. On a shared device, turn off push before sign-out.
 - **The payload holds no user id or coordinates.** It holds the title, body,
   incident link and tag. It is encrypted for the browser, and the push
   service sees only its size and timing ([ADR-0017](../../adr/0017-web-push-notifications.md)).

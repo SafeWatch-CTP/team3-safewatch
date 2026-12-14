@@ -87,16 +87,30 @@ describe("push subscription routes", () => {
     expect(rows[0]).toMatchObject({ p256dh: "BNew", auth: "newAuth" });
   });
 
-  it("moves an endpoint another user holds to the caller, so a browser delivers to one user", async () => {
+  it("acknowledges a foreign endpoint without changing owner or keys", async () => {
     signedInAs("bob");
     await call(PUT, "PUT", subscription());
     signedInAs("alice");
 
-    const response = await call(PUT, "PUT", subscription());
+    const response = await call(PUT, "PUT", subscription({ keys: { p256dh: "BNew", auth: "newAuth" } }));
 
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ endpoint: ENDPOINT });
     const rows = await prisma.pushSubscription.findMany();
-    expect(rows.map((row: any) => row.userId)).toEqual(["alice"]);
+    expect(rows).toMatchObject([{ userId: "bob", ...subscription().keys }]);
+    expect((await call(PUT, "PUT", subscription({ refreshOnly: true }))).status).toBe(404);
+    expect((await call(PUT, "PUT", subscription({ endpoint: ENDPOINT + "2", refreshOnly: true }))).status).toBe(404);
+  });
+
+  it("keeps keys paired with the first owner during concurrent claims", async () => {
+    const { savePushSubscription } = await import("../../packages/domain/src/queries/push");
+    await Promise.all(["alice", "bob"].map(userId =>
+      savePushSubscription(userId, { endpoint: ENDPOINT, keys: { p256dh: userId, auth: userId } })));
+    const row = await prisma.pushSubscription.findUniqueOrThrow({ where: { endpoint: ENDPOINT } });
+    expect(row.p256dh).toBe(row.userId);
+    expect(row.auth).toBe(row.userId);
+    await savePushSubscription(row.userId === "bob" ? "alice" : "bob", subscription());
+    expect(await prisma.pushSubscription.findFirst()).toEqual(row);
   });
 
   it.each([

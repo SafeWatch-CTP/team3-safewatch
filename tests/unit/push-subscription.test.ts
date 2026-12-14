@@ -184,12 +184,21 @@ describe("push subscription (browser side)", () => {
   });
 
   describe("readPushStatus", () => {
-    it("resends an existing subscription, making the signed-in user its owner", async () => {
+    it("refreshes only an owned subscription", async () => {
       const fetchMock = stubFetch();
       const { browser } = fakeBrowser({ permission: "granted", existing: fakeSubscription() });
 
       await expect(readPushStatus(browser, KEY)).resolves.toEqual({ state: "on" });
       expect(sent(fetchMock).map(([method]) => method)).toEqual(["PUT"]);
+    });
+
+    it("retires an unowned browser subscription before a fresh opt-in", async () => {
+      const fetchMock = stubFetch(404, {});
+      const existing = fakeSubscription();
+      const { browser } = fakeBrowser({ permission: "granted", existing });
+      expect((await readPushStatus(browser, KEY)).state).toBe("off");
+      expect(sent(fetchMock)[0]?.[2]).toMatchObject({ refreshOnly: true });
+      expect(existing.unsubscribe).toHaveBeenCalled();
     });
 
     it("drops a subscription made with another key and reads off", async () => {
