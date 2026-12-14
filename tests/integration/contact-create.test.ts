@@ -92,7 +92,24 @@ describe("emergency contacts creation", () => {
     if (status === 400) {
       const payload = await response.json();
       expect(payload.error.code).toBe("VALIDATION_ERROR");
+      // ADR-0024: the error names the field it is about.
+      expect(payload.error.field).toBe("phoneNumber");
     }
+  });
+
+  it("names no field when the body as a whole is wrong", async () => {
+    const response = await POST(
+      new Request("http://localhost/api/v1/contacts", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(["not", "an", "object"]),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    const payload = await response.json();
+    expect(payload.error.code).toBe("VALIDATION_ERROR");
+    expect(payload.error).not.toHaveProperty("field");
   });
 });
 

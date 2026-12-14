@@ -101,7 +101,7 @@ describe("editing one emergency contact", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      error: { code: "VALIDATION_ERROR", message: expect.any(String) },
+      error: { code: "VALIDATION_ERROR", message: "First name is required.", field: "firstName" },
     });
     expect(await prisma.emergencyContact.findUnique({ where: { id: contact.id } })).toMatchObject({
       firstName: "Avery",

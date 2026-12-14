@@ -3,6 +3,14 @@
 import {useEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 
+// The body keys a contact 400 can name (ADR-0024), which are also the ids
+// of the fields that edit them.
+const FORM_FIELDS = ["firstName", "lastName", "phoneNumber", "email", "relationship"] as const;
+type FormField = (typeof FORM_FIELDS)[number];
+function isFormField(value: unknown): value is FormField {
+    return typeof value === "string" && (FORM_FIELDS as readonly string[]).includes(value);
+}
+
 export type ContactFormValues = {
     firstName: string;
     lastName: string;
@@ -46,6 +54,34 @@ export function ContactForm({initial, onSaved, onDeleted}: {
         askedBefore.current = confirmingDelete;
     }, [confirmingDelete]);
 
+    // A 400 that names its field (ADR-0024) marks that field alone: invalid,
+    // described by the message under it, and focused, so a screen reader
+    // reads the field and what is wrong with it together. Any other failure
+    // keeps the message above the form.
+    const [fieldError, setFieldError] = useState<{field: FormField; message: string} | null>(null);
+
+    useEffect(() => {
+        if (fieldError) document.getElementById(fieldError.field)?.focus();
+    }, [fieldError]);
+
+    function fieldA11y(field: FormField) {
+        if (fieldError?.field === field) {
+            return {"aria-invalid": true, "aria-describedby": `${field}-error`};
+        }
+        return {"aria-describedby": message ? "contact-form-error" : undefined};
+    }
+
+    function fieldErrorText(field: FormField) {
+        return fieldError?.field === field ? (
+            <p id={`${field}-error`} className="text-xs text-red-700">{fieldError.message}</p>
+        ) : null;
+    }
+
+    // Editing the field in error clears its mark.
+    function edited(field: FormField) {
+        if (fieldError?.field === field) setFieldError(null);
+    }
+
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         if (status === "saving" || status === "deleting") return;
@@ -61,6 +97,7 @@ export function ContactForm({initial, onSaved, onDeleted}: {
 
         setStatus("saving");
         setMessage(null);
+        setFieldError(null);
         
         try {
             const res = await fetch(
@@ -74,7 +111,10 @@ export function ContactForm({initial, onSaved, onDeleted}: {
             
             if (!res.ok) {
                 const body = await res.json().catch(() => null);
-                setMessage(body?.error?.message ?? "Could not save this contact.");
+                const text: string = body?.error?.message ?? "Could not save this contact.";
+                const field: unknown = body?.error?.field;
+                if (isFormField(field)) setFieldError({field, message: text});
+                else setMessage(text);
                 setStatus("error");
                 return;
             }
@@ -146,13 +186,14 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                         id= "firstName"
                         required
                         aria-required="true"
-                        aria-describedby={message ? "contact-form-error" : undefined}
+                        {...fieldA11y("firstName")}
                         type= "text"
                         placeholder="Alex"
                         value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        onChange={(e) => { setFirstName(e.target.value); edited("firstName"); }}
+                        className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 aria-invalid:border-red-600 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     />
+                    {fieldErrorText("firstName")}
                 </div>
                 <div className= "flex flex-col gap-1">
                     <label htmlFor= "lastName" className= "text-[11px] uppercase tracking-widest text-muted">Last Name <span aria-hidden="true" className= "text-accent">*</span></label>
@@ -160,13 +201,14 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                         id= "lastName"
                         required
                         aria-required="true"
-                        aria-describedby={message ? "contact-form-error" : undefined}
+                        {...fieldA11y("lastName")}
                         type= "text"
                         placeholder= "Chalif"
                         value= {lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        onChange={(e) => { setLastName(e.target.value); edited("lastName"); }}
+                        className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 aria-invalid:border-red-600 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     />
+                    {fieldErrorText("lastName")}
                 </div>
                     <div className= "flex flex-col gap-1">
                         <label htmlFor= "phoneNumber" className= "text-[11px] uppercase tracking-widest text-muted">Phone Number <span aria-hidden="true" className= "text-accent">*</span></label>
@@ -174,34 +216,37 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                             id= "phoneNumber"
                         required
                         aria-required="true"
-                        aria-describedby={message ? "contact-form-error" : undefined}
+                        {...fieldA11y("phoneNumber")}
                             type= "tel"
                             placeholder= "561-309-3489"
                             value= {phoneNumber}
-                            onChange={(e) => setPhoneNumber(e.target.value)}
-                            className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            onChange={(e) => { setPhoneNumber(e.target.value); edited("phoneNumber"); }}
+                            className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 aria-invalid:border-red-600 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         />
+                    {fieldErrorText("phoneNumber")}
                     </div>
                     <div className= "flex flex-col gap-1">
                         <label htmlFor= "email" className= "text-[11px] uppercase tracking-widest text-muted">Email</label>
                         <input
                             id= "email"
                             type= "email"
-                            aria-describedby={message ? "contact-form-error" : undefined}
+                            {...fieldA11y("email")}
                             placeholder= "bearthecat@gmail.com"
                             value= {email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            onChange={(e) => { setEmail(e.target.value); edited("email"); }}
+                            className= "min-h-11 w-full rounded-lg border border-muted/70 bg-surface/75 aria-invalid:border-red-600 px-3 py-2 text-fg backdrop-blur-sm placeholder:text-muted focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         />
+                    {fieldErrorText("email")}
                     </div>
                 <div className= "grid grid-cols-2 gap-3">
                     <div className= "flex flex-col gap-1">
                         <label htmlFor= "relationship" className= "text-[11px] uppercase tracking-widest text-muted">Relationship</label>
                         <select
                             id= "relationship"
+                            {...fieldA11y("relationship")}
                             value= {relationship}
-                            onChange={(e) => setRelationship(e.target.value)}
-                            className= "h-11 w-full rounded-lg border border-muted/70 bg-surface/75 px-3 text-fg backdrop-blur-sm focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            onChange={(e) => { setRelationship(e.target.value); edited("relationship"); }}
+                            className= "h-11 w-full rounded-lg border border-muted/70 bg-surface/75 aria-invalid:border-red-600 px-3 text-fg backdrop-blur-sm focus-visible:border-accent focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         >
                             <option value= "">Select</option>
                             <option value= "PARENT">Parent</option>
@@ -210,6 +255,7 @@ export function ContactForm({initial, onSaved, onDeleted}: {
                             <option value= "FRIEND">Friend</option>
                             <option value= "OTHER">Other</option>
                         </select>
+                        {fieldErrorText("relationship")}
                     </div>
                     <label className= "flex flex-col gap-1 pl-4 text-[11px] uppercase tracking-widest text-muted">
                         Primary Contact?
