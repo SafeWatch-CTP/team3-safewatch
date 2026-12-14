@@ -24,16 +24,16 @@ A user in danger needs one reachable control that tells every person on their em
 - Sending asks the browser for the device location first, then POSTs those coordinates to `/api/v1/alerts`. No message is sent; the body is the coordinates only.
 - The outcome is written into the dial as one line of text, in an `aria-live="polite"` region so a screen reader announces it: the number
   of contacts alerted on success, or a specific reason on failure. The dial stays open; only `Cancel` closes it.
-- Every control's spoken name starts with the words printed on it, so a
-  voice-control user can say what they see: the button is `SOS: emergency
-  options`, and the tile's name for each state begins with its label
+- The SOS button's and the contacts tile's spoken names start with the
+  words printed on them, so a voice-control user can say what they see: the
+  button is `SOS: emergency options`, and the tile's name for each state begins with its label
   (`Alert contacts. Sends your emergency contacts an SOS; takes two taps.`,
   `Tap again to send…`, `Mark safe. Resolves your active SOS.`).
 - Opening the dial moves focus to its `Emergency` heading, not to the
   first tile. The first tile is a `tel:` link to 911, so focus there would
   put a call one stray double-tap or Enter away. From the heading, a screen
   reader or Tab moves on to the tiles in reading order.
-- Opening or closing the dial returns the tile to idle and clears the outcome line. An armed tile is never already armed when the dial next opens, and a request the user walked away from never leaves its line waiting in the next emergency.
+- Opening or closing the dial returns the tile to idle and clears the outcome line. An armed tile is never already armed when the dial next opens, and a request the user walked away from never leaves its line waiting in the next emergency. A request that settles after the dial has been closed or reopened is dropped: it does not change the tile or write a line in the new opening.
 - Every failure resolves to a sentence a user can act on, not a generic error. Location refused, no contacts saved, signed out, offline, and a request that never answers are distinct messages.
 - `sos-request.ts` bounds the request at `SOS_TIMEOUT_MS` (10 seconds) and resolves every outcome, a request that never answers included, so the tile cannot be left reading `Sending…` forever.
 - The location lookup uses `getDeviceLocation`'s 10-second default. Without a fix no SOS is sent, because the route requires coordinates.

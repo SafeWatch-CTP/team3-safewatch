@@ -276,7 +276,9 @@ bottom edge whatever their shape, so a tall key never walls off the left of
 the map. A popup taller than the clear space keeps its top, where its
 title and close button are, in view. Leaflet's own panning is switched off
 on every pin and popup, because it only keeps them inside the map's edge,
-which those overlays cover. The pan honours reduced motion.
+which those overlays cover. A pin focused while the map is still moving (a
+recentring glide, say) is panned once the move ends, since a pan in the
+middle of the glide would be undone by it. The pan honours reduced motion.
 
 **Reduced motion.** With `prefers-reduced-motion: reduce`, every move the map
 makes on its own or from its controls is a jump, not a glide: the zoom

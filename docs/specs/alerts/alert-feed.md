@@ -148,8 +148,7 @@ when" — the bell in the bottom nav leads there.
   the card's border and its glow — never for text, so a pale color never has to pass a contrast bar
   it would fail. Severity is printed as a word beside the arrival time rather
   than in the pill, because the pill carries the type; screen-reader-only
-  text was tried first and left sighted colour-blind readers with only the
-  hue.
+  text would leave sighted colour-blind readers with only the hue.
 - **Body text is never truncated.** Clamping would compact the rows, but with
   no alert detail view there would be no way to read the rest, and a safety
   alert that is half-readable is worse than a longer row.

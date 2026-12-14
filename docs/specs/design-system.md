@@ -272,8 +272,9 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   an "on" switch still reads as selected. A control whose only edge is a ring
   or a fill carries a transparent border, which forced colours draw (or a
   `forced-colors:border-2` that exists only there, as on sign-in and SOS);
-  `Icon` opts out of forced colours so its mask stays painted in the text
-  colour.
+  `Icon` opts out with `forced-color-adjust: preserve-parent-color`, so its
+  mask is painted in its parent's forced text colour rather than repainted
+  away or left in the author's colour.
 - **Every page has one `<h1>`, then `<h2>`s.** The map's popups, facility
   key and status card are `<h2>`s under the page's hidden "Active incidents
   map". A missing page renders the app's own `not-found.tsx` ("Page not
@@ -308,9 +309,11 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   a contract; until then a screen uses one source or the other rather than
   both for the same idea. Which icon system the app standardizes on is a
   direction worth an ADR, and does not have one yet.
-- **No accepted exceptions to the 44px rule.** The contact rows' call
-  buttons are 44px and the old Add/Contacts tab pills are gone. A control
-  found under 44px is a defect against the rule above.
+- **One accepted exception to the 44px rule: map pins.** A pin's hit area
+  is its 28px circle ([incident-pin](incidents/incident-pin.md)). The
+  contact rows' call buttons are 44px and the old Add/Contacts tab pills are
+  gone. Any other control found under 44px is a defect against the rule
+  above.
 - **Tab-like controls use `aria-pressed`, not the tablist pattern.** The
   Add/Contacts switch is a pair of toggle buttons; it does not expose
   `role="tablist"`/`"tab"`/`"tabpanel"`, so the panel is not programmatically
@@ -328,8 +331,10 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   `incident_feed/categories/CategoryButton.tsx`,
   `incident_feed/feed-refresh.tsx` and `incident_feed/page.tsx` carry raw hex
   for severity fills, chip colors and card shadows, including hues outside
-  the palette ceiling above. The debt is the raw hex, not the contrast: every
-  text colour there still clears the 4.5:1 rule below against its own fill. It is a known debt, not a licence: a new
+  the palette ceiling above. In the files the feed renders, the debt is the
+  raw hex, not the contrast: their text colours clear the 4.5:1 rule below
+  against their own fills. `incident-card.tsx` is imported by nothing and
+  is not held to that: its `#8E8E93` meta text is 3.3:1 on white. It is a known debt, not a licence: a new
   component still takes tokens, and the Feed tab's own restyle is what owes
   this cleanup. Everything else in `apps/web/app`, the incident detail view,
   the map popups and the community-report label included, passes.

@@ -25,7 +25,9 @@ for the full story, without reading raw dispatch data.
   (`mapping.ts`).
 - `apps/web/app/incident_feed/feed-refresh.tsx`: the 60-second refresh and the
   "Refresh" button.
-- `apps/web/app/incident_feed/feed-location.tsx`: the header's location pill;
+- `apps/web/app/incident_feed/feed-location-pill.tsx` reads the saved point
+  on the server, and `apps/web/app/incident_feed/feed-location.tsx` draws the
+  header's location pill;
   `labelForPoint` in `apps/web/app/_components/recent-addresses.ts` names the
   saved point.
 - `apps/web/app/incident_feed/relative-time.ts`, `relative-time-label.tsx`: the
@@ -64,7 +66,9 @@ sent to the landing page.
   "Your saved location". With nothing saved, or the store unreachable, it
   reads "No location saved". Its link, "Change" or "Set location", opens the
   map, whose location bar sets it. The pill is information only: the feed is
-  not filtered or sorted by distance, so it shows no distance.
+  not filtered or sorted by distance, so it shows no distance. It streams in
+  its own boundary, so a slow location store delays the pill, never the
+  list.
 - **Load more.** When older matching incidents exist, a "Load more" button
   appends up to 50 at a time, in the same order, until none remain. It keeps
   the selected category and search term; a category or search change starts
@@ -147,7 +151,8 @@ sent to the landing page.
   feed is shown; it is not an error page.
 - **Filters.** The filter button beside Refresh (named "Filters") moves focus
   to the category chips: the selected chip, or "All". The chips form a group
-  named "Filter by category".
+  named "Filter by category". Pressed before the chips have streamed in, it
+  moves focus when they arrive, unless focus has gone elsewhere first.
 - **Refresh.** The list re-reads every 60 seconds while the browser tab is
   visible, and the "Refresh" button re-reads on demand. A refresh keeps the
   selected category, search term and number of pages already loaded, updates the
@@ -160,7 +165,10 @@ sent to the landing page.
 - When a press removes the control that had focus ("Check again" finding
   incidents, Load more coming back with an empty last page, a retry that
   leaves no more pages), focus moves to the count line ("12 incidents ·
-  Newest first").
+  Newest first"), or to the empty card's message when nothing is left to
+  count. "Load more" otherwise hands focus to the first card it added. Either
+  move happens only if focus is still on the pressed control or has fallen to
+  the page; focus the user moved elsewhere during the request stays put.
 - **Loading and error.** The list streams in behind a skeleton the size of a
   few cards. If the read fails, only the list region is replaced by the retry
   card "Couldn't load the incident feed" with "Try again"; the header, filter
@@ -216,7 +224,7 @@ sent to the landing page.
 | Three active incidents created 2 min, 40 min and 3 hr ago | `/incident_feed` lists them in that order, labelled "2 mins ago", "40 mins ago", "3 hrs ago" |
 | A CRITICAL incident from yesterday and a LOW incident from a minute ago | The LOW one is listed first (newest wins, not severity) |
 | Saved "350 5th Avenue, Manhattan, New York" from the map's address field | The pill reads that address, with "Change" |
-| Saved with "Use my location" | The pill reads "Your saved location", with "Change" |
+| Saved with "Use my location", at a point no recent address matches | The pill reads "Your saved location", with "Change" |
 | Nothing saved | The pill reads "No location saved", with "Set location" |
 | `?category=FIRE`, one FIRE and two MEDICAL incidents | Only the FIRE card; "Fire" is `aria-current`; the chips read Fire 1, Medical 2, All 3 |
 | An incident with three updates, last edited 6 minutes after it was reported | Its card footer reads "… · 3 reports · Updated 6 mins ago" |
@@ -259,7 +267,8 @@ sent to the landing page.
 - Manual check with `pnpm dev` running and some seeded incidents:
   - Open `/incident_feed` and confirm newest-first order and relative labels.
   - Save an address on the map, open the feed: the pill names it. Save with
-    "Use my location": it reads "Your saved location".
+    "Use my location" somewhere else: it reads "Your saved location" (at
+    the address just saved, it still names that address).
   - With more than 50 matching incidents, use "Load more" and confirm up to
     50 additional cards appear; refresh and confirm the loaded depth remains.
   - Search by a word in a title, description and address, including an

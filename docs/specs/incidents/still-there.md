@@ -137,8 +137,8 @@ already open and close them.
   updates without reloading the page. The region is on the page from the
   first render, so the first result is read too.
 - While an answer is in flight the buttons stay focusable and ignore presses
-  (`aria-disabled`). When the answer closes the report, the buttons go and
-  focus moves to the section's heading.
+  (`aria-disabled`). When the answer closes the report, the buttons go and,
+  if one of them still had focus, it moves to the section's heading.
 - A resolved or expired report leaves the feed on its next 60-second
   refresh, and the map the next time it is loaded (the map does not poll),
   since both list open incidents only. Its detail page stays
