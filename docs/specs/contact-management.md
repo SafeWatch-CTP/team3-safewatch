@@ -43,7 +43,8 @@ Users need a personal emergency-contact list so a panic flow can notify trusted 
 - The screen is headed "Your trusted people", with a shield, above a rule that a phone does not show, then the title "Safety Circle" with its period in blue, then a line saying what the list is for. The Edit control reads "Edit circle" and swaps to "Done". The title never changes: the sheet carries its own, "New Contact" or "Edit Contact", so the page's does not change underneath it.
 - A contact id that does not exist or belongs to another user returns `404` for both `PUT` and `DELETE`, never `403`.
 - Validation failures return `400`. Unknown or invalid auth state returns `401`. Anything unexpected returns `500`.
-- Every error has the shape `{ error: { code, message } }`; raw Prisma errors and stack traces never reach the client.
+- Every error has the shape `{ error: { code, message } }`; raw Prisma errors and stack traces never reach the client. A `400` from `POST` or `PUT` also names the body field its message is about (`field`, e.g. `"phoneNumber"`) when the failure concerns one field ([ADR-0024](../adr/0024-validation-errors-may-name-the-field.md)).
+- The form marks only that field invalid (`aria-invalid`), ties the message to it alone (`aria-describedby`), and moves focus to it, so a screen reader reads the field and the message together. Without a `field` (a network failure, an unexpected error) the message shows above the form and no field is marked.
 
 ## Examples
 
@@ -52,6 +53,7 @@ Users need a personal emergency-contact list so a panic flow can notify trusted 
 | `POST` valid payload with `isPrimary: true` | Creates a contact and marks it as the user's primary contact |
 | `POST` with an existing primary contact | Old primary is cleared and the new record is created |
 | `POST` missing `firstName` or invalid email | Returns 400 and no record is created |
+| `POST` with phone `"12345"` | 400 with `field: "phoneNumber"` and "Enter a 10-digit US phone number."; the form marks the phone field invalid and focuses it |
 | `GET` for a user with no contacts | Returns 200 with `[]` |
 | `GET` for user A | Returns only A's contacts, never another user's |
 | `PUT` with a valid body for own contact | Returns 200 with the updated contact |

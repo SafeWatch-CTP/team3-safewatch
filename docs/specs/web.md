@@ -41,6 +41,11 @@ Every route handler and Server Action, in order:
 - One error shape everywhere: `{ error: { code, message } }` with
   400 validation / 401 no session / 403 not permitted / 404 absent-or-foreign
   / 409 conflict. Prisma mapped: P2002→409, P2025→404.
+- A `400 VALIDATION_ERROR` may add `field`: the top-level request-body key
+  its `message` is about (`{ error: { code, message, field } }`). It is
+  optional, present only when the first failing issue concerns one body key,
+  and never a list; clients must work without it. Routes that carry it: the
+  contact routes. See [ADR-0024](../adr/0024-validation-errors-may-name-the-field.md).
 - **Foreign resources return 404, not 403** — existence is not confirmed to
   non-owners.
 - Raw errors and stack traces never reach a client.
@@ -54,3 +59,4 @@ Every route handler and Server Action, in order:
 
 - [ADR-0003](../adr/0003-dev-identity-stub.md) — identity stub + production guard.
 - [ADR-0009](../adr/0009-domain-web-only.md) — schemas/queries live in `packages/domain`.
+- [ADR-0024](../adr/0024-validation-errors-may-name-the-field.md) — a validation error may name its field.
