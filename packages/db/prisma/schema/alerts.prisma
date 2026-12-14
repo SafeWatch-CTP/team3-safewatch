@@ -81,9 +81,17 @@ model AlertLog {
     //Timestamps
     sentAt DateTime @default(now())
     receivedAt DateTime?
-    readAt DateTime?
+    readAt DateTime? //Set when the user marks the alert read; cleared when they put it back
+    dismissedAt DateTime? //Set when the user clears the alert out of the feed
 
-    @@index([userId, readAt]) //
+    //How far this recipient was from the incident when the alert was raised,
+    //in metres. Per recipient, not per alert: one incident reaches several
+    //people at several distances. Null for an SOS, which has no incident, and
+    //for every row written before the column existed.
+    distanceMeters Int?
+
+    @@index([userId, readAt]) //The feed's unread view
+    @@index([userId, dismissedAt]) //The feed's dismissed view
     @@index([alertId]) //Fast lookup of all logs for a given alert
     @@index([emergencyContactId]) //Fast lookup of all delivery logs for a specific emergency contact
 }

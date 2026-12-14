@@ -31,3 +31,18 @@ export class SosAlreadyActiveError extends Error {
     super("An SOS is already active. Mark yourself safe before sending another.");
   }
 }
+
+// PUT /api/v1/alerts/[id]/state — where the user is moving one of their own
+// alerts. docs/specs/alerts/alert-feed.md
+export const AlertStateSchema = z.object({
+  state: z.enum(["inbox", "read", "dismissed"], {
+    message: "State must be inbox, read or dismissed.",
+  }),
+});
+
+export type AlertStateInput = z.infer<typeof AlertStateSchema>;
+
+// The id in the path. A log id is a cuid like every other id here.
+export const AlertLogIdSchema = z.object({
+  id: z.string().min(1, "An alert id is required."),
+});
