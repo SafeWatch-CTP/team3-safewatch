@@ -42,7 +42,11 @@ prefill available profile details.
 - Profile completion validates the name and phone number, updates only the
   session user, and never accepts a user id from the client. A phone number
   already belonging to another account returns 409 without changing either
-  account.
+  account. The form then marks the phone field with "Phone number already
+  registered." and moves focus to it, so a screen reader reads the field and
+  the message together. While the request is in flight "Continue to App"
+  keeps focus and ignores presses (`aria-disabled`); a server error is
+  announced in an alert region that is on the page before its text.
 - GitHub's verified primary email may link to an existing account with the
   same email. An unverified email never links accounts.
 - The callback validates GitHub's OAuth issuer (`https://github.com/login/oauth`)

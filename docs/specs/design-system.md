@@ -204,8 +204,9 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   [ADR-0023](../adr/0023-the-desktop-shell.md) records why the cap moved
   out of the shell, why the rail is flush, and what both cost.
 - **Home is the full-bleed map.** Under 768px its frame is the phone
-  column. From 768px it fills the viewport to the right of the rail (120px
-  from the left edge), and the facilities coachmark uses the same frame.
+  column. From 768px it fills the viewport to the right of the rail (160px
+  from the left edge, the rail's own width, so nothing on the map sits
+  under it), and the facilities coachmark uses the same frame.
 - **Bottom sheets** pin to the bottom edge on phones. From 768px they open
   as a dialog centered in the viewport, `max-w-lg`, with all corners
   rounded.
@@ -264,6 +265,13 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   emergency contacts an SOS"), never replace them. A label that swaps with
   state ("Edit circle" / "Done") carries the state itself and takes no
   `aria-pressed`.
+- **State survives forced colours (Windows High Contrast).** Forced colours
+  repaint fills and drop shadows, rings and gradients. A global rule in
+  `globals.css` paints every `aria-pressed="true"`, `aria-current` and checked
+  switch in the system `Highlight`, so a selected chip, the current tab or
+  an "on" switch still reads as selected. A control whose only edge is a ring
+  or a fill carries a transparent border, which forced colours draw; `Icon`
+  opts out of forced colours so its mask stays painted in the text colour.
 - **Press areas are at least 44 × 44px.** `size-11` / `min-h-11` on the
   control, or an invisible `after:` margin around a smaller visual (the
   phone's Edit pill, the map popup's close disc) where the design wants the

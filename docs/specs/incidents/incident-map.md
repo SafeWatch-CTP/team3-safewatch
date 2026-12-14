@@ -267,9 +267,13 @@ just inside their edges, because the map's frame and the zoom panel both cut
 off anything drawn outside them.
 
 **Kept clear of the overlays.** The location bar floats over the top of the
-map and, on phones, the nav dock over its bottom. A pin that takes focus is
-panned until it sits at least 8px clear of both, and so is a popup once it
-has drawn; a popup taller than the clear space keeps its top, where its
+map and, on phones, the nav dock over its bottom; the facility stack (status
+card, key and switch) and the report button sit above the dock, and the zoom
+and locate controls down the right side. A pin that takes focus is panned
+until it sits at least 8px clear of all of them, and so is a popup once it
+has drawn. The facility stack and the report button count as covering the
+bottom edge whatever their shape, so a tall key never walls off the left of
+the map. A popup taller than the clear space keeps its top, where its
 title and close button are, in view. Leaflet's own panning is switched off
 on every pin and popup, because it only keeps them inside the map's edge,
 which those overlays cover. The pan honours reduced motion.

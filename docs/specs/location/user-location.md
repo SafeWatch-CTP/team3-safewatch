@@ -88,7 +88,9 @@ the user types.
 - The field is an ARIA combobox: Down and Up move through the suggestions,
   Enter picks the highlighted one, Escape closes the list, and a polite live
   region announces how many suggestions there are. Clicking or tapping a
-  suggestion picks it.
+  suggestion picks it. Focus stays in the field, so the highlighted
+  suggestion is drawn with an accent outline inside its row as well as a
+  tint: the tint alone is 1.22:1 on white and disappears in forced colours.
 - **Picking saves.** Choosing a suggestion, pressing Enter with one
   highlighted, or pressing Enter with none highlighted (which takes the top
   match) sends the save immediately. The field and its list are the
