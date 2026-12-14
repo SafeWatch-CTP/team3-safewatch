@@ -98,6 +98,10 @@ have the shape `{ error: { code, message } }`.
   guaranteed.
 - No pagination: a client that needs more widens `limit` up to 100.
 
+The JSON detail query selects display fields, timeline messages and only
+alerts delivered to the caller. Reporter IDs, external IDs and delivery logs
+remain internal. The server-rendered page separately resolves ownership.
+
 ## Out of scope
 - Creating incidents, appending updates and changing status. The schemas
   exist (`CreateIncidentSchema`, `AppendIncidentUpdateSchema`,
@@ -110,7 +114,3 @@ have the shape `{ error: { code, message } }`.
 - Sending alerts for an incident — see [trigger-sos](../alerts/trigger-sos.md)
   for user-triggered alerts and [nearby-incident-push](../alerts/nearby-incident-push.md)
   for pushes about a new incident nearby.
-
-The JSON detail query selects display fields, timeline messages and only
-alerts delivered to the caller. Reporter IDs, external IDs and delivery logs
-remain internal. The server-rendered page separately resolves ownership.

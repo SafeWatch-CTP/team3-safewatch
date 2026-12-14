@@ -38,6 +38,15 @@ describe("Session validation", () => {
     await expect(currentUserId()).resolves.toBe(user.id);
   });
 
+  it("reads onboarding state from the database on every session lookup", async () => {
+    const user = await giveTicket("onboarding", new Date("2030-01-01"));
+    await prisma.user.update({ where: { id: user.id }, data: { phoneNumber: null } });
+    await expect(currentUserId()).rejects.toBeInstanceOf(AuthenticationRequiredError);
+    await expect(currentUserId("onboarding")).resolves.toBe(user.id);
+    await prisma.user.update({ where: { id: user.id }, data: { phoneNumber: "+15550000123" } });
+    await expect(currentUserId()).resolves.toBe(user.id);
+  });
+
   it("refuses a forged ticket", async () => {
     request.cookie = "authjs.session-token=never-issued";
     await expect(currentUserId()).rejects.toBeInstanceOf(AuthenticationRequiredError);

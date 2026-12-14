@@ -189,8 +189,7 @@ is and how far away, and opens the incident when tapped.
     **Record first, then send** below.
   - **Push off.** When the web app has no push configuration, it sends
     nothing. When the worker has none, the sweep reads nothing.
-  - A report is only pushed in the 15 minutes after it is filed. A later
-    **Still there** does not send it again. A user who saves a location
+  - A report is only pushed in the 15 minutes after it is filed. A user who saves a location
     near it, or turns push on, within those 15 minutes can still get it on
     a later sweep; after that, nobody does.
 
@@ -224,7 +223,7 @@ is and how far away, and opens the incident when tapped.
 | The immediate send throws before recording anyone | `201` already sent; the failure is logged; the sweep sends the push 2–7 min later |
 | The immediate send stops after recording a user's `PENDING` alert | That user's row stays `PENDING` in `/alerts`; the sweep skips them |
 | The same report is passed to `notifyAboutReport` twice | The second run sends nothing and writes nothing |
-| Someone marks the report **Still there** | No second push |
+| A viewer attempts a paused confirmation | No second push |
 | Sweep: a report filed 4 min ago, already sent immediately | Nothing sent or written |
 | Sweep: a report filed 4 min ago whose immediate send never ran, user 0.3 mi away | One push and one `Alert`, worded as above |
 | Sweep: a report filed 1 min ago, not yet sent | Nothing yet: inside the 2-minute grace |
@@ -399,8 +398,7 @@ is and how far away, and opens the incident when tapped.
   knows. The payload still holds no user id or coordinates.
 
 ## Out of scope
-- Notifying anyone about a report after it is filed: on **Still there**, on
-  closing or on expiry. No spec.
+- Notifications on closure or expiry.
 - A different radius, quiet hours or rate-limiting for resident reports: the
   ingest rules above apply. No spec.
 - SMS or email delivery, quiet hours, per-category filters, a user-set

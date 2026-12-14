@@ -48,6 +48,20 @@ describe("user profile completion", () => {
     authMock.mockResolvedValue({ user: { id: "profile-user" } });
   });
 
+  it.each([undefined, "invalid", "https://other.example"])(
+    "denies profile edits with missing, invalid or different configured origin %s", async (url) => {
+      vi.stubEnv("AUTH_URL", url);
+      try {
+        expect((await updateProfile({ name: "New", phoneNumber: "+15550000003" })).status).toBe(403);
+        expect(await prisma.user.findUnique({ where: { id: "profile-user" } })).toMatchObject({
+          name: "GitHub Name", phoneNumber: null,
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it("updates only the signed-in user's profile", async () => {
     const response = await updateProfile({
       name: "Updated Name",
