@@ -108,9 +108,13 @@ sent to the landing page.
   severity ("High severity"), and described by the address, so a screen
   reader does not read the whole description as the link's name.
 - A card's footer adds two lines only when they are true: "N reports" when the
-  incident has that many updates, and "Updated <relative time>" when
-  `updatedAt` is at least a minute past `createdAt`. An incident with neither
-  shows only the created time, never a zero or an empty dash.
+  incident has that many updates, and "Updated <relative time>" when its
+  newest timeline update was posted at least a minute after `createdAt`. The
+  time is that update's, so "Updated" always points at an entry the detail
+  page's timeline shows. Writes that add no timeline entry (an AI summary
+  attempt, a source editing an alert's text) never make a card read as
+  updated. An incident with neither shows only the created time, never a
+  zero or an empty dash.
 - The category is shown as a coloured disc carrying that category's icon, in
   the same tint and strong colour its filter chip uses, so a chip and the
   cards it selects read as one colour.
@@ -227,7 +231,10 @@ sent to the landing page.
 | Saved with "Use my location", at a point no recent address matches | The pill reads "Your saved location", with "Change" |
 | Nothing saved | The pill reads "No location saved", with "Set location" |
 | `?category=FIRE`, one FIRE and two MEDICAL incidents | Only the FIRE card; "Fire" is `aria-current`; the chips read Fire 1, Medical 2, All 3 |
-| An incident with three updates, last edited 6 minutes after it was reported | Its card footer reads "… · 3 reports · Updated 6 mins ago" |
+| An incident with three updates, the newest posted 6 minutes ago and well after it was reported | Its card footer reads "… · 3 reports · Updated 6 mins ago" |
+| An incident with no updates whose AI summary was attempted 2 minutes ago | No "Updated" line; the footer shows only the created time |
+| An MTA alert whose text the feed changed, with no updates | No "Updated" line |
+| An incident whose only update was posted 30 seconds after it was reported | "1 report", and no "Updated" line |
 | An incident with no updates, never edited | Its card footer shows the created time alone |
 | A category with no incidents in the feed | Its chip still shows, reading 0 |
 | 51 active incidents match the selected category | The first 50 appear; "Load more" adds the last one and disappears |
@@ -261,7 +268,8 @@ sent to the landing page.
 - Run `pnpm vitest run tests/integration/incident-feed.test.ts
   tests/integration/incident-feed-page-route.test.ts
   tests/integration/incident-feed-ui.test.ts` for the queries and API (order,
-  category filter, status filter, pagination, detail without alerts), the
+  category filter, status filter, pagination, detail without alerts, the
+  "Updated" time coming from the newest update and not the row's last write), the
   relative-time wording and the category labels, and `pnpm test` for the
   schema rules.
 - Manual check with `pnpm dev` running and some seeded incidents:
@@ -294,6 +302,13 @@ sent to the landing page.
     stop.
 
 ## Constraints & decisions
+- **"Updated" reads the timeline, not `updatedAt`.** Prisma moves a row's
+  `updatedAt` on every write, and background work writes to incidents all
+  the time: the AI summary worker records each attempt, and ingestion
+  rewrites an alert whose source edited it. Dated from `updatedAt`, cards
+  read "Updated 2 mins ago" with nothing new on the detail page. The newest
+  update's time is read with the page, from the updates table's
+  `(incidentId, createdAt)` index.
 - `listRecentIncidents` selects `status` even though a feed card does not
   print it, because the home map's popups do (see
   [incident-map](incident-map.md)) and both screens read the one query. The

@@ -23,8 +23,9 @@ const SEVERITY_STYLE: Record<string, string> = {
   CRITICAL: "bg-[#FBE3E0] text-[#B3261E]",
 };
 
-// An "Updated" line only earns its place once the update is a minute clear of
-// the report itself; below that the two timestamps read as the same moment.
+// "Updated" is the newest timeline update, so it always points at something
+// the detail page shows. It only earns its place once that update is a minute
+// clear of the report itself; below that the two read as the same moment.
 const UPDATE_GAP_MS = 60_000;
 
 function AiSummaryChip({ summary }: { summary: string | null}) {
@@ -74,7 +75,7 @@ async function fetchPage(category: IncidentFeedPageInput["category"], q: string 
     incidents: result.incidents.map((incident) => ({
       ...incident,
       createdAt: new Date(incident.createdAt),
-      updatedAt: new Date(incident.updatedAt),
+      lastUpdateAt: incident.lastUpdateAt === null ? null : new Date(incident.lastUpdateAt),
     })),
   };
 }
@@ -237,7 +238,11 @@ export function IncidentFeedCards({
         {incidents.map((incident) => {
           const art = categoryArt(incident.category);
           const severity = String(incident.severity).toUpperCase();
-          const edited = incident.updatedAt.getTime() - incident.createdAt.getTime() >= UPDATE_GAP_MS;
+          const { lastUpdateAt } = incident;
+          const updatedAt =
+            lastUpdateAt && lastUpdateAt.getTime() - incident.createdAt.getTime() >= UPDATE_GAP_MS
+              ? lastUpdateAt
+              : null;
           // The whole card is the link, so without these its name would be
           // every word on it, the full description included. It is named by
           // the title, the category line and the severity, and described by
@@ -322,11 +327,11 @@ export function IncidentFeedCards({
                     </>
                   )}
 
-                  {edited && (
+                  {updatedAt && (
                     <>
                       <span aria-hidden="true">·</span>
                       <span className="font-bold text-[#3B5BDB]">
-                        Updated <RelativeTime iso={incident.updatedAt.toISOString()} />
+                        Updated <RelativeTime iso={updatedAt.toISOString()} />
                       </span>
                     </>
                   )}

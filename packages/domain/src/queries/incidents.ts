@@ -179,7 +179,12 @@ export type RecentIncident = {
   latitude: number | null;
   longitude: number | null;
   createdAt: Date;
-  updatedAt: Date;
+  /**
+   * When the newest timeline update was posted, null with none: the feed
+   * card's "Updated" line. Not the row's updatedAt, which every background
+   * write (AI summary attempts, ingest edits) also moves.
+   */
+  lastUpdateAt: Date | null;
   /** The generated one-line summary, null until the worker writes it. */
   aiSummary: string | null;
   /** How many dispatcher updates this incident has — the feed card's "N reports". */
@@ -203,24 +208,34 @@ const recentIncidentSelect = {
   latitude: true,
   longitude: true,
   createdAt: true,
-  updatedAt: true,
   aiSummary: true,
   source: true,
   _count: { select: { updates: true } },
+  // The newest update only; (incidentId, createdAt) is indexed. The id
+  // breaks a tie the way the detail page's timeline does.
+  // The orderBy is cast to a mutable array: the outer `as const` would make
+  // it readonly, which Prisma's select type rejects.
+  updates: {
+    select: { createdAt: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }] as { createdAt?: "desc"; id?: "desc" }[],
+    take: 1,
+  },
 } as const;
 
 const newestFirst = [{ createdAt: "desc" as const }, { id: "desc" as const }];
 
-type RecentIncidentRow = Omit<RecentIncident, "updateCount" | "isCommunityReport" | "sourceLabel"> & {
+type RecentIncidentRow = Omit<RecentIncident, "updateCount" | "lastUpdateAt" | "isCommunityReport" | "sourceLabel"> & {
   source: string | null;
   _count: { updates: number };
+  updates: { createdAt: Date }[];
 };
 
-// _count is flattened and source turned into a boolean here, so callers
-// never carry Prisma's shape or the internal source names.
-function toRecentIncident({ _count, source, ...incident }: RecentIncidentRow): RecentIncident {
+// _count and updates are flattened and source turned into a boolean here, so
+// callers never carry Prisma's shape or the internal source names.
+function toRecentIncident({ _count, updates, source, ...incident }: RecentIncidentRow): RecentIncident {
   return {
     ...incident,
+    lastUpdateAt: updates[0]?.createdAt ?? null,
     updateCount: _count.updates,
     isCommunityReport: isCommunityReport(source),
     sourceLabel: publicSourceLabel(source),

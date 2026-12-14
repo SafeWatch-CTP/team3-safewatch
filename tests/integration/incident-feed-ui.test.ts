@@ -22,7 +22,7 @@ describe("Feed pagination refresh", () => {
       id: "first", title: "First", status: IncidentStatus.ACTIVE, description: null,
       severity: IncidentSeverity.LOW, category: IncidentCategory.FIRE, address: null,
       latitude: null, longitude: null, createdAt: new Date(cursor.createdAt),
-      updatedAt: new Date(cursor.createdAt), aiSummary: null, updateCount: 0,
+      lastUpdateAt: null, aiSummary: null, updateCount: 0,
       isCommunityReport: false, sourceLabel: null,
     };
     const older = { ...incident, id: "older" };
