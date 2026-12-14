@@ -111,9 +111,13 @@ reporter decides.
   status set at 400/401/403/404/409, and widening it is an ADR rather than a
   route's decision. The message names which rule broke, which is what the form
   shows, so nothing is lost by the narrower status.
-- The size cap is checked after `formData()` has buffered the body, so it
-  limits what reaches the gateway rather than what reaches the process. A
-  streaming check would need a different body reader and buys nothing at 10 MB.
+- The route counts streamed bytes before Busboy parses them. The maximum
+  is 10 MiB audio plus 64 KiB of multipart overhead (10,551,296 bytes total).
+  Configure the reverse proxy to enforce the same total without disk spooling.
+  Exactly one audio part is allowed. Mediabunny must recognize the declared
+  container, one audio track with a known codec and a nonempty first packet.
+  No full audio decode is performed. Malformed media returns 400.
+
 - No ADR: the dependency has a usable stand-in, the same reasoning
   [ai-incident-summary](ai-incident-summary.md) records.
 

@@ -13,7 +13,7 @@ import { trustedWrite, forbiddenOrigin } from "../../origin";
  * Spec: docs/specs/incidents/voice-transcription.md
  */
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
-import { audioFileName, checkAudioUpload } from "@project/domain";
+import { readAudio } from "./upload";
 import { transcribeAudio } from "@project/services";
 
 export const dynamic = "force-dynamic";
@@ -27,28 +27,9 @@ export async function POST(request: Request) {
     await currentUserId();
     if (!trustedWrite(request)) return forbiddenOrigin();
 
-    let form: FormData;
-    try {
-      form = await request.formData();
-    } catch {
-      return errorResponse(400, "VALIDATION_ERROR", "Request body must be multipart/form-data.");
-    }
-
-    const audio = form.get("audio");
-    if (!(audio instanceof File)) {
-      return errorResponse(400, "VALIDATION_ERROR", "audio is required.");
-    }
-
-    // Container, then size. The body is already buffered by formData(), so the
-    // cap limits what reaches the gateway rather than what reaches this process.
-    const check = checkAudioUpload(audio);
-    if (!check.ok) return errorResponse(400, "VALIDATION_ERROR", check.message);
-
-    // A browser blob arrives unnamed, and the gateway reads the container from
-    // the extension, so it is named here. The type travels unchanged.
-    const named = new File([audio], audioFileName(audio.type), { type: audio.type });
-
-    const result = await transcribeAudio(named);
+    const audio = await readAudio(request);
+    if (typeof audio === "string") return errorResponse(400, "VALIDATION_ERROR", audio);
+    const result = await transcribeAudio(audio);
 
     if (!result.ok) {
       if (result.reason === "empty") {
@@ -64,7 +45,7 @@ export async function POST(request: Request) {
     if (error instanceof AuthenticationRequiredError) {
       return errorResponse(401, "UNAUTHORIZED", "Authentication is required.");
     }
-    console.error("transcribe-error", error);
+    console.error("transcribe-error");
     return errorResponse(500, "INTERNAL_ERROR", "Something went wrong.");
   }
 }
