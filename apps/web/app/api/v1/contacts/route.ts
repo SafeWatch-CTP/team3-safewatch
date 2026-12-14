@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * EMERGENCY CONTACT ROUTE - ALL CONTACTS
  * Endpoint: /api/v1/contacts
@@ -56,6 +57,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
     const body = await request.json();
     const parsed = CreateEmergencyContactSchema.safeParse(body);
 

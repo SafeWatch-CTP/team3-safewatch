@@ -1,5 +1,7 @@
+import { hasCompletedProfile } from "@project/auth";
+
 export function profileCompletionRedirect(
   phoneNumber: string | null | undefined,
 ) {
-  return phoneNumber?.trim() ? null : "/signup";
+  return hasCompletedProfile(phoneNumber) ? null : "/signup";
 }

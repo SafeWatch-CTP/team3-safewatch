@@ -7,6 +7,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     environment: "node",
+    env: { AUTH_URL: "http://localhost:3000" },
     include: ["tests/**/*.test.ts"],
     // Each integration file boots its own PGlite and applies every migration
     // in beforeAll. With every file running in parallel that setup alone can

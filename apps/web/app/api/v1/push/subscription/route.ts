@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../../origin";
 /**
  * PUSH SUBSCRIPTION ROUTE
  * Endpoint: /api/v1/push/subscription
@@ -58,6 +59,7 @@ function failure(error: unknown, label: string) {
 export async function PUT(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
     const body = await readBody(request, pushSubscriptionSchema, "Invalid push subscription.");
     if ("response" in body) return body.response;
     // The worker will POST to this URL, so it must be a browser push service.
@@ -74,6 +76,7 @@ export async function PUT(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
     const body = await readBody(request, pushUnsubscribeSchema, "Invalid push subscription.");
     if ("response" in body) return body.response;
 

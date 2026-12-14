@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * INCIDENT ROUTE - SELF REPORT
  * Endpoint: /api/v1/incidents
@@ -78,7 +79,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
-        const userId = await currentUserId(); // FIRST — before the body is read
+        const userId = await currentUserId();
+        if (!trustedWrite(request)) return forbiddenOrigin(); // FIRST — before the body is read
         const body = await request.json();
         const parsed = CreateSelfReportSchema.safeParse(body);
 

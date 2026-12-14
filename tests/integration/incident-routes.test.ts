@@ -43,7 +43,7 @@ describe("incident routes", () => {
     await prisma.incident.deleteMany();
     getIncidentIdsInRadius.mockReset();
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "incident-user" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "incident-user" } });
   });
 
   describe("GET /api/v1/incidents/nearby", () => {

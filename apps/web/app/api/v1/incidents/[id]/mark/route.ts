@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../../../origin";
 /**
  * STILL THERE / NOT THERE ROUTE
  * Endpoint: /api/v1/incidents/[id]/mark
@@ -61,6 +62,7 @@ async function parseId(params: Params["params"]) {
 export async function PUT(request: Request, { params }: Params) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
 
     const id = await parseId(params);
     if (!id.success) return error(400, "VALIDATION_ERROR", "Invalid incident id.");
@@ -83,6 +85,7 @@ export async function PUT(request: Request, { params }: Params) {
 export async function DELETE(_request: Request, { params }: Params) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(_request)) return forbiddenOrigin();
 
     const id = await parseId(params);
     if (!id.success) return error(400, "VALIDATION_ERROR", "Invalid incident id.");

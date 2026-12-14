@@ -28,11 +28,11 @@ describe("push subscription routes", () => {
     handler(
       new Request("http://localhost/api/v1/push/subscription", {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: typeof body === "string" ? body : JSON.stringify(body),
       })
     );
-  const signedInAs = (id: string) => authMock.mockResolvedValue({ user: { id } });
+  const signedInAs = (id: string) => authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id } });
 
   beforeAll(async () => {
     process.env.PGLITE_DATA_DIR = "memory://";

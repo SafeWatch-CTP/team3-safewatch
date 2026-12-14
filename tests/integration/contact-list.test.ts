@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../packages/auth/src/auth", () => ({
-  auth: async () => ({ user: { id: "contact-owner" } }),
+  auth: async () => ({ user: { phoneNumber: "+15550000001", id: "contact-owner" } }),
 }));
 
 // Scoping rule from docs/specs/contact-management.md: GET returns the current

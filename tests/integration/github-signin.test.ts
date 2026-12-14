@@ -31,6 +31,28 @@ describe("GitHub sign-in", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps linked identities separate from legacy email matches", async () => {
+    const { prisma } = await import("@project/db");
+    const legacy = await prisma.user.create({ data: { email: "legacy@example.test", phoneNumber: "1234567890" } });
+    const linked = await prisma.user.create({ data: { email: "linked@example.test" } });
+    const account = { provider: "github", providerAccountId: "42" };
+    await prisma.account.create({ data: { ...account, type: "oauth", userId: linked.id } });
+    expect((authConfig.providers[0] as any).options.allowDangerousEmailAccountLinking).toBe(false);
+    expect(await authConfig.adapter!.getUserByAccount!(account)).toMatchObject({ id: linked.id });
+    expect(await prisma.account.count({ where: { userId: legacy.id } })).toBe(0);
+  });
+
+  it("rejects registration uniformly without reading identifiers", async () => {
+    const { POST } = await import("../../apps/web/app/api/v1/auth/register/route");
+    for (const body of ["{}", "invalid"]) {
+      const req = new Request("http://localhost/", { method: "POST", body });
+      const res = POST(req);
+      expect(res.status).toBe(410);
+      expect((await res.json()).error.code).toBe("GONE");
+      expect(req.bodyUsed).toBe(false);
+    }
+  });
+
   it("sends the user to GitHub asking only for their profile and email", async () => {
     const url = new URL(await signIn("github", { redirect: false }));
 

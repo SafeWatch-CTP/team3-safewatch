@@ -17,7 +17,7 @@ describe("GET /api/v1/incidents/feed", () => {
   beforeEach(async () => {
     await prisma.incident.deleteMany();
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "viewer" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "viewer" } });
   });
 
   it("returns a filtered first page and a cursor for the remaining incident", async () => {

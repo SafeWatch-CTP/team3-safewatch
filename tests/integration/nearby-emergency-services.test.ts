@@ -21,7 +21,7 @@ describe("GET /api/v1/safety-facilities/nearby", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv(OVERPASS_URL, "https://overpass.test/api/interpreter");
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "current-user" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "current-user" } });
   });
 
   afterEach(() => {

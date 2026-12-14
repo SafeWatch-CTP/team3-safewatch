@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * USER LOCATION ROUTE
  * Endpoint: /api/v1/location
@@ -20,6 +21,7 @@ export const dynamic = "force-dynamic";
 export async function PUT(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
 
     let body: unknown;
     try {

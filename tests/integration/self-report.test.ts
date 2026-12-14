@@ -40,7 +40,7 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     POST(
       new Request("http://localhost/api/v1/incidents", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(body),
       })
     );
@@ -92,8 +92,27 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     scheduled.length = 0;
     push.on = false;
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "reporter" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "reporter" } });
   });
+
+  it("denies incomplete sessions before reading reports", async () => {
+    authMock.mockResolvedValue({ user: { id: "reporter", phoneNumber: " " } });
+    const { GET } = await import("../../apps/web/app/api/v1/incidents/route");
+    expect((await GET()).status).toBe(401);
+    expect((await report(validReport)).status).toBe(401);
+    expect(await prisma.incident.count()).toBe(0);
+  });
+
+  it.each(["", "null", "https://localhost:3000", "http://other.localhost:3000"])(
+    "denies untrusted origin %s before parsing", async (origin) => {
+      const request = new Request("http://localhost/api/v1/incidents", {
+        method: "POST", headers: origin ? { origin } : {}, body: JSON.stringify(validReport),
+      });
+      expect((await POST(request)).status).toBe(403);
+      expect(request.bodyUsed).toBe(false);
+      expect(await prisma.incident.count()).toBe(0);
+    },
+  );
 
   it("writes the report, attributes it to the session user, and leaves it unverified", async () => {
     const response = await report(validReport);
@@ -170,7 +189,7 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     try {
       const body = new Request("http://localhost/api/v1/incidents", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(validReport),
       });
       const response = await POST(body);

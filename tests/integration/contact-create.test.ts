@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../packages/auth/src/auth", () => ({
-  auth: async () => ({ user: { id: "contact-user" } }),
+  auth: async () => ({ user: { phoneNumber: "+15550000001", id: "contact-user" } }),
 }));
 
 describe("emergency contacts creation", () => {
@@ -32,7 +32,7 @@ describe("emergency contacts creation", () => {
     const response = await POST(
       new Request("http://localhost/api/v1/contacts", {
         method: "POST",
-        headers: {
+        headers: { Origin: "http://localhost:3000",
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -82,7 +82,7 @@ describe("emergency contacts creation", () => {
     const response = await POST(
       new Request("http://localhost/api/v1/contacts", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json"},
         body: JSON.stringify({firstName: "Pat", lastName: "Lee", phoneNumber: phone}),
       })
     );
@@ -101,7 +101,7 @@ describe("emergency contacts creation", () => {
     const response = await POST(
       new Request("http://localhost/api/v1/contacts", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json"},
         body: JSON.stringify(["not", "an", "object"]),
       })
     );

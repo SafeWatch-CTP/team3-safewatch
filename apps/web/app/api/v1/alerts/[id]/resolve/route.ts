@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../../../origin";
 /**
  * RESOLVE SOS ROUTE
  * Endpoint: /api/v1/alerts/[id]/resolve
@@ -25,6 +26,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function PUT(_request: Request, { params }: Params) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(_request)) return forbiddenOrigin();
     const { id } = await params;
 
     const alert = await resolveSosAlert(userId, id);

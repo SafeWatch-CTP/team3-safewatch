@@ -22,20 +22,20 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
   let DELETE: any;
 
   const as = (userId: string | null) =>
-    authMock.mockResolvedValue(userId ? { user: { id: userId } } : null);
+    authMock.mockResolvedValue(userId ? { user: { phoneNumber: "+15550000001", id: userId } } : null);
 
   const put = (id: string, body: unknown) =>
     PUT(
       new Request(`http://localhost/api/v1/incidents/${id}/mark`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
       { params: Promise.resolve({ id }) },
     );
 
   const del = (id: string) =>
-    DELETE(new Request(`http://localhost/api/v1/incidents/${id}/mark`, { method: "DELETE" }), {
+    DELETE(new Request(`http://localhost/api/v1/incidents/${id}/mark`, { headers: { Origin: "http://localhost:3000" }, method: "DELETE" }), {
       params: Promise.resolve({ id }),
     });
 
@@ -229,7 +229,7 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     await answerAs("u2", incident.id, "NOT_THERE");
 
     authMock.mockReset();
-    authMock.mockResolvedValueOnce({ user: { id: "u3" } }).mockResolvedValueOnce({ user: { id: "u4" } });
+    authMock.mockResolvedValueOnce({ user: { phoneNumber: "+15550000001", id: "u3" } }).mockResolvedValueOnce({ user: { phoneNumber: "+15550000001", id: "u4" } });
     await Promise.all([
       put(incident.id, { answer: "NOT_THERE", ...NEAR }),
       put(incident.id, { answer: "NOT_THERE", ...NEAR }),

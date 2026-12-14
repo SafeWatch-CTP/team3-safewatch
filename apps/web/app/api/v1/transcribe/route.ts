@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * VOICE NOTE TRANSCRIPTION
  * Endpoint: /api/v1/transcribe
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
   try {
     // Identity first: a signed-out caller never reaches the gateway.
     await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
 
     let form: FormData;
     try {

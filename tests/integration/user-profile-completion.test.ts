@@ -14,7 +14,7 @@ describe("user profile completion", () => {
     PATCH(
       new Request("http://localhost/api/user/profile", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
     );

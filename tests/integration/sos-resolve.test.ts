@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../packages/auth/src/auth", () => ({
-  auth: async () => ({ user: { id: "sos-user" } }),
+  auth: async () => ({ user: { phoneNumber: "+15550000001", id: "sos-user" } }),
 }));
 
 // The dispatch job is handed to the worker through the queue, and tests have
@@ -26,13 +26,13 @@ describe("SOS resolve", () => {
     triggerPOST(
       new Request("http://localhost/api/v1/alerts", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(COORDS),
       })
     );
 
   const resolve = (id: string) =>
-    resolvePUT(new Request(`http://localhost/api/v1/alerts/${id}/resolve`, { method: "PUT" }), {
+    resolvePUT(new Request(`http://localhost/api/v1/alerts/${id}/resolve`, { headers: { Origin: "http://localhost:3000" }, method: "PUT" }), {
       params: Promise.resolve({ id }),
     });
 

@@ -16,7 +16,7 @@ export const authConfig: NextAuthConfig = {
       clientId: process.env.GITHUB_ID,
       clientSecret: process.env.GITHUB_SECRET,
       authorization: { params: { scope: "read:user user:email" } },
-      allowDangerousEmailAccountLinking: true,
+      allowDangerousEmailAccountLinking: false,
       profile: async (profile, tokens) => {
         if (!tokens.access_token) {
           throw new Error("GitHub did not return an access token");

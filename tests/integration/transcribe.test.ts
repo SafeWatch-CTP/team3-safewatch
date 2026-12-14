@@ -20,10 +20,10 @@ describe("voice note transcription route", () => {
   const call = (file: File | null, field = "audio") => {
     const form = new FormData();
     if (file) form.append(field, file);
-    return POST(new Request("http://localhost/api/v1/transcribe", { method: "POST", body: form }));
+    return POST(new Request("http://localhost/api/v1/transcribe", { headers: { Origin: "http://localhost:3000" }, method: "POST", body: form }));
   };
 
-  const signedInAs = (id: string) => authMock.mockResolvedValue({ user: { id } });
+  const signedInAs = (id: string) => authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id } });
 
   beforeAll(async () => {
     process.env.PGLITE_DATA_DIR = "memory://";

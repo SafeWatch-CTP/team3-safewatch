@@ -52,8 +52,7 @@ prefill available profile details.
   the message together. While the request is in flight "Continue to App"
   keeps focus and ignores presses (`aria-disabled`); a server error is
   announced in an alert region that is on the page before its text.
-- GitHub's verified primary email may link to an existing account with the
-  same email. An unverified email never links accounts.
+- A matching email alone cannot link a GitHub identity. Existing links use the provider account ID.
 - The callback validates GitHub's OAuth issuer (`https://github.com/login/oauth`)
   before removing its `iss` parameter for the configured Auth.js OAuth handler;
   any different issuer is rejected.
@@ -103,8 +102,7 @@ prefill available profile details.
 
 - GitHub is the only OAuth provider; alternative providers and
   email/password login are out of scope.
-- Existing accounts link only through an exact match to GitHub's verified
-  primary email.
+- Email collisions without an existing link require separate ownership review.
 - Phone number remains required before dashboard access; OAuth does not mark a
   phone number as verified.
 - Session-derived identity is the sole source of the current user, following

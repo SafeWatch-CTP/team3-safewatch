@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import {
   NoEmergencyContactsError,
@@ -17,6 +18,7 @@ const ENQUEUE_TIMEOUT_MS = 2_000;
 export async function POST(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
 
     let body: unknown;
     try {

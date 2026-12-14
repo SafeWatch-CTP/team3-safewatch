@@ -10,7 +10,7 @@ Who the current user is, and how every server entry learns it.
 - Auth.js v5 with the Prisma adapter stores GitHub accounts and database
   sessions in Postgres.
 - GitHub is the only provider. The app requests `read:user` and `user:email`;
-  account creation and email matching use GitHub's verified primary email.
+  account creation requires GitHub's verified primary email.
 - Identity comes from the session only. The client never supplies a user id.
 - `currentUserId()` returns the session user's id or throws
   `AuthenticationRequiredError`; protected API handlers return 401.
@@ -74,3 +74,24 @@ Who the current user is, and how every server entry learns it.
   development identity stub.
 - [GitHub OAuth and profile completion](auth/github-oauth.md) — sign-in and
   onboarding behavior.
+
+## Dashboard and write access
+
+Dashboard pages and APIs require a nonblank session phone number. Incomplete
+sessions get 401 on dashboard APIs and return via home to signup on pages.
+Only profile completion uses the onboarding exception. Signup offers sign-out.
+Custom writes require Origin equal to the configured public AUTH_URL origin
+(local development defaults to http://localhost:3000). Preserve Origin through
+the proxy. Missing or invalid evidence or production configuration denies writes.
+Auth.js handles its own endpoints.
+
+## Legacy retirement
+
+Registration always returns 410. No email-only linking or password processing.
+Existing hashes remain in place. Before a separate append-only migration,
+inventory legacy and previously linked rows by provenance without exporting
+hashes. Review recovery and field ownership for ambiguous accounts. Confirm
+all writers and rollback versions tolerate null, then clear only password
+values in a reviewed migration. Verify user, link and dependent counts and
+backup retention. Retire Prisma references before a subsequent column drop.
+Never infer phone verification from existing links or a matching email.

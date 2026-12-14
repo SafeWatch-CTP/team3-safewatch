@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const API_DIR = path.resolve(import.meta.dirname, "../../apps/web/app/api");
 
 // Public by design: health is a liveness probe, the Auth.js handler *is* the
-// sign-in flow, and register creates the account a session later identifies.
+// sign-in flow, and retired registration returns a constant 410.
 const PUBLIC_ROUTES = [
   "auth/[...nextauth]/route.ts",
   "health/route.ts",
