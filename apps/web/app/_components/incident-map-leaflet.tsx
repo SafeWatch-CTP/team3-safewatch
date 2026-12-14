@@ -698,7 +698,8 @@ function FacilityPill({
 // Replaces Leaflet's own zoom control so the buttons use the app's surfaces.
 // Rendered inside <MapContainer>, so useMap() reaches the map instance and
 // .leaflet-container's own `position: relative` anchors the absolute layout.
-function MapControls() {
+// onLocated receives the device point, so the user's pin can follow it.
+function MapControls({ onLocated }: { onLocated: (point: Coordinates) => void }) {
   const map = useMap();
   const ref = useRef<HTMLDivElement>(null);
   const [locateError, setLocateError] = useState<string | null>(null);
@@ -716,6 +717,7 @@ function MapControls() {
     setLocateError(null);
     try {
       const { latitude, longitude } = await getDeviceLocation();
+      onLocated({ latitude, longitude });
       flyOrJump(map, [latitude, longitude], RECENTER_ZOOM);
     } catch {
       setLocateError("Your device location isn't available right now.");
@@ -991,7 +993,9 @@ export function IncidentMapLeaflet({
         fadeAnimation={!calm}
         className="incident-map isolate h-full w-full [&_.leaflet-bottom]:mb-24 md:[&_.leaflet-bottom]:mb-0"
       >
-        <MapControls />
+        {/* The pin moves for this visit only; nothing is saved, so a reload
+            puts it back on the saved location (location-on-map.md). */}
+        <MapControls onLocated={setUserPoint} />
         <MapKeyboardAndName labelledBy={labelledBy} describedBy={describedBy} />
         <KeepClearOfOverlays />
         <OpenIncidentGone
