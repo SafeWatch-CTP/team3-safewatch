@@ -37,8 +37,8 @@ doesn't lose anything.
 - `docs/specs/incidents/incident-pin.md`: the pin itself, its colors, its
   category glyphs and its severity badge
 - `packages/domain/src/queries/incidents.ts`: `listMapIncidents`, the 50
-  newest open incidents that have both coordinates, read by the page and the
-  refresh route
+  newest open incidents that have both coordinates, MTA alerts aside, read by
+  the page and the refresh route
 - `apps/web/app/api/v1/incidents/route.ts`: `GET`, the map's refresh read
 - `apps/web/app/_components/incident-map-model.ts`: `toMapIncident`, the
   fields the map receives, shared by the page and `GET`; and
@@ -52,18 +52,21 @@ doesn't lose anything.
   passed in
 - `docs/specs/location/nearby-emergency-services.md`: facility lookup,
   privacy and directions behavior
+- `docs/specs/incidents/mta-alert-layer.md`: the subway-alert layer
 
 ## Behavior
 **Data**
 - Incident pins show the 50 newest open incidents that have both
-  coordinates, newest first: `listMapIncidents()`. The map uses the Feed tab's
-  order, but it leaves out incidents without coordinates first and then takes
-  the newest 50, so the two lists can hold different incidents: the map can
-  pin an older located incident that is past the Feed tab's first 50. A feed
-  incident with no coordinates has no pin, and it never takes one of the 50
-  places. Nearby emergency services are a separate
-  map layer described in
-  [nearby-emergency-services](../location/nearby-emergency-services.md).
+  coordinates, newest first, MTA alerts aside: `listMapIncidents()`. The map
+  uses the Feed tab's order, but it leaves out incidents without coordinates
+  and MTA alerts first and then takes the newest 50, so the two lists can
+  hold different incidents: the map can pin an older located incident that
+  is past the Feed tab's first 50. A feed incident with no coordinates has no
+  pin, and neither it nor an MTA alert ever takes one of the 50 places.
+- Two layers sit beside the incident pins, each off until the user switches
+  it on: nearby emergency services
+  ([nearby-emergency-services](../location/nearby-emergency-services.md))
+  and MTA subway alerts ([mta-alert-layer](./mta-alert-layer.md)).
 - The page sends the client only the fields the map uses: `id`, `title`,
   `status`, `severity`, `category`, `address`, `latitude`, `longitude` and
   `createdAt`, the community-report boolean and a safe public source label.
@@ -77,6 +80,8 @@ doesn't lose anything.
   - an incident that is new since the last read gets a pin;
   - an incident that is gone (resolved, expired, or past the 50 newest
     located incidents) loses its pin;
+  - while the subway-alert layer is on, its pins are refreshed by the same
+    read, under the same rules (see [mta-alert-layer](./mta-alert-layer.md));
   - an incident whose title, status, severity, category, address or
     position changed has its pin and popup updated in place;
   - an unchanged incident keeps the same pin element, so a pin that has
@@ -105,7 +110,8 @@ doesn't lose anything.
   signed-out request answers `401 UNAUTHORIZED`. A failed read answers
   `500 INTERNAL_ERROR`. Errors use the one shape
   `{ error: { code, message } }`, and no raw error reaches the client. The
-  response is never cached.
+  response is never cached. With `mta=1` it also carries the subway-alert
+  layer's list ([mta-alert-layer](./mta-alert-layer.md)).
 
 **The screen**
 - The map is the home screen. It fills the viewport, behind a floating
@@ -138,8 +144,9 @@ doesn't lose anything.
   controls, and the page-column variant it once shared code with has been
   deleted.
 - The map's own zoom and locate controls replace Leaflet's, in the app's
-  navy, down the right-hand side. The facility switch and key sit in the
-  bottom-left corner. Both clear the nav dock.
+  navy, down the right-hand side. The facility switch and key, and the
+  subway-alert switch beside the facility switch, sit in the bottom-left
+  corner. Both clear the nav dock.
 - Under 768px the frame is the phone column. From 768px it fills the
   viewport to the right of the nav rail, and the facility stack and
   attribution drop to the bottom edge, with no dock to clear; see "The page
@@ -256,7 +263,7 @@ doesn't lose anything.
 | Tab | skip link | Moves to the map, which shows a focus ring |
 | Arrow keys | map | Pan the map |
 | `+` / `-` | map | Zoom in or out |
-| Tab | map | Moves through incident pins in feed order, then facility pins by distance, then zoom buttons and attribution |
+| Tab | map | Moves through incident pins in feed order, then subway-alert pins when that layer is on, then facility pins by distance, then zoom buttons and attribution |
 | Enter or Space | facility pill | Switches the facility layer, and reopens the key |
 | Enter or Space | facility key row | Shows or hides that facility type's pins |
 | Enter or Space | pin | Opens the popup and moves focus to its title (Enter on an open pin closes it) |
@@ -309,9 +316,10 @@ with the setting on.
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
-| An active MTA alert has no reliable stop coordinates | It remains in the Feed tab but has no map pin |
-| 50 open MTA alerts without coordinates are newer than an open, located 311 incident | The 311 incident still has its pin; the alerts stay in the Feed tab only |
-| An active MTA alert maps to one known stop | Its pin and popup show its MTA source label |
+| An active MTA alert has no point | It remains in the Feed tab but has no map pin on either layer |
+| 50 open MTA alerts are newer than an open, located 311 incident | The 311 incident still has its pin; the alerts are on the subway-alert layer, or in the Feed tab if they have no point |
+| An active MTA alert has a point; the subway-alert layer is off | No pin |
+| The same alert with the subway-alert layer on | Its pin and popup show its MTA source label |
 | Tab to a pin, press Space | Popup opens; screen reader says the title heading |
 | An ACTIVE incident reported 20 minutes ago | Its popup's small print reads "Active · Reported 20 min ago" |
 | An INVESTIGATING incident reported three days ago | "Investigating · Reported <short date>" |
@@ -358,7 +366,8 @@ with the setting on.
   tests/integration/nearby-emergency-services.test.ts`: provider response
   parsing, result bounds, user scoping and provider failures.
 - `pnpm vitest run tests/integration/incident-list.test.ts`: feed order, and
-  each map item has coordinates; feed-only alerts are excluded.
+  each map item has coordinates; feed-only alerts and MTA alerts are
+  excluded.
 - `pnpm vitest run tests/unit/incident-map-model.test.ts` also covers
   `mergeIncidents`: a new incident is added, a gone one is dropped, a changed
   one is replaced, and an unchanged one is the identical object it was
@@ -370,8 +379,9 @@ with the setting on.
 - `pnpm vitest run tests/integration/map-incidents-route.test.ts`: `GET`
   answers `401` signed out, returns the same ids in the same order as
   `listMapIncidents()`, which is the feed order without location-less
-  incidents, returns no `description`, and still returns an older located
-  incident when 50 newer ones have no coordinates.
+  incidents or MTA alerts, returns no `description`, and still returns an
+  older located incident when 50 newer ones have no coordinates or are MTA
+  alerts.
 - **Refresh drill** (two browsers, signed in as different users, `pnpm dev`
   running):
   1. Leave the map open in browser A. In browser B, file a report. The pin
@@ -413,11 +423,12 @@ with the setting on.
   Upstash and follows the Feed tab's order. Switching to
   `/api/v1/incidents/nearby` around the user's location is a behavior change
   to this spec.
-- **The coordinate filter runs in the query, before the 50-item limit.**
-  Most MTA alerts have no coordinates, and there can be over a hundred open
-  at once. Taking the feed's 50 newest and dropping the location-less ones
-  afterwards let those alerts fill every place and left the map empty while
-  pinnable incidents existed. The map and the Feed tab therefore read
+- **The coordinate and source filters run in the query, before the 50-item
+  limit.** There can be over a hundred open MTA alerts at once. Taking the
+  feed's 50 newest and dropping the location-less ones afterwards let those
+  alerts fill every place and left the map empty while pinnable incidents
+  existed; MTA alerts with points would do the same, so they are left out
+  too and have their own layer. The map and the Feed tab therefore read
   separate queries that share one order and one row shape.
 - The Feed tab is the text alternative for the map, reached by the skip
   link. Information shown only on the map would break that, so a popup shows
@@ -498,6 +509,8 @@ with the setting on.
   see [location-on-map](../location/location-on-map.md).
 - Push-based pin updates (pg_notify/SSE), animating new pins, and a
   "N new incidents" notice: no spec yet.
+- The subway-alert layer, its switch and its query: see
+  [mta-alert-layer](./mta-alert-layer.md).
 - Refreshing facility pins: they load once, when the layer is first switched
   on (see [nearby-emergency-services](../location/nearby-emergency-services.md)).
 - The Feed tab's 60-second refresh: see [incident-feed](./incident-feed.md).

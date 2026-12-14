@@ -94,10 +94,26 @@ reaches the web app.
   ingest time is used. A later update to the same entity refreshes its title,
   description, status and location without creating another incident.
 - The worker caches the official subway static GTFS `stops.txt` for 24 hours.
-  An alert is placed on the map only when exactly one distinct affected stop
-  id resolves to a stop and coordinates. Other alerts are still stored and
-  appear in the feed with no map pin. If the stops archive is unavailable, the
-  alert feed still ingests and those alerts are feed-only.
+  An alert's **candidate stations** are its distinct affected stop ids that
+  resolve to a stop with coordinates. The alert's point, and its `address`
+  (the station's name), come from them:
+  - **One candidate:** that station.
+  - **Several:** the candidate whose name appears first in the alert's
+    English header, read in full before it is cut to the 100-character
+    title (with no header, the first description line). A name matches
+    whole and ignoring case, never as part of a longer word or number: "36
+    St" does not match "136 St". Where two candidates' names match at the
+    same place ("116 St" and "116 St-Columbia University"), the longer one
+    wins. If the first name matched belongs to candidates more than 200m
+    apart, the alert gets no point. Names that appear only in the
+    description are never used.
+  - **None, or none named in the header:** no point. The alert is stored and
+    appears in the Feed tab only.
+- The point is used on the map's subway-alert layer, not among the incident
+  pins: see [mta-alert-layer](./mta-alert-layer.md).
+- If the stops archive is unavailable, the alert feed still ingests and every
+  alert that round has no point. An alert that already has one keeps it
+  until a round with the archive updates it.
 - The safe source label `MTA` appears on the feed card, map popup and detail
   header. The raw source value is not sent to the browser.
 
@@ -133,9 +149,16 @@ reaches the web app.
 | The 311 service times out | Logged; NWS still ingests; next round retries |
 | 311 returns exactly 500 rows | Only those 500 are processed; older ones are picked up only if still within 48 hours of a later round |
 | MTA alert for one known subway stop, during its active period | One `TRAFFIC_HAZARD` / `LOW` incident with the stop's coordinates and an `MTA` label |
-| MTA alert affecting multiple stops | One feed incident with no map pin; no arbitrary point is chosen |
+| MTA alert affecting multiple stops, header "Uptown [D][N][R] trains are running local from 36 St to Atlantic Av-Barclays Ctr" | Point and address at 36 St, the candidate named first |
+| MTA alert affecting stops 59 St-Columbus Circle and 72 St, header "uptown [C] skips 72 St" | Point at 72 St; 59 St-Columbus Circle isn't named |
+| MTA alert whose header names "136 St", with candidates "36 St" and "136 St" | Point at 136 St; "36 St" does not match inside it |
+| MTA alert affecting multiple stops whose header names none of them ("[4] runs every 16 minutes") | Feed only; no point |
+| MTA alert whose header names a station that isn't among its candidates | That name is ignored |
+| MTA alert whose only named station appears in its description ("take the [A] to W 4 St-Wash Sq") | Feed only; no point |
+| MTA alert whose first named station is "Canal St", with two candidate Canal St stations 600m apart | Feed only; no point |
+| MTA bus, LIRR or Metro-North alert | Feed only; its stops are not in the subway list |
 | MTA alert disappears from a successfully fetched feed | Its incident becomes `RESOLVED` |
-| MTA stops archive is unavailable | The alert is still ingested for the feed without coordinates |
+| MTA stops archive is unavailable | A new alert is ingested for the feed without a point; an existing alert keeps the one it has |
 | MTA updates an existing entity | The existing incident's text is refreshed; no duplicate is created and no push is sent |
 | An open "Damaged Tree" incident created 48 hours and 1 second ago | Set to `RESOLVED` on the next round and leaves the Feed |
 | An open 311 incident created 47 hours and 59 minutes ago, still open on 311 | Stays `ACTIVE` |
@@ -151,16 +174,20 @@ reaches the web app.
   second, leaving other sources and already-resolved rows alone, and aging out
   in a round whose 311 request fails.
 - `pnpm vitest run tests/unit/mta-ingestion.test.ts` covers the GTFS-Realtime
-  alert parser, active-period boundaries, stop-coordinate mapping and the
-  feed-only fallback.
+  alert parser, active-period boundaries, stop-coordinate mapping, the
+  feed-only fallback, and choosing among several stations: first named
+  wins, whole-name matching, the longer name at one place, header only,
+  candidates 200m apart, and no point when none is named.
 - Production, after a deploy: once the next scheduled worker run has
   finished, no open `nyc311` incident is older than 48 hours, and the Feed
   shows no "Live" 311 card older than two days.
 - Manual: `pnpm dev`, wait one round, open `/incident_feed` and confirm cards
   with `source` `nyc311` (check with `pnpm prisma studio` or the incident
-  detail page) and `MTA` labels appear; a stop-specific MTA alert also has a
-  map pin, while a route-wide MTA alert has no pin. Restart the worker and
-  confirm the count does not grow.
+  detail page) and `MTA` labels appear. With the map's subway-alert layer on,
+  an MTA alert that names one of its stations in its header has a pin at
+  that station, its feed card shows the station as its address, and a
+  line-wide alert ("[4] runs every 16 minutes") has none. Restart the worker
+  and confirm the count does not grow.
 
 ## Constraints & decisions
 - NWS, NYC 311 and MTA's GTFS-Realtime feeds need no API key. NYC's fire and
@@ -194,6 +221,19 @@ reaches the web app.
   again to reopen it. 311 is queried in New York local time, which repeats an
   hour when daylight saving ends, so a round never ages out a request it just
   fetched.
+- **An MTA alert is pinned at the station its header names first, among its
+  own affected stations.** The feed already lists the stations an alert
+  affects, often a whole stretch of line; the header says which one it is
+  about. Matching only the alert's own stations makes a name that several
+  stations share ("125 St") unambiguous without a geocoder, and the header
+  rather than the description, because descriptions name the stations to
+  use instead ("take the [A] to W 4 St"). The middle of the stretch is never
+  used: it can fall between stations or in the river, and a wrong point on a
+  safety map is worse than none.
+- Names match exactly, so a header that abbreviates a station ("59 St-Columbus
+  Cir" for "59 St-Columbus Circle") doesn't match it, and the alert may stay
+  feed-only. A list of the feed's abbreviations would recover these; no spec
+  yet.
 - NWS is queried for the whole state, so alerts far from New York City (for
   example the Adirondacks) appear in the Feed; the Feed has no region filter
   yet. NWS alerts are zone-based and rarely carry a polygon, so the pin is the
@@ -203,6 +243,10 @@ reaches the web app.
 - Live dispatch audio (`apps/worker/src/scanner.ts`): not built yet.
 - Other cities or sources: only New York City.
 - Reverse-geocoding NWS alerts that have no address.
+- Points for MTA bus, LIRR and Metro-North alerts: their text names streets
+  and stops that aren't in the subway list. No spec yet.
+- Reading a location out of free text with a geocoder or a language model:
+  no spec. The station match above uses only the feed's own data.
 - Asking 311 for the current status of requests older than 48 hours.
 - Filtering the feed by source: the Feed filters by category only, see
   [incident-feed.md](incident-feed.md).

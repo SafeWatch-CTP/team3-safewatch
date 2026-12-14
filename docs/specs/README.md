@@ -62,6 +62,7 @@ feature spec at the top level. The rest are grouped by domain.
 - [incident-feed](incidents/incident-feed.md): browse, filter and open recent incidents in the Feed tab
 - [nearby-and-detail](incidents/nearby-and-detail.md): incidents near you, and one incident's details
 - [public-feed-ingestion](incidents/public-feed-ingestion.md): NWS alerts and NYC 311 reports become incidents automatically
+- [mta-alert-layer](incidents/mta-alert-layer.md): MTA subway alerts on a map layer the user switches on
 - [self-report](incidents/self-report.md): a signed-in user reports an incident
 - [community-report-label](incidents/community-report-label.md): resident reports are labelled "Community report"
 - [still-there](incidents/still-there.md): people nearby confirm a report, and unconfirmed reports expire
