@@ -26,6 +26,7 @@
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { createEmergencyContact, CreateEmergencyContactSchema, listEmergencyContacts } from "@project/domain";
 import { log } from "@project/log";
+import { issueField } from "./validation-field";
 
 export const dynamic = "force-dynamic";
 
@@ -59,11 +60,15 @@ export async function POST(request: Request) {
     const parsed = CreateEmergencyContactSchema.safeParse(body);
 
     if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issueField(issue);
       return Response.json(
         {
           error: {
             code: "VALIDATION_ERROR",
-            message: parsed.error.issues[0]?.message ?? "Invalid contact payload.",
+            message: issue?.message ?? "Invalid contact payload.",
+            // ADR-0024: names the body field the message is about.
+            ...(field && { field }),
           },
         },
         { status: 400 }
