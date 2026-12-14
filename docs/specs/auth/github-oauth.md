@@ -25,8 +25,10 @@ prefill available profile details.
 - A user with a phone number on file proceeds to the main dashboard. A new user
   or returning user without a phone number is sent to `/signup` to complete
   their profile before accessing the dashboard.
-- Signed-in users can sign out from the Contacts tab (a "Log out" button under
-  the contact list) and from `/signup`; signing out invalidates the Auth.js
+- Signed-in users can sign out from the nav rail (a "Log out" row at its
+  foot, from 768px up), from the Contacts tab (a "Log out" button under the
+  contact list, which is where a phone signs out, since the dock has no room
+  for a sixth item), and from `/signup`. Signing out invalidates the Auth.js
   session and returns them to the landing page. The home map carries no
   sign-out control.
 - `/signup` scrolls when its card is taller than the screen (a phone held
@@ -89,6 +91,9 @@ prefill available profile details.
   session cookie is stored and the correct destination is reached.
 - Deny authorization at GitHub and confirm the landing page shows a clear
   cancellation notice without exposing callback details.
+- At 1280px wide, tab through the nav rail and confirm "Log out" is the last
+  stop after SOS, shows a focus ring, and ends the session on Enter. Narrow to
+  640px and confirm the row is gone and the Contacts tab still carries one.
 - Open `/signup` in a 568×320 viewport (a small phone held sideways) and at
   200% zoom: scroll to the bottom and confirm "Continue to App" sits fully
   above the nav dock, and scroll to the top and confirm the heading is not

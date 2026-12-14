@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import {JetBrains_Mono, Sora} from "next/font/google";
 import "./globals.css";
 import {BottomNav} from "@/components/bottom-nav";
+import {LogoutButton} from "./_components/logout-button";
 
 const jetbrains = JetBrains_Mono({subsets: ["latin"], variable: "--font-jetbrains"});
 const sora = Sora({subsets: ["latin"], variable: "--font-sora"});
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`bg-white ${jetbrains.variable} ${sora.variable}`}>
       <body className="mx-auto max-w-phone min-h-dvh px-4 pt-10 pb-24 md:max-w-none md:pl-48 md:pr-8 md:pb-10 font-sans text-fg antialiased bg-white font-normal">
         {children}
-        <BottomNav />
+        <BottomNav logout={<LogoutButton variant="nav" />} />
       </body>
     </html>
   );

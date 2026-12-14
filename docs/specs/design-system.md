@@ -194,6 +194,12 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   the same at every width. On the phone, SOS sits visually in the middle of
   the dock but is reached last by Tab. That predates this layout and is not
   repeated on the rail, where SOS is last both on screen and in Tab order.
+- **The rail carries one thing the dock does not: sign-out**, a row under a
+  hairline at its foot, below SOS. The dock is a five-column grid with SOS
+  in the middle and no sixth slot, so a phone signs out from the contacts
+  screen instead. Sign-out is a server action, so the layout renders the
+  control and the nav, a client component, is only given somewhere to put
+  it.
 - **The shell does not cap the content; each screen does.** Reading screens
   cap at `max-w-3xl` (768px) from 768px up: alerts and incident detail. A row
   of text stretched to 1152px is too long to read. The incident feed caps at

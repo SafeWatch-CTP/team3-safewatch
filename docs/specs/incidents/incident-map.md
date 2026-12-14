@@ -110,7 +110,7 @@ doesn't lose anything.
 **The screen**
 - The map is the home screen. It fills the viewport, behind a floating
   layer that holds the location bar, the map controls, the facility key and
-  its switch. Sign-out is on the Contacts tab, not here. There is no page scroll and no feed on this
+  its switch. Sign-out is in the nav, and on the Contacts tab, not here. There is no page scroll and no feed on this
   screen; the feed lives in the Feed tab.
 - Because the map is a picture, the screen carries a screen-reader-only
   heading ("Active incidents map") and a summary naming how many incidents
