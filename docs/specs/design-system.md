@@ -270,8 +270,14 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   `globals.css` paints every `aria-pressed="true"`, `aria-current` and checked
   switch in the system `Highlight`, so a selected chip, the current tab or
   an "on" switch still reads as selected. A control whose only edge is a ring
-  or a fill carries a transparent border, which forced colours draw; `Icon`
-  opts out of forced colours so its mask stays painted in the text colour.
+  or a fill carries a transparent border, which forced colours draw (or a
+  `forced-colors:border-2` that exists only there, as on sign-in and SOS);
+  `Icon` opts out of forced colours so its mask stays painted in the text
+  colour.
+- **Every page has one `<h1>`, then `<h2>`s.** The map's popups, facility
+  key and status card are `<h2>`s under the page's hidden "Active incidents
+  map". A missing page renders the app's own `not-found.tsx` ("Page not
+  found · SafeWatch"), not Next's default.
 - **Press areas are at least 44 × 44px.** `size-11` / `min-h-11` on the
   control, or an invisible `after:` margin around a smaller visual (the
   phone's Edit pill, the map popup's close disc) where the design wants the

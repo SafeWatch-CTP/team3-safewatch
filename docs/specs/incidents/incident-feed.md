@@ -100,7 +100,9 @@ sent to the landing page.
 - A public source label appears when the incident has one (currently `MTA`);
   raw source values are never sent to the page. The whole card is a link to the detail
   view, and carries the selected category so the detail's back link can
-  restore it.
+  restore it. The link is named by the title, the category line and the
+  severity ("High severity"), and described by the address, so a screen
+  reader does not read the whole description as the link's name.
 - A card's footer adds two lines only when they are true: "N reports" when the
   incident has that many updates, and "Updated <relative time>" when
   `updatedAt` is at least a minute past `createdAt`. An incident with neither
@@ -155,6 +157,10 @@ sent to the landing page.
 - **Empty.** With no incidents at all: "No active incidents right now" and a
   "Check again" button. With a category selected and none matching: "No
   <category> incidents right now" and a "Show all" link.
+- When a press removes the control that had focus ("Check again" finding
+  incidents, Load more coming back with an empty last page, a retry that
+  leaves no more pages), focus moves to the count line ("12 incidents ·
+  Newest first").
 - **Loading and error.** The list streams in behind a skeleton the size of a
   few cards. If the read fails, only the list region is replaced by the retry
   card "Couldn't load the incident feed" with "Try again"; the header, filter

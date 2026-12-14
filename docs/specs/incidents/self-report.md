@@ -13,7 +13,7 @@ Every incident comes from NWS or 311; a person standing in front of a hazard the
 - packages/domain/src/queries/incidents.ts: createSelfReport, which writes the row and indexes its coordinates.
 - apps/web/app/api/v1/incidents/route.ts: POST, the only way a report enters the system.
 - apps/web/app/_components/report-request.ts: the browser's POST, and the message shown for each status it can get back.
-- apps/web/app/_components/report-form.tsx: the type tiles, title, severity, description, the
+- apps/web/app/_components/report-form.tsx: the type tiles, title, severity, description (visibly labelled "Details (optional)"), the
   client-side title check and the error line. Carries the voice button described in
   [voice-report](voice-report.md).
 - apps/web/app/_components/report-fab.tsx: the round report control and the sheet it opens.

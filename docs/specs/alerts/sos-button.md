@@ -19,8 +19,8 @@ A user in danger needs one reachable control that tells every person on their em
 ### The tile
 - The dial's fourth tile reads `Alert contacts` and is a button. It no longer navigates; the contacts page stays reachable from the bottom nav ([contact-management](../contact-management.md)).
 - Sending is three of the tile's six states: **idle**, **armed**, **sending**. The other three belong to resolving an SOS once one is active ([sos-resolve](sos-resolve.md)).
-- A first activation arms it: the tile reads `Tap again to send` and returns to idle after `ARM_TIMEOUT_MS` (4 seconds) with nothing sent. A single stray press never alerts anyone.
-- A second activation while armed sends. The tile reads `Sending…` and is disabled until the request settles, so a double tap cannot start two requests.
+- A first activation arms it: the tile reads `Tap again to send` and returns to idle after `ARM_TIMEOUT_MS` (4 seconds) with nothing sent. A single stray press never alerts anyone. A screen reader also hears "Armed. Tap again within 4 seconds to send your SOS." when it arms and "SOS not sent." when it disarms on its own, from a hidden status line: renaming the focused tile alone is not always spoken.
+- A second activation while armed sends. The tile reads `Sending…` and ignores presses (`aria-disabled`, so it keeps focus) until the request settles, so a double tap cannot start two requests.
 - Sending asks the browser for the device location first, then POSTs those coordinates to `/api/v1/alerts`. No message is sent; the body is the coordinates only.
 - The outcome is written into the dial as one line of text, in an `aria-live="polite"` region so a screen reader announces it: the number
   of contacts alerted on success, or a specific reason on failure. The dial stays open; only `Cancel` closes it.

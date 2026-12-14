@@ -39,6 +39,9 @@ prefill available profile details.
 - `/signup` is available only to signed-in users who still need a phone number.
   The form is prefilled with the GitHub name when available and updates the
   session user's name and phone through `PATCH /api/user/profile`.
+- Both fields are marked required (`aria-required`, and a visible "* Required"
+  line explains the mark) and carry `autocomplete` (`name`, `tel`), so a
+  browser or password manager can fill them.
 - Profile completion validates the name and phone number, updates only the
   session user, and never accepts a user id from the client. A phone number
   already belonging to another account returns 409 without changing either
