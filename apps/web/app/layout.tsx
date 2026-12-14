@@ -14,6 +14,7 @@ const sora = Sora({subsets: ["latin"], variable: "--font-sora"});
 export const metadata: Metadata = {
   title: { default: "SafeWatch", template: "%s · SafeWatch" },
   description: "Stay connected to local safety alerts and emergency support.",
+  icons: { icon: "/icon.svg" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

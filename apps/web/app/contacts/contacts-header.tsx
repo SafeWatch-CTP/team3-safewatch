@@ -51,9 +51,12 @@ export function ContactsHeader({editMode, onEdit, editButton}: {
                 centers on a 34px line of "Safety Circle". */}
             <div className="mt-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h1 className="font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-fg lg:text-[40px]">
-                        Safety Circle<span className="text-accent">.</span>
-                    </h1>
+                    <h1 className="inline-flex items-center gap-2.5 whitespace-nowrap font-display text-[26px] font-extrabold leading-[1.05] tracking-tight text-fg sm:text-[32px] lg:text-[40px]">
+                          <img src="/logo.svg" alt="" aria-hidden="true" width={28} height={28} className="size-7 shrink-0 rounded-lg" />
+                          <span>
+                              Safety Circle<span className="text-accent">.</span>
+                          </span>
+                      </h1>
                     <p className="mt-1 text-sm text-muted lg:text-base">A little circle. A lot of peace of mind.</p>
                 </div>
 

@@ -203,8 +203,11 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   the same at every width. On the phone, SOS sits visually in the middle of
   the dock but is reached last by Tab. That predates this layout and is not
   repeated on the rail, where SOS is last both on screen and in Tab order.
-- **The rail carries one thing the dock does not: sign-out**, a row under a
-  hairline at its foot, below SOS. The dock is a five-column grid with SOS
+- **The rail carries two things the dock does not: the brand mark and sign-out.**
+    At the top of the rail (768px and up), above the tabs, sits the 32px
+    SafeWatch logo (`/logo.svg`) paired with the wordmark inside a link to `/`
+    whose accessible name is `"SafeWatch home"`. The phone dock has no logo.
+    At the foot of the rail, below SOS, sits sign-out under a hairline. The dock is a five-column grid with SOS
   in the middle and no sixth slot, so a phone signs out from the contacts
   screen instead. Sign-out is a server action, so the layout renders the
   control and the nav, a client component, is only given somewhere to put
@@ -227,7 +230,15 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   rounded.
 - **No horizontal scrolling from 360px up, on any screen.** A fixed-width
   element wider than 328px (360px minus the gutters) is a defect.
-- **Every screen names itself in its title**, as `<Screen> · SafeWatch`:
+- **Screen titles carry the decorative brand mark.** Incident Feed, Alerts
+    Feed, and Safety Circle (both "Safety Circle" and the "New Contact" sheet
+    title) place `/logo.svg` at 28 × 28px (`size-7`, `rounded-lg`, `gap-2.5`)
+    in front of the heading text, inline and vertically centered so every title
+    still fits on one line at 390px without clipping. The image is decorative
+    (`alt=""` and `aria-hidden="true"`) so screen readers announce each title
+    unchanged. The browser tab uses the square mark at `apps/web/app/icon.svg`
+    (mirrored at `apps/web/public/icon.svg`).
+    - **Every screen names itself in its title**, as `<Screen> · SafeWatch`:
   `Map`, `Incident feed`, `Incident details`, `Alerts`, `Contacts` and
   `Complete your profile`. The signed-out landing page is plain
   `SafeWatch`. Screen readers announce the title on each navigation, so a
