@@ -57,7 +57,7 @@ export default async function Home({
         >
           <button
             type="submit"
-            className="w-full rounded-lg bg-accent px-5 py-3 font-semibold text-white transition hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="w-full rounded-lg bg-accent px-5 py-3 font-semibold text-white transition hover:bg-accent-strong forced-colors:border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Continue with GitHub
           </button>

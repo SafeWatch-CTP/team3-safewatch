@@ -453,3 +453,11 @@ dialog[open].coachmark {
 }
 
 .incident-map .map-blurb__link:hover { text-decoration: underline; }
+
+/* The link stays 24px tall in the card; its press area is 44px. */
+.incident-map .map-blurb__link { position: relative; }
+.incident-map .map-blurb__link::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}

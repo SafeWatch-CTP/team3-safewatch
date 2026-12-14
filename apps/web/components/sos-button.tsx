@@ -77,10 +77,17 @@ const services: {label: string; icon: ReactNode; href: string; aria: string; ton
 // inward from the dial's rounded-3xl.
 const TILE_SHELL = "flex aspect-square w-full animate-pop-in flex-col items-center justify-center gap-2 rounded-2xl border-2 p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-transform active:scale-95";
 
+// Said when the tile arms and when it disarms on its own (sos-button.md).
+const ARMED_NOTICE = `Armed. Tap again within ${ARM_TIMEOUT_MS / 1000} seconds to send your SOS.`;
+const DISARMED_NOTICE = "SOS not sent.";
+
 export function SosButton() {
     const [open, setOpen] = useState(false);
     const [tile, setTile] = useState<SosTileState>("idle");
     const [status, setStatus] = useState<string | null>(null);
+    // Arming only renames the focused tile, and VoiceOver on iOS does not
+    // always speak a focused control's new name; this line says it instead.
+    const [armNotice, setArmNotice] = useState("");
     // The SOS this tile would resolve, from the send that raised it or from
     // the lookup on open.
     const [activeId, setActiveId] = useState<string | null>(null);
@@ -116,6 +123,7 @@ export function SosButton() {
     useEffect(() => {
         standDown();
         setStatus(null);
+        setArmNotice("");
         setActiveId(null);
 
         if (!open) {
@@ -147,12 +155,17 @@ export function SosButton() {
             if (next === "armed") {
                 setStatus(null);
                 setTile("armed");
-                armTimer.current = setTimeout(() => setTile("idle"), ARM_TIMEOUT_MS);
+                setArmNotice(ARMED_NOTICE);
+                armTimer.current = setTimeout(() => {
+                    setTile("idle");
+                    setArmNotice(DISARMED_NOTICE);
+                }, ARM_TIMEOUT_MS);
             }
             return;
         }
 
         standDown();
+        setArmNotice("");
         setTile(next);
         await (action === "send" ? send() : markSafe());
     }
@@ -214,7 +227,7 @@ export function SosButton() {
                 onClick={() => setOpen(!open)}
                 aria-haspopup="dialog"
                 aria-label="SOS: emergency options"
-                className="relative z-10 size-[60px] md:size-20 md:text-base rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white bg-[radial-gradient(circle_at_50%_25%,var(--color-sos-hot),var(--color-danger)_65%,var(--color-sos-shade))] font-display text-sm font-extrabold tracking-wide text-white ring-2 ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),inset_0_-2px_6px_rgba(127,29,29,0.35),0_0_16px_rgba(220,38,38,0.35),0_4px_10px_rgba(16,48,127,0.45)] transition-transform active:scale-95"
+                className="relative z-10 size-[60px] forced-colors:border-2 md:size-20 md:text-base rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white bg-[radial-gradient(circle_at_50%_25%,var(--color-sos-hot),var(--color-danger)_65%,var(--color-sos-shade))] font-display text-sm font-extrabold tracking-wide text-white ring-2 ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),inset_0_-2px_6px_rgba(127,29,29,0.35),0_0_16px_rgba(220,38,38,0.35),0_4px_10px_rgba(16,48,127,0.45)] transition-transform active:scale-95"
             >SOS</button>
 
             <dialog
@@ -273,6 +286,7 @@ export function SosButton() {
                         <p role="status" aria-live="polite" className="w-full px-2 text-center text-[13px] font-semibold text-fg/80 not-empty:mt-2">
                             {status}
                         </p>
+                        <p role="status" className="sr-only">{armNotice}</p>
                     </div>
 
                     <button

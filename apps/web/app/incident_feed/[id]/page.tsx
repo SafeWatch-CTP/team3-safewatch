@@ -137,7 +137,8 @@ export default async function IncidentDetailPage({
               href={directionsHref}
               target="_blank"
               rel="noreferrer"
-              className="flex shrink-0 items-center gap-1 rounded-full bg-fg px-3 py-1.5 text-xs font-semibold text-white"
+              aria-label="Go: directions in Google Maps, opens in a new tab"
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-fg px-4 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Navigation className="h-3.5 w-3.5" aria-hidden /> Go
             </a>

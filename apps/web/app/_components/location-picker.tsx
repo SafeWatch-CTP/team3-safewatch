@@ -45,7 +45,7 @@ const GLASS =
 const BAR = `flex items-center gap-1 rounded-full py-1 pl-3 pr-1 ${GLASS} has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-accent`;
 const NOTE = `rounded-2xl px-3 py-2 text-sm ${GLASS}`;
 const PRIMARY_BUTTON =
-  `rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 ${FOCUS}`;
+  `min-h-11 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 ${FOCUS}`;
 // 44px target, per the design system's note that the app doesn't guarantee
 // this yet; new controls shouldn't add to that debt.
 const ICON_BUTTON =

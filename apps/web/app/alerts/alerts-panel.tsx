@@ -102,7 +102,7 @@ export function AlertsPanel({alerts, now}: {alerts: AlertFeedItem[]; now: Date})
                 <button
                     type="button"
                     onClick={showMore}
-                    className="w-full rounded-full border border-accent/15 bg-accent/10 px-4 py-2.5 text-sm font-medium text-accent transition-colors hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="w-full rounded-full border border-accent/15 bg-accent/10 min-h-11 px-4 py-2.5 text-sm font-medium text-accent-strong transition-colors hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                     Show {Math.min(remaining, PAGE_SIZE)} more
                 </button>

@@ -44,7 +44,10 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
     function closeSheet(result: string) {
         setSheet(null);
         setEditMode(false);
-        setAnnouncement(result);
+        // Cleared first: a second "Contact saved" is the same text, and a
+        // live region only speaks when its contents change.
+        setAnnouncement('');
+        window.setTimeout(() => setAnnouncement(result), 50);
         focusEdit.current = true;
     }
 
@@ -120,8 +123,12 @@ export function ContactsToggle({contacts, footer}: {contacts: Contact[]; footer?
                     side by side, the circle to the left and the people to the
                     right. The circle card fills the panel's height; the
                     people card stops after its footer and scrolls its rows
-                    inside itself. */}
-                <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-6 lg:overflow-hidden [@media(max-height:30rem)]:flex-none! [@media(max-height:30rem)]:overflow-visible!">
+                    inside itself.
+
+                    -mx-1 px-1 pb-1: a scroller clips what overflows it, and
+                    the full-width Log out and "Grow your circle" draw their
+                    focus outline 4px outside themselves. */}
+                <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1 lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-6 lg:overflow-hidden [@media(max-height:30rem)]:flex-none! [@media(max-height:30rem)]:overflow-visible!">
                     {/* Hidden in edit mode: that mode is for working through
                         the rows you have, not adding another. With no contacts
                         there is no ring to put the button in, so it stands on

@@ -274,9 +274,15 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
 
+      {/* A visible label, like the title's: a placeholder-only field loses
+          its only label as soon as it is typed in or transcribed into. */}
+      <div>
+        <label htmlFor="report-description" className="mb-1.5 block text-xs font-semibold text-muted">
+          Details (optional)
+        </label>
       <textarea
-        aria-label="Report description (optional)"
-        placeholder="Describe what you see (optional)"
+        id="report-description"
+        placeholder="Describe what you see"
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         maxLength={200}
@@ -284,6 +290,7 @@ export function ReportForm({ onDone }: { onDone: () => void }) {
         aria-describedby={errorId}
         className="min-h-[84px] w-full resize-y rounded-[14px] border border-border bg-tint/35 p-4 text-[15px] leading-relaxed text-fg transition-colors placeholder:text-muted hover:border-accent/25 focus:border-accent/40 focus:bg-tint/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
       />
+      </div>
 
       <VoiceNoteButton disabled={busy} onAudioReady={receiveAudio} onError={setError} />
 

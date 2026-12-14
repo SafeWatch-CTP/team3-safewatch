@@ -377,9 +377,9 @@ function PopupBody({ incident, isOpen }: { incident: MapIncident; isOpen: boolea
             )}
             {incident.isCommunityReport && <CommunityReportLabel className="ml-1.5 text-[10px]" />}
           </p>
-          <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">
+          <h2 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">
             {incident.title}
-          </h3>
+          </h2>
           <p className="map-blurb__subtitle">
             {statusLabel(incident.status)}
             {reportedAt && (
@@ -432,7 +432,7 @@ function FacilityPopupBody({
           <FacilityGlyph kind={facility.kind} size={20} />
         </span>
         <div className="map-blurb__heading">
-          <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">{title}</h3>
+          <h2 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">{title}</h2>
           <p className="map-blurb__subtitle">{label}</p>
         </div>
       </div>
@@ -472,13 +472,13 @@ function UserPopupBody({
 
   return (
     <div className="space-y-2 text-sm">
-      <h3
+      <h2
         ref={titleRef}
         tabIndex={-1}
         className="incident-popup__title text-base font-semibold text-fg"
       >
         {USER_PIN.label}
-      </h3>
+      </h2>
       <p className="text-muted">
         {point.latitude}, {point.longitude}
       </p>
@@ -582,7 +582,7 @@ function FacilityKey({
 }) {
   return (
     <div className="relative w-fit rounded-3xl border border-border bg-surface py-4 pl-5 pr-14 text-fg shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
-      <h3 className="text-base font-semibold">Facility key</h3>
+      <h2 className="text-base font-semibold">Facility key</h2>
       <button
         type="button"
         onClick={onClose}
@@ -766,7 +766,7 @@ function FacilityStatus({
       ref={card}
       tabIndex={-1}
       className="w-fit max-w-[18rem] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent  border border-border bg-surface px-4 py-3 text-xs text-muted shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
-      <h3 className="sr-only">Emergency services in New York City</h3>
+      <h2 className="sr-only">Emergency services in New York City</h2>
 
       {visible.status === "loading" && <p>Loading emergency services…</p>}
 

@@ -77,13 +77,13 @@ export default async function IncidentsPage({
             maxLength={100}
             defaultValue={search.success ? q : typeof params.q === "string" ? params.q.slice(0, 100) : ""}
             placeholder="Search incidents"
-            className="min-w-0 flex-1 rounded-xl border border-border bg-white px-4 py-3 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="min-w-0 flex-1 rounded-xl border border-muted/70 bg-white px-4 py-3 text-fg placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           />
           <button type="submit" className="rounded-xl bg-accent px-4 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             Search
           </button>
           {q && (
-            <Link href={feedHref(category)} className="self-center rounded-lg px-2 py-2 text-sm font-semibold text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <Link href={feedHref(category)} className="inline-flex min-h-11 items-center self-center rounded-lg px-2 text-sm font-semibold text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
               Clear search
             </Link>
           )}

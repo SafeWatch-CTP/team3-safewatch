@@ -99,12 +99,24 @@ export function IncidentFeedCards({
   // be gone (no more pages), and the new cards are what the user asked for.
   const list = useRef<HTMLUListElement>(null);
   const focusFrom = useRef<number | null>(null);
+  // Set by a press that may remove its own button: "Check again" when it
+  // finds incidents, Load more when the last page comes back empty, a retry
+  // that leaves no more pages. If focus has fallen to the page once the new
+  // list renders, the count line takes it.
+  const rescue = useRef(false);
 
   useEffect(() => {
-    if (focusFrom.current === null) return;
-    const card = list.current?.children[focusFrom.current]?.querySelector("a");
-    focusFrom.current = null;
-    card?.focus();
+    if (focusFrom.current !== null) {
+      const card = list.current?.children[focusFrom.current]?.querySelector("a");
+      focusFrom.current = null;
+      rescue.current = false;
+      card?.focus();
+      return;
+    }
+    if (!rescue.current) return;
+    rescue.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) document.getElementById(FEED_COUNT_ID)?.focus();
   }, [page]);
 
   useEffect(() => {
@@ -140,6 +152,7 @@ export function IncidentFeedCards({
 
   const loadMore = async () => {
     if (!page.next || loading) return;
+    rescue.current = true;
     const controller = new AbortController();
     request.current = controller;
     setLoading(true);
@@ -166,8 +179,13 @@ export function IncidentFeedCards({
   const incidents = page.incidents;
 
   if (incidents.length === 0) {
+    // "Check again" goes with this card when it finds incidents.
     return (
-      <div className="space-y-3 rounded-2xl border border-white/70 bg-surface/70 p-6 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(47,85,232,0.08)] backdrop-blur-md">
+      <div
+        onClickCapture={() => {
+          rescue.current = true;
+        }}
+        className="space-y-3 rounded-2xl border border-white/70 bg-surface/70 p-6 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(47,85,232,0.08)] backdrop-blur-md">
         <Announce
           text={
             q
@@ -180,7 +198,7 @@ export function IncidentFeedCards({
         {q ? (
           <>
             <p className="text-muted">No incidents match your search.</p>
-            <Link href={feedHref(category)} className="inline-block rounded-lg px-3 py-1.5 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <Link href={feedHref(category)} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
               Clear search
             </Link>
           </>
@@ -189,7 +207,7 @@ export function IncidentFeedCards({
             <p className="text-muted">No {categoryLabel(category)} incidents right now.</p>
             <Link
               href="/incident_feed"
-              className="inline-block rounded-lg px-3 py-1.5 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Show all
             </Link>
@@ -221,11 +239,18 @@ export function IncidentFeedCards({
           const art = categoryArt(incident.category);
           const severity = String(incident.severity).toUpperCase();
           const edited = incident.updatedAt.getTime() - incident.createdAt.getTime() >= UPDATE_GAP_MS;
+          // The whole card is the link, so without these its name would be
+          // every word on it, the full description included. It is named by
+          // the title, the category line and the severity, and described by
+          // the address.
+          const cardId = `incident-card-${incident.id}`;
 
           return (
             <li key={incident.id}>
               <Link
                 href={`/incident_feed/${incident.id}${query}`}
+                aria-labelledby={`${cardId}-title ${cardId}-meta ${cardId}-severity`}
+                aria-describedby={`${cardId}-address`}
                 className="block rounded-[20px] border border-[#E8E8ED] bg-white p-4 lg:h-full shadow-[0_2px_8px_rgba(16,24,64,0.06)] transition hover:border-[#C9D2F5] hover:shadow-[0_6px_18px_rgba(59,91,219,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB]"
               >
                 <div className="flex gap-3">
@@ -241,7 +266,10 @@ export function IncidentFeedCards({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-muted">
+                      <p
+                        id={`${cardId}-meta`}
+                        className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-muted"
+                      >
                         <span className="h-2 w-2 rounded-full bg-[#E03E2D]" />
                         <span className="text-[#DB3220]">Live</span>
                         <span aria-hidden="true">·</span>
@@ -256,15 +284,17 @@ export function IncidentFeedCards({
                         )}
                       </p>
                       <span
+                        id={`${cardId}-severity`}
                         className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.04em] ${
                           SEVERITY_STYLE[severity] ?? SEVERITY_STYLE.LOW
                         }`}
                       >
                         {SEVERITY_LABELS[incident.severity] ?? incident.severity}
+                        <span className="sr-only"> severity</span>
                       </span>
                     </div>
 
-                    <h2 className="mt-1.5 text-[17px] font-bold leading-[1.28] tracking-[-0.01em] text-[#1A1A1C]">
+                    <h2 id={`${cardId}-title`} className="mt-1.5 text-[17px] font-bold leading-[1.28] tracking-[-0.01em] text-[#1A1A1C]">
                       {incident.title}
                     </h2>
                   </div>
@@ -276,7 +306,7 @@ export function IncidentFeedCards({
                   </p>
                 )}
 
-                <p className="mt-3 flex items-center gap-1.5 text-[13px] text-muted">
+                <p id={`${cardId}-address`} className="mt-3 flex items-center gap-1.5 text-[13px] text-muted">
                   <PinIcon />
                   <span className="min-w-0 truncate">{incident.address ?? "Location unavailable"}</span>
                 </p>
@@ -332,7 +362,14 @@ export function IncidentFeedCards({
       {(page.next || error === "refresh") && (
         <button
           type="button"
-          onClick={error === "refresh" ? () => router.refresh() : loadMore}
+          onClick={
+            error === "refresh"
+              ? () => {
+                  rescue.current = true;
+                  router.refresh();
+                }
+              : loadMore
+          }
           aria-disabled={loading || undefined}
           className="w-full rounded-xl border border-border bg-white px-4 py-3 font-semibold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-60"
         >
@@ -343,10 +380,17 @@ export function IncidentFeedCards({
   );
 }
 
+// Where focus goes when the control that held it leaves (see `rescue`).
+const FEED_COUNT_ID = "feed-count";
+
 function FeedCountBar({ count, filtered, q }: { count: number; filtered: boolean; q?: string }) {
   return (
     <div className="-mx-3 flex items-center justify-between border-y border-[#E4E7F4] bg-[#F6F7FD] px-4 py-2">
-      <span className="text-[15px] font-semibold text-[#374151]">
+      <span
+        id={FEED_COUNT_ID}
+        tabIndex={-1}
+        className="rounded text-[15px] font-semibold text-[#374151] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
         {count} incident{count === 1 ? "" : "s"} · Newest first
       </span>
       <Link
