@@ -30,7 +30,7 @@ async function makeClient(): Promise<PrismaClient> {
   // The server or the network can close the idle connection; pg drops it and
   // the next query opens a new one. Logged so a run of these is visible.
   const onPoolError = (error: Error) => log.warn({ err: error }, "db-idle-connection-error");
-  return new PrismaClient({ adapter: new PrismaPg(pool, { onPoolError }) });
+  return new PrismaClient({ adapter: new PrismaPg(pool, { onPoolError, disposeExternalPool: true }) });
 }
 
 // Next.js hot-reloads modules in dev; the global stops us opening a new

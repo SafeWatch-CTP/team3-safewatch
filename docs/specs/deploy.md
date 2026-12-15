@@ -88,7 +88,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   poll). It is shorter than the roughly 4 minutes after which Azure's outbound
   NAT drops an idle flow without telling either end. An idle connection the
   server or network closes is logged as `db-idle-connection-error`, and the
-  next query opens a new one.
+  next query opens a new one. An explicit `$disconnect()` closes the pool, so
+  the one-shot worker execution and seed command exit instead of waiting for
+  the idle timeout.
 
 ## Error states
 
