@@ -1,6 +1,6 @@
 // Root layout for the Next.js app. Wraps every page with the HTML shell and
 // global styles: structure, metadata and the responsive page shell.
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {JetBrains_Mono, Sora} from "next/font/google";
 import "./globals.css";
 import {BottomNav} from "@/components/bottom-nav";
@@ -14,8 +14,13 @@ const sora = Sora({subsets: ["latin"], variable: "--font-sora"});
 export const metadata: Metadata = {
   title: { default: "SafeWatch", template: "%s · SafeWatch" },
   description: "Stay connected to local safety alerts and emergency support.",
+  // Opened from the iPhone Home Screen, SafeWatch runs as its own app (the
+  // manifest is app/manifest.ts): that's where iOS allows push.
+  appleWebApp: { title: "SafeWatch", statusBarStyle: "default" },
   icons: { icon: "/icon.svg" },
 };
+
+export const viewport: Viewport = { themeColor: "#3658e7" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
