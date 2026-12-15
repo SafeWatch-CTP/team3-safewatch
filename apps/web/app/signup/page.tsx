@@ -6,6 +6,8 @@ import { SignUpForm } from "./signup-form";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Complete your profile" };
+
 export default async function SignUpPage() {
   const session = await auth();
 

@@ -11,7 +11,7 @@ import { Users } from "lucide-react";
 export function CommunityReportLabel({ className = "" }: { className?: string }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#F2F2F7] px-2 py-0.5 font-semibold text-[#3A3A3C] ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-neutral px-2 py-0.5 font-semibold text-neutral-fg ${className}`}
     >
       <Users className="h-3 w-3" aria-hidden="true" />
       Community report

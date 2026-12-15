@@ -1,6 +1,6 @@
 "use client";
 
-// Names the P/F/E control the first time the map is seen in a session.
+// Names the facility control the first time the map is seen in a session.
 // Behavior: docs/specs/incidents/facilities-coachmark.md.
 import { useEffect, useRef, useState } from "react";
 import {
@@ -14,7 +14,7 @@ import {
 // centring (map-screen.tsx) so the bubble lands beside the control on a
 // desktop as well as on a phone.
 const FRAME =
-  "fixed inset-y-0 left-1/2 m-0 h-full max-h-none w-full max-w-phone -translate-x-1/2 bg-transparent p-0 md:left-30 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
+  "fixed inset-y-0 left-1/2 m-0 h-full max-h-none w-full max-w-phone -translate-x-1/2 bg-transparent p-0 md:left-40 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
 
 export function FacilitiesCoachmark() {
   const ref = useRef<HTMLDialogElement>(null);
@@ -25,8 +25,9 @@ export function FacilitiesCoachmark() {
     if (shouldOpenCoachmark(sessionStore())) setOpen(true);
   }, []);
 
-  // showModal() rather than the `open` attribute: the scrim, Escape, the
-  // focus trap and the inert page behind all come from the element.
+  // showModal() rather than the `open` attribute: Escape, the focus trap and
+  // the inert page behind all come from the element. The backdrop is
+  // transparent, so the map stays fully visible.
   useEffect(() => {
     if (open) ref.current?.showModal();
   }, [open]);
@@ -37,23 +38,27 @@ export function FacilitiesCoachmark() {
     <dialog
       ref={ref}
       aria-labelledby="facilities-coachmark-heading"
-      className={`coachmark ${FRAME} backdrop:bg-scrim/50`}
+      className={`coachmark ${FRAME} backdrop:bg-transparent`}
       // Every dismissal — the button, Escape, a click outside — ends here.
+      // The element stays mounted once closed (a closed dialog is display:
+      // none). Unmounting it mid-gesture would hand the rest of a dismissing
+      // touch to the map underneath.
       onClose={() => {
         markCoachmarkSeen(sessionStore());
-        setOpen(false);
         // Nothing was focused before the dialog opened itself, so the
         // browser has nowhere to restore focus to. Leaflet gives its
         // container tabindex="0"; put the keyboard back on the map.
         document.querySelector<HTMLElement>(".leaflet-container")?.focus();
       }}
-      // A click on the backdrop reports the dialog itself as its target.
-      // The map behind is inert, so this click can't also pan it.
-      onClick={(event) => {
+      // Any touch outside the bubble reports the dialog itself as its
+      // target. pointerdown, not click: a finger that lands on the map and
+      // starts to drag never produces a click. The touch stays captured by
+      // the dialog, so it can't also pan the map or open a pin.
+      onPointerDown={(event) => {
         if (event.target === ref.current) ref.current?.close();
       }}
     >
-      {/* Directly above the P/F/E switch at every width, pointer aimed down.
+      {/* Directly above the facility switch at every width, pointer aimed down.
           The switch is the last visible child of the bottom-left stack
           (inset-x-3 bottom-28 md:bottom-3 in incident-map-leaflet.tsx) and is
           48px tall and 128px wide. The stack clears the nav dock under md, so
@@ -71,7 +76,7 @@ export function FacilitiesCoachmark() {
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="Close"
-            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="absolute right-2 top-2 grid size-11 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <svg
               aria-hidden="true"

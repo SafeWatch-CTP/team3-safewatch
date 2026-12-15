@@ -24,6 +24,9 @@
   --color-tint: #e2e8ff;
   --color-panel: #e9edff;
   --color-dial: #c7d3ed;   /* the SOS dial — a step deeper than the panel */
+  /* A label that is neither a control nor an alarm: the community-report pill. */
+  --color-neutral: #f2f2f7;
+  --color-neutral-fg: #3a3a3c;
 
   /* Modal scrims: neutral for ordinary sheets, deep violet for the SOS dial
      so the emergency path dims the app differently from everything else. */
@@ -47,10 +50,11 @@
      blue from another at 10px. Depth separated family from everyone else for
      one revision and was dropped: see ADR-0015 for both attempts.
      `deep` is the text, ring and initials color for `tint` and for no other
-     ground — 8.2:1 together, and 1.8:1 against the #fff row, which is the
-     measurement that keeps the badge visible as a badge. */
-  --color-rel-tint: #93c5fd;
-  --color-rel-deep: #172554;
+     ground — 9.6:1 together. The fill is pale enough to be invisible against
+     the #fff row on its own (1.23:1), so the badge carries a 1px `deep`/25
+     edge and that edge is what keeps it a badge. */
+  --color-rel-tint: #e2e8ff;
+  --color-rel-deep: #1d317f;
 
   /* Alert severity — pale, luminous accents that glow against the navy alert
      cards in the feed. These are the one deliberate exception to the
@@ -62,6 +66,18 @@
   --color-alert-critical: #ff9f6b;
   --color-alert-warning: #ffd98e;
   --color-alert-info: #8ecbff;
+
+  /* The same four hues at text depth, for the severity dot and the word
+     beside it on a white row. Not a fifth and sixth hue: a pale fill and its
+     ink are one color at two depths, the way `rel-tint` and `rel-deep` are.
+     Each clears 4.5:1 on `surface`, which the pale set above cannot (the
+     rose is 2.0:1), and each matches the severity pin on the incident map
+     (SEVERITY_PIN in _components/incident-map-model.ts) so one event is the
+     same color wherever it is drawn. */
+  --color-alert-emergency-ink: #be123c;
+  --color-alert-critical-ink: #c2410c;
+  --color-alert-warning-ink: #a16207;
+  --color-alert-info-ink: #1d4ed8;
 
   --container-phone: 393px;
   --animate-sheet-up: sheet-up 0.25s ease-out;
@@ -80,8 +96,38 @@
 
 /* The spring entrances (jump-up especially) are exactly the kind of motion
    that triggers vestibular symptoms, so honour the OS setting. */
+/* Windows High Contrast (forced colours) repaints backgrounds, drops box
+   shadows and background images, so a state carried by a fill, a gradient or
+   a ring vanishes: a pressed chip looks idle, the current tab looks like the
+   rest. Every pressed, current or checked control is painted in the system
+   highlight instead. Outside the layers, so it outranks every utility.
+   docs/specs/design-system.md, "Interaction standards". */
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  [aria-current="true"],
+  [aria-current="page"],
+  [role="switch"][aria-checked="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: HighlightText;
+  }
+
+  /* components/icon.tsx: a glyph painted as a currentColor background. `none`
+     alone would keep the author's colour (white on a nav link) even on a light
+     theme; preserve-parent-color takes the parent's forced colour instead.
+     `none` first, for a browser without the newer value. */
+  .icon-mask {
+    forced-color-adjust: none;
+    forced-color-adjust: preserve-parent-color;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* The delay too: a staggered entrance (the SOS tiles, the contact ring)
+     uses `backwards` fill, so it would sit invisible for its whole delay. */
   *, *::before, *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -125,12 +171,17 @@
 
 /* Incident map (docs/specs/incidents/incident-map.md). Leaflet's own focus
    styling isn't relied on: every focusable part of the map gets a ring. */
-.incident-map:focus-visible,
 .incident-map a:focus-visible,
 .incident-map .incident-pin:focus-visible,
 .incident-map .incident-popup__title:focus-visible {
   outline: 3px solid #3658e7;
   outline-offset: 2px;
+}
+/* The map's own ring is drawn inside it: the frame around the map is exactly
+   its size and clips, so an outer ring would never be seen. */
+.incident-map:focus-visible {
+  outline: 3px solid #3658e7;
+  outline-offset: -3px;
 }
 
 .incident-map .incident-pin {
@@ -308,6 +359,14 @@ dialog[open].coachmark {
   line-height: 24px;
 }
 
+/* The disc stays 24px; the press area around it is 44px. Leaflet already
+   positions the button absolutely, so the pseudo-element anchors to it. */
+.incident-map .map-blurb-popup a.leaflet-popup-close-button::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
 /* card body */
 .map-blurb { padding: 14px; letter-spacing: 0; }
 
@@ -330,8 +389,8 @@ dialog[open].coachmark {
   color: var(--color-surface);
 }
 
-/* facility markers use a letter instead of an icon */
-.map-blurb__facility { border-radius: 50%; font-size: 14px; font-weight: 700; }
+/* facility markers: a round tile, telling them apart from incident tiles */
+.map-blurb__facility { border-radius: 50%; }
 
 .map-blurb__heading { min-width: 0; flex: 1; }
 
@@ -415,3 +474,11 @@ dialog[open].coachmark {
 }
 
 .incident-map .map-blurb__link:hover { text-decoration: underline; }
+
+/* The link stays 24px tall in the card; its press area is 44px. */
+.incident-map .map-blurb__link { position: relative; }
+.incident-map .map-blurb__link::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}

@@ -18,8 +18,8 @@ looks fine in isolation, because the next screen will invent a different one.
 - `apps/web/components/icon.tsx` — renders a monochrome PNG as a CSS mask so
   the glyph takes `currentColor`.
 - `apps/web/components/bottom-nav.tsx` — the primary nav: a dock along the
-  bottom on phones, a rail down the left side from 768px. The gradient, the
-  top edge highlight, and the active-tab backing.
+  bottom on phones, a full-height rail down the left side from 768px. The
+  gradient, the top edge highlight, and the active-tab backing.
 - `apps/web/components/bottom-sheet.tsx` — the sheet, pinned to the bottom on
   phones and centered from 768px. Its `tone` picks which of the two surfaces
   below it paints.
@@ -32,6 +32,8 @@ looks fine in isolation, because the next screen will invent a different one.
 | `--color-surface` | `#ffffff` | rows, fields, chips |
 | `--color-panel` | `#e9edff` | the frosted panel a screen's content sits in |
 | `--color-dial` | `#c7d3ed` | the SOS dial, a step deeper than `panel` |
+| `--color-neutral` | `#f2f2f7` | a label that is neither a control nor an alarm: the community-report pill |
+| `--color-neutral-fg` | `#3a3a3c` | text on `neutral` (10.2:1) |
 | `--color-border` | `#dfe4ff` | hairlines |
 | `--color-fg` | `#0f172a` | body text |
 | `--color-muted` | `#4e5b76` | supporting text |
@@ -47,12 +49,16 @@ looks fine in isolation, because the next screen will invent a different one.
 | `--color-sos-hot` | `#ff4d4d` | the lit top of the SOS face |
 | `--color-sos-shade` | `#991b1b` | the shaded bottom of the SOS face |
 | `--color-nav-deep` | `#0a1742` | the bottom of the nav dock's gradient |
-| `--color-rel-tint` | `#93c5fd` | every contact row's badge and avatar fill |
-| `--color-rel-deep` | `#172554` | every contact row's badge text, ring, initials |
+| `--color-rel-tint` | `#e2e8ff` | every contact row's badge and avatar fill |
+| `--color-rel-deep` | `#1d317f` | every contact row's badge text, edge, initials |
 | `--color-alert-emergency` | `#ff8fa3` | alert-feed severity — pale rose |
 | `--color-alert-critical` | `#ff9f6b` | alert-feed severity — pale orange |
 | `--color-alert-warning` | `#ffd98e` | alert-feed severity — pale gold |
 | `--color-alert-info` | `#8ecbff` | alert-feed severity — pale sky |
+| `--color-alert-emergency-ink` | `#be123c` | the same rose at text depth |
+| `--color-alert-critical-ink` | `#c2410c` | the same orange at text depth |
+| `--color-alert-warning-ink` | `#a16207` | the same gold at text depth |
+| `--color-alert-info-ink` | `#1d4ed8` | the same sky at text depth |
 | `--color-map-blurb-surface` | `oklch(0.99 0.002 260)` | a map popup's ground |
 | `--color-map-blurb-soft` | `oklch(0.96 0.007 260)` | a map popup's address row and close button |
 | `--color-map-blurb-edge` | `oklch(0.9 0.012 260)` | a map popup's border and footer rule |
@@ -66,7 +72,12 @@ looks fine in isolation, because the next screen will invent a different one.
   hue is a palette decision, not a component decision. The four
   `--color-alert-*` severities in the alerts feed are the one standing
   exception, and five hues is the ceiling — a sixth needs an ADR that first
-  says which of these it replaces. A screen that needs to separate categories
+  says which of these it replaces. Each of those four exists at two depths,
+  a pale fill and an `-ink` that clears 4.5:1 on `surface`; a hue and its
+  ink are one color, not two, the same way `rel-tint` and `rel-deep` are.
+  The inks match `SEVERITY_PIN` in `_components/incident-map-model.ts`, so a
+  severity is the same color on the map and in the feed.
+  A screen that needs to separate categories
   reaches for depth within the brand blue before it reaches for a hue; the
   contacts list does exactly that, and ADR-0019 records the hue-per-
   relationship version that was tried and dropped.
@@ -86,11 +97,12 @@ looks fine in isolation, because the next screen will invent a different one.
   neutral avatar beside blue ones read as a row that had failed to load.
 - **A tint is measured against the row it sits on, not only against its own
   text.** `surface` is `#fff`, so a fill above about 88% lightness clears
-  4.5:1 with its `deep` and is still invisible as a badge — under 1.3:1
-  against the row. Every relationship step is checked both ways: against its
-  `deep` for the wording, and against `#fff` for the badge's own edge. That
-  ceiling and the `accent` floor at 55% lightness, which means interactive,
-  are what leave room for three steps rather than five.
+  4.5:1 with its `deep` and is still invisible as a badge — `rel-tint` is
+  1.23:1 against the row. A fill that pale is allowed only with a 1px
+  `deep`/25 edge, and then the edge is what makes it a badge; without one it
+  is a word floating on the row. Every relationship step is checked both
+  ways: against its `deep` for the wording, and against `#fff` for the
+  badge's own edge.
 - **A list of records is one surface with dividers, not a stack of cards.**
   The panel is the card. A card per row means a card inside a card, which
   needs gaps to stop the two radii colliding and spends vertical space on
@@ -101,12 +113,12 @@ looks fine in isolation, because the next screen will invent a different one.
 - **Color is never the only carrier.** The badge spells the relationship out,
   and the avatar repeats the badge's group rather than hashing the name, so a
   reader who cannot separate two depths of blue loses nothing and a reader who
-  can gets a shortcut. The same holds in the feed: the severity colors sit
-  beside a pill that names the alert's type and an `sr-only` severity.
+  can gets a shortcut. The same holds in the feed: the severity word is
+  printed beside its dot, and a chip names the alert's type in words.
 - **Red belongs to SOS.** The emergency button, the dial's title, and its
   Cancel. Nothing else is red — a failing metric or a destructive secondary
   action uses `muted` plus a glyph, so red never stops meaning emergency. The
-  feed's `--color-alert-emergency` is a pale rose rather than the SOS red, and
+  feed's `--color-alert-emergency` and its ink are rose rather than the SOS red, and
   it marks the severity of an alert the SOS path produced; it never appears on
   a control. The SOS button's face is a radial gradient through `sos-hot` →
   `danger` → `sos-shade`, lit from above, and it carries a crimson ambient
@@ -114,20 +126,30 @@ looks fine in isolation, because the next screen will invent a different one.
   the surface's.
 - **Blue means interactive.** A saturated blue element does something. An
   identity mark or a label is tinted, outlined, or neutral, so a row never has
-  two equally loud elements of which only one is tappable.
+  two equally loud elements of which only one is tappable. Where a row is all
+  tints — the contacts list, whose avatar, badge and call button are one pale
+  blue — the control keeps a 1px `accent` edge and fills in on hover, so the
+  row still has exactly one element that reads as pressable.
 - **The nav is opaque, and a gradient rather than a flat fill**, as a dock
   or as a rail.
   `accent-deep` down to `nav-deep`, with a 1px white inset shadow for the top
   edge highlight. The highlight is an inset shadow rather than a `border-t` so
   it follows the full rounded edge. The dock stays opaque: it is the one
   surface that must be legible over any page, including the map.
+- **The dock floats; the rail does not.** On a phone the dock is a rounded
+  bar inset from three edges, because the page scrolls under it. From 768px
+  the rail is square and flush to the window: it is the window's left edge,
+  not an element on the page, and a screen that fills its space meets it
+  without a seam of white between them.
 - **The active tab is a backing, not a glow.** The current tab gets
   `bg-white/15` behind icon and label. Every tab carries the same padding, so
   moving between tabs changes color and nothing else. A `drop-shadow` glow was
   the previous treatment and blurred on high-DPI screens.
 - **Nesting radii step inward.** Panel `rounded-3xl`, rows `rounded-2xl`,
   fields `rounded-lg`, pills `rounded-full`. An inner radius is never larger
-  than its container's.
+  than its container's. A relationship badge is the exception at
+  `rounded-lg`: it is a label, not a control, and a full round at that size
+  reads as a button you can press.
 - **Shadows carry the hue of the surface they fall on** — blue-cast on the
   blue-tinted panel, navy on the nav. A neutral gray shadow reads as dirt on a
   tinted ground.
@@ -170,26 +192,58 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 | Width | Nav | Content |
 |---|---|---|
 | Under 768px (phone) | A dock along the bottom, centered, at most 369px wide | One column, `max-w-phone` (393px), centered, 16px gutters, 96px of clearance above the dock |
-| 768px and up (tablet, desktop) | A rail down the left edge, 96px wide, 12px in from the top, bottom and left. Tabs are stacked; SOS sits at the foot. When the viewport is too short to fit them all, the rail scrolls rather than pushing SOS off-screen | Starts 36px right of the rail, with a 32px right gutter. Capped at `max-w-6xl` (1152px), centered in the space beside the rail |
-| 1024px and up | The same rail | Incident feed: cards in two columns |
+| 768px and up (tablet, desktop) | A rail down the left edge, 160px wide, full height, flush to the window on three sides and square-cornered. Each tab is a row — icon, then label — and SOS sits at the foot under an "Emergency help" caption, 80px across where the dock's is 60px. When the viewport is too short to fit them all, the rail scrolls rather than pushing SOS off-screen | Starts 32px right of the rail, with a 32px right gutter. Each screen states its own width and centers in the space beside the rail |
+| 1024px and up | The same rail | Incident feed: cards in two columns. Contacts: a workspace that fills the space beside the rail |
 
+- **Every page has one `<main>`**, the signed-in map included: its frame is
+  `position: fixed`, so the landmark is a bare `<main>` that adds no box.
 - **One nav, two placements.** The dock and the rail are the same
   `<nav aria-label="Primary">`, with the same links in the same order:
   Home, Feed, Alerts, Contacts, SOS. Only CSS moves it, so Tab order is
   the same at every width. On the phone, SOS sits visually in the middle of
   the dock but is reached last by Tab. That predates this layout and is not
   repeated on the rail, where SOS is last both on screen and in Tab order.
-- **Reading screens cap at `max-w-3xl` (768px)** from 768px up: alerts,
-  contacts and incident detail. A row of text stretched to 1152px is too long
-  to read. Home and the incident feed use the full content width.
+- **The rail carries two things the dock does not: the brand mark and sign-out.**
+    At the top of the rail (768px and up), above the tabs, sits the 32px
+    SafeWatch logo (`/logo.svg`) paired with the wordmark inside a link to `/`
+    whose accessible name is `"SafeWatch home"`. The phone dock has no logo.
+    At the foot of the rail, below SOS, sits sign-out under a hairline. The dock is a five-column grid with SOS
+  in the middle and no sixth slot, so a phone signs out from the contacts
+  screen instead. Sign-out is a server action, so the layout renders the
+  control and the nav, a client component, is only given somewhere to put
+  it.
+- **The shell does not cap the content; each screen does.** Reading screens
+  cap at `max-w-3xl` (768px) from 768px up: alerts and incident detail. A row
+  of text stretched to 1152px is too long to read. The incident feed caps at
+  `max-w-6xl`, home at `max-w-lg`, signup at `max-w-md`.
+- **Contacts is a workspace from 1024px**, not a reading column: the circle
+  and the people sit side by side, and the screen takes the whole space
+  beside the rail, its panel meeting the window on three sides.
+  [ADR-0023](../adr/0023-the-desktop-shell.md) records why the cap moved
+  out of the shell, why the rail is flush, and what both cost.
 - **Home is the full-bleed map.** Under 768px its frame is the phone
-  column. From 768px it fills the viewport to the right of the rail (120px
-  from the left edge), and the facilities coachmark uses the same frame.
+  column. From 768px it fills the viewport to the right of the rail (160px
+  from the left edge, the rail's own width, so nothing on the map sits
+  under it), and the facilities coachmark uses the same frame.
 - **Bottom sheets** pin to the bottom edge on phones. From 768px they open
   as a dialog centered in the viewport, `max-w-lg`, with all corners
   rounded.
 - **No horizontal scrolling from 360px up, on any screen.** A fixed-width
   element wider than 328px (360px minus the gutters) is a defect.
+- **Screen titles carry the decorative brand mark.** Incident Feed, Alerts
+    Feed, and Safety Circle (both "Safety Circle" and the "New Contact" sheet
+    title) place `/logo.svg` at 28 × 28px (`size-7`, `rounded-lg`, `gap-2.5`)
+    in front of the heading text, inline and vertically centered so every title
+    still fits on one line at 390px without clipping. The image is decorative
+    (`alt=""` and `aria-hidden="true"`) so screen readers announce each title
+    unchanged. The browser tab uses the square mark at `apps/web/app/icon.svg`
+    (mirrored at `apps/web/public/icon.svg`).
+    - **Every screen names itself in its title**, as `<Screen> · SafeWatch`:
+  `Map`, `Incident feed`, `Incident details`, `Alerts`, `Contacts` and
+  `Complete your profile`. The signed-out landing page is plain
+  `SafeWatch`. Screen readers announce the title on each navigation, so a
+  title shared by every screen tells the user nothing about where they
+  landed.
 - **Breakpoints are Tailwind's defaults** (`md`, `lg`). There are no custom
   breakpoint tokens; `--container-phone` is the one width token.
 
@@ -198,17 +252,63 @@ The incident feed adds a wider arrangement at `lg` (1024px).
 - **Every interactive element has a visible `focus-visible` style**, as an
   `outline` with `outline-offset-2` — never `ring`, which collides with the
   `box-shadow` stack used for glass and glow. `outline-white` on dark
-  surfaces, `outline-accent` on light.
+  surfaces, `outline-accent` on light. A field's border colour change is not
+  a focus style, and `outline-none` never appears without the outline that
+  replaces it. A composite field (the address bar: an input inside a pill)
+  draws the outline on the pill with `has-[input:focus-visible]:`.
 - **`focus-visible`, not `focus`** — a mouse click must not light up a ring.
 - **Motion respects `prefers-reduced-motion: reduce`**, which collapses every
-  animation and transition to `0.01ms` in `globals.css`. The spring entrances
-  are the reason this exists.
+  animation and transition to `0.01ms`, and every animation delay to `0s`, in
+  `globals.css`. The spring entrances are the reason this exists; the delay
+  matters because a staggered entrance with `backwards` fill stays invisible
+  for its whole delay. Motion the CSS can't reach (the map's zooms, flights
+  and fits) checks the setting itself and jumps instead.
 - **Decorative imagery is `aria-hidden`**, including every `Icon`. A control
   whose only content is an icon carries an `aria-label` saying what it does,
   not what it looks like.
 - **A control's accessible name states its effect.** A button opening a
   chooser is labelled for the chooser, with `aria-haspopup="dialog"` — not for
   the action the chooser might lead to.
+- **A control that is busy is `aria-disabled`, not `disabled`.** A
+  `disabled` button drops the keyboard focus it holds, back to the top of the
+  page. A busy control keeps focus, ignores the press in its handler, and is
+  styled with `aria-disabled:`. `disabled` stays for a control that can't act
+  yet and was never pressed (Save with a required field empty).
+- **A control that removes itself hands focus on.** When a press unmounts
+  the button (Try again, Keep, closing a key, the last "Show more"), focus
+  moves to the thing that replaced it: the card that now says "Loading", the
+  button that brings the control back, the first new row. Focus is never left
+  on `<body>`.
+- **Status text goes in a live region that is on the page before the text.**
+  A `role="status"` element that mounts already holding its words, or sits
+  inside `empty:hidden`, is often not read. The region is rendered from the
+  first paint and filled later; where a list swaps in wholesale, `Announce`
+  (`app/_components/announce.tsx`) mounts empty and fills after mount. A
+  filter that changes what is shown says how many results it left.
+- **A control's accessible name contains its visible text**, words in the
+  same order (WCAG 2.5.3), so a voice-control user can say what they see. An
+  `aria-label` may add to the visible words ("Alert contacts. Sends your
+  emergency contacts an SOS"), never replace them. A label that swaps with
+  state ("Edit circle" / "Done") carries the state itself and takes no
+  `aria-pressed`.
+- **State survives forced colours (Windows High Contrast).** Forced colours
+  repaint fills and drop shadows, rings and gradients. A global rule in
+  `globals.css` paints every `aria-pressed="true"`, `aria-current` and checked
+  switch in the system `Highlight`, so a selected chip, the current tab or
+  an "on" switch still reads as selected. A control whose only edge is a ring
+  or a fill carries a transparent border, which forced colours draw (or a
+  `forced-colors:border-2` that exists only there, as on sign-in and SOS);
+  `Icon` opts out with `forced-color-adjust: preserve-parent-color`, so its
+  mask is painted in its parent's forced text colour rather than repainted
+  away or left in the author's colour.
+- **Every page has one `<h1>`, then `<h2>`s.** The map's popups, facility
+  key and status card are `<h2>`s under the page's hidden "Active incidents
+  map". A missing page renders the app's own `not-found.tsx` ("Page not
+  found · SafeWatch"), not Next's default.
+- **Press areas are at least 44 × 44px.** `size-11` / `min-h-11` on the
+  control, or an invisible `after:` margin around a smaller visual (the
+  phone's Edit pill, the map popup's close disc) where the design wants the
+  mark lighter than its target.
 - **Modals are native `<dialog>` opened with `showModal()`.** Focus trapping,
   Escape to close, inertness of the page behind, and the `::backdrop` all come
   from the element. A hand-rolled overlay has to reimplement four behaviours
@@ -235,8 +335,11 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   a contract; until then a screen uses one source or the other rather than
   both for the same idea. Which icon system the app standardizes on is a
   direction worth an ADR, and does not have one yet.
-- **Touch targets are not yet guaranteed 44px.** Call buttons are 40px and tab
-  pills ~36px. Known, deliberate, and not yet fixed.
+- **One accepted exception to the 44px rule: map pins.** A pin's hit area
+  is its 28px circle ([incident-pin](incidents/incident-pin.md)). The
+  contact rows' call buttons are 44px and the old Add/Contacts tab pills are
+  gone. Any other control found under 44px is a defect against the rule
+  above.
 - **Tab-like controls use `aria-pressed`, not the tablist pattern.** The
   Add/Contacts switch is a pair of toggle buttons; it does not expose
   `role="tablist"`/`"tab"`/`"tabpanel"`, so the panel is not programmatically
@@ -250,15 +353,19 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   apps/web/components` returns nothing — no component carries a raw hex.
   **This check currently fails**, in the Feed tab only:
   `incident_feed/incident-card.tsx`, `incident_feed/incident-feed-list.tsx`,
+  `incident_feed/incident-feed-cards.tsx`,
   `incident_feed/categories/CategoryButton.tsx`,
   `incident_feed/feed-refresh.tsx` and `incident_feed/page.tsx` carry raw hex
   for severity fills, chip colors and card shadows, including hues outside
-  the palette ceiling above. It is a known debt, not a licence: a new
+  the palette ceiling above. In the files the feed renders, the debt is the
+  raw hex, not the contrast: their text colours clear the 4.5:1 rule below
+  against their own fills. `incident-card.tsx` is imported by nothing and
+  is not held to that: its `#8E8E93` meta text is 3.3:1 on white. It is a known debt, not a licence: a new
   component still takes tokens, and the Feed tab's own restyle is what owes
-  this cleanup. Everything else in `apps/web/app`, the incident detail view
-  and the map popups included, passes.
+  this cleanup. Everything else in `apps/web/app`, the incident detail view,
+  the map popups and the community-report label included, passes.
 - **Keyboard pass.** Tab through `/contacts` from the top: title, tabs, Edit,
-  every row, every call button, the nav, SOS. Every stop shows a visible
+  every row, every call button, Log out, the nav, SOS. Every stop shows a visible
   outline. A stop that shows nothing is the defect this drill exists to catch.
 - **Width pass.** In the browser's responsive mode at 360px, 768px and
   1280px wide, open home, incident feed, an incident's detail, alerts,
@@ -266,12 +373,17 @@ The incident feed adds a wider arrangement at `lg` (1024px).
   At 1280px the nav is a rail and the home map fills the space beside it.
   Repeat on a real phone.
 - **Desktop keyboard pass.** At 1280px, Tab from the top of home: the
-  map's skip link, pins and controls, the location bar and Logout, then the
+  map's skip link, pins and controls, the location bar, then the
   rail's tabs and SOS. Every stop shows an outline. The nav comes after the
   page content in Tab order at every width; Shift+Tab from the top reaches it
   first.
+- **Title pass.** Visit each screen and read the browser tab: it names
+  that screen, followed by `· SafeWatch`. With VoiceOver or TalkBack on,
+  moving between tabs in the nav announces the new screen's name.
 - **Reduced-motion pass.** Turn on Reduce Motion in the OS, open the SOS dial
-  and the edit sheet. Neither animates.
+  and the edit sheet. Neither animates, and every SOS tile is visible the
+  moment the dial opens. On the map, the zoom buttons and "Center the map on
+  my location" jump without a glide.
 - **Contrast.** Body and supporting text clear 4.5:1 against the surface
   behind them; text over 24px clears 3:1.
 

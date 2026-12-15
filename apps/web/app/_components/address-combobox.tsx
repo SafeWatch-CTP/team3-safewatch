@@ -70,6 +70,7 @@ export function AddressCombobox({
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
 
   const [text, setText] = useState("");
   const [lookup, setLookup] = useState<Lookup>({ status: "idle" });
@@ -327,7 +328,8 @@ export function AddressCombobox({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={listVisible && active >= 0 ? `${listId}-${active}` : undefined}
-          aria-describedby={hintId}
+          aria-describedby={lookup.status === "error" ? `${errorId} ${hintId}` : hintId}
+          aria-invalid={lookup.status === "error" || undefined}
           // The browser's own autofill list would cover ours.
           autoComplete="off"
           value={text}
@@ -369,7 +371,13 @@ export function AddressCombobox({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(option)}
               onMouseEnter={() => setActive(index)}
-              className={`cursor-pointer px-3 py-2 ${index === active ? "bg-tint" : ""}`}
+              // Focus stays in the field (aria-activedescendant), so this row's
+              // look is the only sign of where the keyboard is: an inset
+              // accent outline, not the tint alone (1.22:1 on white), and an
+              // outline survives forced colours where a background does not.
+              className={`flex min-h-11 cursor-pointer items-center px-3 py-2 ${
+                index === active ? "bg-tint outline-2 -outline-offset-2 outline-accent" : ""
+              }`}
             >
               {option.label}
             </li>
@@ -385,7 +393,13 @@ export function AddressCombobox({
           </p>
         )}
       </div>
-      {lookup.status === "error" && <p className="text-sm text-muted">{lookup.message}</p>}
+      {/* An alert, and the field's description while it shows: pressing Enter
+          on an empty or unreadable address otherwise did nothing audible. */}
+      {lookup.status === "error" && (
+        <p id={errorId} role="alert" className="text-sm text-muted">
+          {lookup.message}
+        </p>
+      )}
       <p id={hintId} className="sr-only">
         Suggestions appear after {MIN_CHARACTERS} characters; recent addresses appear while the field is
         empty. Use the arrow keys to choose one and Enter to pick it.
@@ -396,8 +410,12 @@ export function AddressCombobox({
       {/* In the bar there is no room for a button, and Enter submits. It
           stays in the DOM so a pointer user who never sees a suggestion can
           still reach it from the keyboard. */}
+      {/* In the bar it is invisible, so it stays out of the Tab order: a
+          sighted keyboard user would land on a stop they cannot see. Enter
+          in the field submits (user-location.md). */}
       <button
         type="submit"
+        tabIndex={bar ? -1 : undefined}
         disabled={disabled || finding}
         className={
           bar

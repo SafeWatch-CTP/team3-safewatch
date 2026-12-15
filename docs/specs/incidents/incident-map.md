@@ -15,7 +15,7 @@ doesn't lose anything.
   inside a Suspense boundary and a section error boundary
 - `apps/web/app/_components/map-screen.tsx`: the full-bleed frame, the
   screen-reader heading and summary, the skip link, and the layer that
-  floats the location bar and sign-out over the map
+  floats the location bar over the map
 - `apps/web/app/_components/incident-map-fullscreen.tsx`: client boundary
   that loads the map only in the browser, with a placeholder that fills the
   frame
@@ -36,9 +36,9 @@ doesn't lose anything.
 - `apps/web/app/globals.css`: pin, focus-ring and popup styles
 - `docs/specs/incidents/incident-pin.md`: the pin itself, its colors, its
   category glyphs and its severity badge
-- `packages/domain/src/queries/incidents.ts`: `listRecentIncidents` returns
-  optional `latitude` and `longitude`; the page and refresh route keep only
-  incidents that have both coordinates
+- `packages/domain/src/queries/incidents.ts`: `listMapIncidents`, the 50
+  newest open incidents that have both coordinates, read by the page and the
+  refresh route
 - `apps/web/app/api/v1/incidents/route.ts`: `GET`, the map's refresh read
 - `apps/web/app/_components/incident-map-model.ts`: `toMapIncident`, the
   fields the map receives, shared by the page and `GET`; and
@@ -55,9 +55,13 @@ doesn't lose anything.
 
 ## Behavior
 **Data**
-- Incident pins show the located incidents from the Feed tab's
-  `listRecentIncidents()` result, in the same order. A feed incident with no
-  coordinates has no pin. Nearby emergency services are a separate
+- Incident pins show the 50 newest open incidents that have both
+  coordinates, newest first: `listMapIncidents()`. The map uses the Feed tab's
+  order, but it leaves out incidents without coordinates first and then takes
+  the newest 50, so the two lists can hold different incidents: the map can
+  pin an older located incident that is past the Feed tab's first 50. A feed
+  incident with no coordinates has no pin, and it never takes one of the 50
+  places. Nearby emergency services are a separate
   map layer described in
   [nearby-emergency-services](../location/nearby-emergency-services.md).
 - The page sends the client only the fields the map uses: `id`, `title`,
@@ -71,8 +75,8 @@ doesn't lose anything.
   incidents every **15 seconds** with `GET /api/v1/incidents`, and updates
   the pins to match:
   - an incident that is new since the last read gets a pin;
-  - an incident that is gone (resolved, expired, or past the 50 newest)
-    loses its pin;
+  - an incident that is gone (resolved, expired, or past the 50 newest
+    located incidents) loses its pin;
   - an incident whose title, status, severity, category, address or
     position changed has its pin and popup updated in place;
   - an unchanged incident keeps the same pin element, so a pin that has
@@ -96,9 +100,8 @@ doesn't lose anything.
   no message. A `401` means the session ended: the map stops polling and
   keeps its pins until the page is reloaded.
 - **`GET /api/v1/incidents`** answers `200 { incidents }`, where `incidents`
-  is the same located list the page loads with: `listRecentIncidents()`
-  filtered to rows with both coordinates, in the same order, with each item
-  cut to the same fields by `toMapIncident`. A
+  is the same list the page loads with, `listMapIncidents()`, in the same
+  order, with each item cut to the same fields by `toMapIncident`. A
   signed-out request answers `401 UNAUTHORIZED`. A failed read answers
   `500 INTERNAL_ERROR`. Errors use the one shape
   `{ error: { code, message } }`, and no raw error reaches the client. The
@@ -106,8 +109,8 @@ doesn't lose anything.
 
 **The screen**
 - The map is the home screen. It fills the viewport, behind a floating
-  layer that holds the location bar, sign-out, the map controls, the
-  facility key and its switch. There is no page scroll and no feed on this
+  layer that holds the location bar, the map controls, the facility key and
+  its switch. Sign-out is in the nav, and on the Contacts tab, not here. There is no page scroll and no feed on this
   screen; the feed lives in the Feed tab.
 - Because the map is a picture, the screen carries a screen-reader-only
   heading ("Active incidents map") and a summary naming how many incidents
@@ -146,10 +149,14 @@ doesn't lose anything.
 - Scrolling with the mouse wheel over the map scrolls the page; it doesn't
   zoom the map, so the page can't trap the scroll. Zoom uses the zoom
   buttons, `+`/`-` or a pinch.
-- Before facility results arrive, with one or more incidents, the map fits
-  their pins with padding and zooms in no further than level 15. With no
-  incidents, it starts centered on New York City (40.7128, −74.006) at zoom
-  11, and the summary says there are no active incidents. A saved location
+- Before facility results arrive, the map fits the pins that lie inside
+  New York City (south 40.47, west −74.3, north 40.95, east −73.68) with
+  padding and zooms in no further than level 15. Pins outside the city,
+  such as statewide weather alerts, are still drawn and counted, but they
+  don't widen the opening view; the user reaches them by zooming out. With
+  no pin inside the city, the map starts centered on New York City
+  (40.7128, −74.006) at zoom 11; with no incidents at all, the summary also
+  says there are no active incidents. A saved location
   takes precedence over both and decides the opening view: see
   [location-on-map](../location/location-on-map.md).
 - Facility pins are off until the user turns them on (see
@@ -175,14 +182,19 @@ doesn't lose anything.
   the same order as the list. Pins that a refresh adds come after them,
   until the page is reloaded (see Constraints & decisions).
 - Emergency-service pins follow incident pins in keyboard order and use a
-  distinct letter and color for each facility type. Their accessible names
+  distinct symbol and color for each facility type: a siren for a police
+  station, a fire extinguisher for a fire station, a medical cross for an
+  emergency department. None of them is the glyph of an incident category,
+  so a facility pin is never read as an incident. Their accessible names
   include the facility type and name when available.
 - On the full-screen map the facility layer's switch is a horizontal pill of
-  the three letters, in the bottom-left corner above the nav. It carries
+  the three symbols, in the bottom-left corner above the nav. It carries
   `aria-pressed`, and a border marks it when the layer is on.
 - The facility key sits directly above that pill: a white card naming each
-  type's letter, color and name, plus the sample-mode warning (see
-  [nearby-emergency-services](../location/nearby-emergency-services.md)). It
+  type's symbol, color and name, plus the sample-mode warning (see
+  [nearby-emergency-services](../location/nearby-emergency-services.md)).
+  Each row is a toggle that shows or hides that type's pins; a hidden
+  type's symbol also fades on the pill. It
   opens whenever the layer is switched on, and its close button dismisses it
   until the layer is next switched on. It is sized to its content and
   anchored to the corner, so it never covers the middle of the map.
@@ -224,7 +236,7 @@ doesn't lose anything.
   focus was inside it (or nowhere), focus goes back to the pin that opened
   it.
 - A facility popup takes the same shape with the parts it has: a tile
-  carrying the facility type's letter rather than a glyph, the facility's
+  carrying the facility type's symbol on a round tile, the facility's
   name as its heading, its type on the small-print line, and the address row.
   A facility with no address shows the row reading "Address unavailable",
   rather than dropping it, because a facility popup without an address row
@@ -245,28 +257,60 @@ doesn't lose anything.
 | Arrow keys | map | Pan the map |
 | `+` / `-` | map | Zoom in or out |
 | Tab | map | Moves through incident pins in feed order, then facility pins by distance, then zoom buttons and attribution |
-| Enter or Space | P/F/E pill | Switches the facility layer, and reopens the key |
+| Enter or Space | facility pill | Switches the facility layer, and reopens the key |
+| Enter or Space | facility key row | Shows or hides that facility type's pins |
 | Enter or Space | pin | Opens the popup and moves focus to its title (Enter on an open pin closes it) |
 | Tab / Shift+Tab | inside popup | Move between its action link and "Close popup" |
 | Escape | pin or inside popup | Closes the popup; focus goes back to the pin |
 | Enter | "Full report" | Opens that incident's detail page, with its timeline |
 
 Every focusable part of the map shows a visible focus ring. Leaflet's own
-link styles and focus handling are not relied on for this.
+link styles and focus handling are not relied on for this. A ring is drawn
+where nothing clips it: the map's own ring and the zoom buttons' rings sit
+just inside their edges, because the map's frame and the zoom panel both cut
+off anything drawn outside them.
+
+**Kept clear of the overlays.** The location bar floats over the top of the
+map and, on phones, the nav dock over its bottom; the facility stack (status
+card, key and switch) and the report button sit above the dock, and the zoom
+and locate controls down the right side. A pin that takes focus is panned
+until it sits at least 8px clear of all of them, and so is a popup once it
+has drawn. The facility stack and the report button count as covering the
+bottom edge whatever their shape, so a tall key never walls off the left of
+the map. A popup taller than the clear space keeps its top, where its
+title and close button are, in view. Leaflet's own panning is switched off
+on every pin and popup, because it only keeps them inside the map's edge,
+which those overlays cover. A pin focused while the map is still moving (a
+recentring glide, say) is panned once the move ends, since a pan in the
+middle of the glide would be undone by it. The pan honours reduced motion.
+
+**Reduced motion.** With `prefers-reduced-motion: reduce`, every move the map
+makes on its own or from its controls is a jump, not a glide: the zoom
+buttons, recentring on the device or a newly saved location, fitting the
+facility pins, and the overlay pan above. Leaflet's gesture animations
+(double-tap and pinch zoom, marker zoom, tile fade) are off for a map opened
+with the setting on.
 
 ## Examples
 
 | State / input | Behavior |
 |---|---|
 | Three active incidents: CRITICAL, HIGH and LOW | Three incident pins in feed order, their category glyphs on red, orange and blue circles with "C", "H" and "L" badges; the view fits all three |
-| City facilities are returned | Facility pins appear with separate type letters; the view fits the facilities |
+| City facilities are returned | Facility pins appear with separate type symbols; the view fits the facilities |
 | Facility layer switched on | The pill reads as pressed and the key opens above it; switching the layer off removes both |
 | Key closed, layer left on | The key goes; the pins, the pill and the warning on the pins stay |
+| "Fire station" pressed in the key | Fire station pins go and its row and pill symbol fade; the view does not move |
 | One active incident | One pin; the view zooms to level 15, not closer |
+| Tab reaches a pin hidden under the nav dock | The map pans until the pin sits clear above the dock |
+| A pin near the top edge is opened | The map pans until the popup's top sits below the location bar |
+| Three pins in the city and a weather alert near Buffalo | The view fits the three city pins; the Buffalo pin is on the map but off screen until the user zooms out |
+| Only upstate pins, no saved location | Map centered on NYC at zoom 11; the summary still counts the upstate pins |
+| No saved location; user leaves the Home tab and comes back | The map opens on the same city fit, not on the whole state |
 | No active incidents | Map centered on NYC at zoom 11; summary says no active incidents are shown |
 | Any incidents, and a saved location | The map opens on the saved location, not on the incident fit |
 | An incident is `RESOLVED` | It isn't in the feed, so it has no pin |
 | An active MTA alert has no reliable stop coordinates | It remains in the Feed tab but has no map pin |
+| 50 open MTA alerts without coordinates are newer than an open, located 311 incident | The 311 incident still has its pin; the alerts stay in the Feed tab only |
 | An active MTA alert maps to one known stop | Its pin and popup show its MTA source label |
 | Tab to a pin, press Space | Popup opens; screen reader says the title heading |
 | An ACTIVE incident reported 20 minutes ago | Its popup's small print reads "Active · Reported 20 min ago" |
@@ -298,8 +342,12 @@ link styles and focus handling are not relied on for this.
 | `GET /api/v1/incidents` signed in | `200`; the same ids in the same order as the page load, each with only the map's fields (no `description`) |
 
 ## Verify
+- `pnpm vitest run tests/unit/incident-map-model.test.ts` covers how far the
+  overlays cover the map and the pan that clears a pin or popup of them.
 - `pnpm vitest run tests/unit/incident-map-model.test.ts`: severity and
-  facility styles (distinct colors and letters, 4.5:1 contrast with white),
+  facility styles (distinct colors, severity letters and facility symbols,
+  no facility symbol reused from an incident category, 4.5:1 contrast with
+  white),
   pin names, category labels, directions URLs, initial view, and the popup's
   address de-duplication. The pin's own drills are in
   [incident-pin](./incident-pin.md).
@@ -320,8 +368,10 @@ link styles and focus handling are not relied on for this.
   makes no request while hidden, refreshes once on return, never overlaps
   two reads, keeps the last list on a failure and stops on `401`.
 - `pnpm vitest run tests/integration/map-incidents-route.test.ts`: `GET`
-  answers `401` signed out, returns the located ids in the same order as
-  `listRecentIncidents()`, and returns no `description`.
+  answers `401` signed out, returns the same ids in the same order as
+  `listMapIncidents()`, which is the feed order without location-less
+  incidents, returns no `description`, and still returns an older located
+  incident when 50 newer ones have no coordinates.
 - **Refresh drill** (two browsers, signed in as different users, `pnpm dev`
   running):
   1. Leave the map open in browser A. In browser B, file a report. The pin
@@ -339,6 +389,10 @@ link styles and focus handling are not relied on for this.
 - With `pnpm dev` running and incidents seeded, at `http://localhost:3000`:
   - **Keyboard only, mouse in a drawer:** walk the table above row by row.
     After every row, check where focus ended up.
+  - **Overlays, on a 390px-wide phone:** pan so a pin sits under the nav
+    dock, then Tab to it: the map moves it up into view. Open a pin near the
+    top edge: the popup's title and close button end below the location
+    bar, not under it.
   - **Screen reader (NVDA or VoiceOver):** Tab to a pin and confirm it's read
     as "Critical severity: <title>, button". Open it and confirm the title
     is read as a heading. Press Escape and confirm focus is back on the pin.
@@ -354,12 +408,17 @@ link styles and focus handling are not relied on for this.
     retry card appears; restart it and press "Try again".
 
 ## Constraints & decisions
-- The map uses `listRecentIncidents` (city-wide, at most 50 items, newest
-  first) and drops rows without coordinates, not the nearby route. That way
-  it works on a fresh clone without Upstash and follows the Feed tab's order.
-  Switching to
+- The map uses `listMapIncidents` (city-wide, at most 50 items, newest
+  first), not the nearby route. That way it works on a fresh clone without
+  Upstash and follows the Feed tab's order. Switching to
   `/api/v1/incidents/nearby` around the user's location is a behavior change
   to this spec.
+- **The coordinate filter runs in the query, before the 50-item limit.**
+  Most MTA alerts have no coordinates, and there can be over a hundred open
+  at once. Taking the feed's 50 newest and dropping the location-less ones
+  afterwards let those alerts fill every place and left the map empty while
+  pinnable incidents existed. The map and the Feed tab therefore read
+  separate queries that share one order and one row shape.
 - The Feed tab is the text alternative for the map, reached by the skip
   link. Information shown only on the map would break that, so a popup shows
   only data a feed card also shows: its address, category, severity and
@@ -406,6 +465,12 @@ link styles and focus handling are not relied on for this.
   the pin's element, which drops keyboard focus. `mergeIncidents` hands back
   the previous object for every incident whose map fields are unchanged, so
   only the pins that changed are rebuilt.
+- **The opening fit is the city, not every pin.** The weather-alert source
+  covers all of New York State, so fitting every pin opened the map on the
+  whole state, with the city a speck in one corner. The box is the one the
+  facility search uses (`packages/services/src/openstreetmap.ts`); the two
+  are kept in step by hand, because the web app does not import the
+  services package's internals.
 - **The view is set once.** `MapContainer` reads its center, zoom and bounds
   only when it mounts, so new incidents can't refit the map. That is the
   rule, not a side effect: a map that jumped every 15 seconds couldn't be
@@ -437,6 +502,5 @@ link styles and focus handling are not relied on for this.
   on (see [nearby-emergency-services](../location/nearby-emergency-services.md)).
 - The Feed tab's 60-second refresh: see [incident-feed](./incident-feed.md).
 - Clustering dense pins, and drawing a search radius: no spec yet.
-- Reduced-motion and forced-colors tuning for map animations and pin
-  colors: no spec yet.
+- Forced-colors tuning for pin colors: no spec yet.
 - The feed cards themselves (layout, severity badge colors): no spec yet.

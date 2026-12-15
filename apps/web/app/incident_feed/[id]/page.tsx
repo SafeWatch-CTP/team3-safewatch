@@ -44,6 +44,8 @@ function splitAddress(address: string | null | undefined) {
 
 const sectionLabel = "text-xs font-semibold uppercase tracking-wider text-muted";
 
+export const metadata = { title: "Incident details" };
+
 export default async function IncidentDetailPage({
   params,
   searchParams,
@@ -84,7 +86,7 @@ export default async function IncidentDetailPage({
         <Link
           href={backHref}
           aria-label="Back to feed"
-          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-fg shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="grid size-11 place-items-center rounded-full border border-border bg-surface text-fg shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </Link>
@@ -135,7 +137,8 @@ export default async function IncidentDetailPage({
               href={directionsHref}
               target="_blank"
               rel="noreferrer"
-              className="flex shrink-0 items-center gap-1 rounded-full bg-fg px-3 py-1.5 text-xs font-semibold text-white"
+              aria-label="Go: directions in Google Maps, opens in a new tab"
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-fg px-4 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Navigation className="h-3.5 w-3.5" aria-hidden /> Go
             </a>

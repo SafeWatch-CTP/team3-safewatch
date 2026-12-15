@@ -18,15 +18,15 @@ export default function HomeError({ reset }: { error: Error & { digest?: string 
 
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center gap-4">
-      <div role="alert" className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-6">
-        <h1 className="text-lg font-semibold text-red-900">SafeWatch couldn&apos;t load.</h1>
-        <p className="text-sm text-red-800">
+      <div role="alert" className="space-y-3 rounded-lg border border-border bg-panel p-6">
+        <h1 className="text-lg font-semibold text-fg">SafeWatch couldn&apos;t load.</h1>
+        <p className="text-sm text-muted">
           Something went wrong on our side. Check your connection, then try again.
         </p>
         <button
           type="button"
           onClick={retry}
-          className="rounded bg-red-700 px-3 py-1.5 text-sm font-medium text-white"
+          className="min-h-11 rounded bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           Try again
         </button>

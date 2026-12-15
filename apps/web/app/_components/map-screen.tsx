@@ -9,12 +9,11 @@ import type { MapIncident } from "./incident-map-model";
 import { LiveIncidents } from "./live-incidents";
 import type { Coordinates } from "./device-location";
 import { LocationPicker } from "./location-picker";
-import { LogoutButton } from "./logout-button";
 import { ReportFab } from "./report-fab";
 
 // The frame itself, shared by the screen and its loading skeleton.
 const FRAME =
-  "fixed inset-y-0 left-1/2 z-0 w-full max-w-phone -translate-x-1/2 overflow-hidden md:left-30 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
+  "fixed inset-y-0 left-1/2 z-0 w-full max-w-phone -translate-x-1/2 overflow-hidden md:left-40 md:right-0 md:w-auto md:max-w-none md:translate-x-0";
 
 const HEADING_ID = "incident-map-heading";
 const HELP_ID = "incident-map-help";
@@ -41,17 +40,16 @@ export function MapScreen({
         savedLocation={savedLocation}
       />
 
-      {/* Sign-out and the existing location panel float over the map. The
-          panel is the same LocationPicker the home page always used
+      {/* The location panel floats over the map. It is the same
+          LocationPicker the home page always used
           (docs/specs/location/user-location.md); only its position changes.
-          pointer-events-none on the layer keeps the map draggable between
-          them. */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start gap-2">
+          pointer-events-none on the layer keeps the map draggable around it.
+          Sign-out lives on the contacts page. */}
+      {/* data-map-overlay: a focused pin or an open popup is panned clear of
+          it (incident-map.md, "Kept clear of the overlays"). */}
+      <div data-map-overlay className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start gap-2">
         <div className="pointer-events-auto min-w-0 flex-1">
           <LocationPicker userId={userId} />
-        </div>
-        <div className="pointer-events-auto shrink-0">
-          <LogoutButton />
         </div>
       </div>
 
@@ -59,7 +57,7 @@ export function MapScreen({
           in its center, with a gap above it so the label clears the bar. From
           md the nav is a rail on the left, so it drops to the bottom-right
           corner, high enough to clear Leaflet's attribution. */}
-      <div className="absolute bottom-28 right-1.5 z-[1000] md:bottom-6">
+      <div data-map-overlay="bottom" className="absolute bottom-28 right-1.5 z-[1000] md:bottom-6">
         <ReportFab />
       </div>
 

@@ -6,8 +6,14 @@ import {
   categoryGlyphSvg,
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
+  FACILITY_GLYPH,
   FACILITY_ORDER,
   FACILITY_PIN,
+  facilityGlyphSvg,
+  facilityAnnouncement,
+  filterFacilities,
+  overlayInsets,
+  panToClear,
   SEVERITY_ORDER,
   SEVERITY_PIN,
   categoryLabel,
@@ -67,7 +73,32 @@ describe("facility pins", () => {
     expect(facilityPinName({ kind: "FIRE_STATION", name: null })).toBe("Fire station");
   });
 
-  it("keeps each white pin letter at accessible contrast", () => {
+  it("never rely on color alone: each type has its own symbol, unlike any incident glyph", () => {
+    const facility = FACILITY_ORDER.map((kind) => JSON.stringify(FACILITY_GLYPH[kind]));
+    expect(new Set(facility).size).toBe(FACILITY_ORDER.length);
+    const incident = Object.values(CATEGORY_GLYPH).map((glyph) => JSON.stringify(glyph));
+    for (const glyph of facility) expect(incident).not.toContain(glyph);
+    for (const kind of FACILITY_ORDER) {
+      expect(facilityGlyphSvg(kind)).toMatch(/^<svg [^>]*aria-hidden="true">(<path d="[^"]+"\/>)+<\/svg>$/);
+    }
+  });
+
+  it("filters out the types switched off in the key, and only those", () => {
+    const facilities = [
+      { id: "1", kind: "POLICE" as const },
+      { id: "2", kind: "FIRE_STATION" as const },
+      { id: "3", kind: "EMERGENCY_DEPARTMENT" as const },
+      { id: "4", kind: "POLICE" as const },
+    ];
+    expect(filterFacilities(facilities, new Set())).toBe(facilities);
+    expect(filterFacilities(facilities, new Set(["POLICE"])).map((f) => f.id)).toEqual(["2", "3"]);
+    expect(
+      filterFacilities(facilities, new Set(["FIRE_STATION", "EMERGENCY_DEPARTMENT"])).map((f) => f.id)
+    ).toEqual(["1", "4"]);
+    expect(filterFacilities(facilities, new Set(FACILITY_ORDER))).toEqual([]);
+  });
+
+  it("keeps each white pin symbol at accessible contrast", () => {
     for (const pin of Object.values(FACILITY_PIN)) {
       expect(contrast(pin.color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     }
@@ -197,7 +228,7 @@ describe("initialView", () => {
     expect(initialView([])).toEqual({ kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
   });
 
-  it("fits a box around every pin", () => {
+  it("fits a box around every pin in the city", () => {
     const view = initialView([
       { latitude: 40.7, longitude: -74.0 },
       { latitude: 40.8, longitude: -73.9 },
@@ -210,6 +241,42 @@ describe("initialView", () => {
         [40.8, -73.9],
       ],
     });
+  });
+
+  it("leaves pins outside the city out of the fit, so a statewide alert can't zoom out to the state", () => {
+    const view = initialView([
+      { latitude: 40.7, longitude: -74.0 },
+      { latitude: 42.89, longitude: -78.88 }, // Buffalo
+      { latitude: 40.8, longitude: -73.9 },
+      { latitude: 44.7, longitude: -73.45 }, // Plattsburgh
+    ]);
+    expect(view).toEqual({
+      kind: "bounds",
+      bounds: [
+        [40.7, -74.0],
+        [40.8, -73.9],
+      ],
+    });
+  });
+
+  it("falls back to the city when every pin is outside it", () => {
+    expect(
+      initialView([
+        { latitude: 42.89, longitude: -78.88 },
+        { latitude: 42.65, longitude: -73.75 },
+      ])
+    ).toEqual({ kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+  });
+
+  it("counts a pin on each borough's far edge as in the city", () => {
+    for (const point of [
+      { latitude: 40.5, longitude: -74.25 }, // Tottenville, Staten Island
+      { latitude: 40.91, longitude: -73.87 }, // Riverdale edge, Bronx
+      { latitude: 40.74, longitude: -73.7 }, // Glen Oaks, Queens
+      { latitude: 40.58, longitude: -73.96 }, // Coney Island, Brooklyn
+    ]) {
+      expect(initialView([point]).kind).toBe("bounds");
+    }
   });
 
   it("opens on the saved location instead, so the user's own pin is never a speck", () => {
@@ -369,5 +436,79 @@ describe("refreshing the pins", () => {
     expect(isMapIncidentList([{ ...incident("a"), latitude: "40.7" }])).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), sourceLabel: "nyc311" }])).toBe(false);
     expect(isMapIncidentList([{ ...incident("a"), id: 7 }])).toBe(false);
+  });
+});
+
+// docs/specs/incidents/incident-map.md, "Kept clear of the overlays"
+describe("keeping a focused pin or an open popup clear of the overlays", () => {
+  // A 390x844 phone map, a location bar across the top and the nav dock
+  // across the bottom.
+  const frame = { top: 0, left: 0, right: 390, bottom: 844 };
+  const bar = { top: 12, left: 12, right: 378, bottom: 66 };
+  const dock = { top: 755, left: 12, right: 378, bottom: 832 };
+
+  it("measures the bar from the top edge and the dock from the bottom", () => {
+    expect(overlayInsets(frame, [bar, dock])).toEqual({ top: 66, right: 0, bottom: 89, left: 0 });
+  });
+
+  it("counts a full-height rail as covering the left edge, not the top", () => {
+    const rail = { top: 0, left: -40, right: 40, bottom: 844 };
+    expect(overlayInsets(frame, [rail])).toEqual({ top: 0, right: 0, bottom: 0, left: 40 });
+  });
+
+  it("takes the edge an overlay names over the one its shape suggests", () => {
+    // The facility stack: bottom-left, 250 wide and 300 tall, above the dock.
+    const stack = { top: 432, left: 12, right: 262, bottom: 732 };
+    expect(overlayInsets(frame, [{ ...stack, edge: "bottom" }])).toEqual({ top: 0, right: 0, bottom: 412, left: 0 });
+    // Unnamed, its shape alone would wall off the left two thirds of the map.
+    expect(overlayInsets(frame, [stack]).left).toBe(262);
+  });
+
+  it("ignores an overlay that isn't over the map", () => {
+    expect(overlayInsets(frame, [{ top: 900, left: 0, right: 390, bottom: 980 }])).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  });
+
+  it("pans a pin hidden under the dock up until it clears it", () => {
+    const pin = { top: 780, left: 100, right: 128, bottom: 808 };
+    // The clear space ends at 844 - 89 - 8 = 747, so the pin's bottom moves up by 61.
+    expect(panToClear(pin, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 61 });
+  });
+
+  it("pans a popup under the bar down until its top clears it", () => {
+    const popup = { top: 20, left: 80, right: 340, bottom: 220 };
+    expect(panToClear(popup, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: -54 });
+  });
+
+  it("leaves a pin that is already clear where it is", () => {
+    const pin = { top: 400, left: 100, right: 128, bottom: 428 };
+    expect(panToClear(pin, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it("keeps the top of a popup taller than the clear space in view", () => {
+    const tall = { top: 100, left: 80, right: 340, bottom: 900 };
+    // Moving its bottom into view would push its top under the bar; the top wins.
+    expect(panToClear(tall, frame, overlayInsets(frame, [bar, dock]))).toEqual({ dx: 0, dy: 26 });
+  });
+});
+
+describe("facilityAnnouncement", () => {
+  it("says nothing while the layer is off", () => {
+    expect(facilityAnnouncement("off", 0, 0)).toBe("");
+  });
+
+  it("names loading, failure and an empty city", () => {
+    expect(facilityAnnouncement("loading", 0, 0)).toBe("Loading emergency services…");
+    expect(facilityAnnouncement("error", 0, 0)).toMatch(/couldn’t be loaded/);
+    expect(facilityAnnouncement("ready", 0, 0)).toBe(
+      "No matching facilities were found in New York City.",
+    );
+  });
+
+  it("counts the pins left after the key's filter", () => {
+    expect(facilityAnnouncement("ready", 12, 5)).toBe("5 emergency services shown on the map.");
+    expect(facilityAnnouncement("ready", 12, 1)).toBe("1 emergency service shown on the map.");
+    expect(facilityAnnouncement("ready", 12, 0)).toBe(
+      "Every facility type is switched off in the key.",
+    );
   });
 });

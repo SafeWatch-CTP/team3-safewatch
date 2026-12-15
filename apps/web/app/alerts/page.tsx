@@ -23,6 +23,8 @@ import {PushToggle} from './push-toggle';
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Alerts" };
+
 export default async function AlertsPage() {
     let userId: string;
     try {
@@ -40,18 +42,33 @@ export default async function AlertsPage() {
     const now = new Date();
 
     return (
-        <main className="px-2 pt-2 pb-6 md:mx-auto md:max-w-3xl">
-            <div className="-mx-2 min-h-[calc(100dvh-10.5rem)] space-y-5 rounded-3xl border border-white/70 bg-panel/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(47,85,232,0.15)] backdrop-blur-2xl backdrop-saturate-125">
-                {/* The status line wraps under the title and switch. */}
-                <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <h1 className="whitespace-nowrap font-display text-[32px] font-extrabold leading-[1.05] tracking-tight text-fg">
-                        <span className="font-medium text-accent">Alerts</span>{" "}
-                        <span className="font-light text-fg">Feed</span>
-                    </h1>
-                    {/* Read per request, so one built image serves any key pair.
-                        Outside the feed's boundaries: a failed feed never hides it. */}
-                    <PushToggle publicKey={webPushPublicKey()} />
-                </header>
+        <main className="flex min-h-[calc(100dvh-8.5rem)] flex-col px-2 pt-2 pb-6 md:mx-auto md:min-h-[calc(100dvh-5rem)] md:max-w-3xl md:px-0">
+            {/* The title block sits on the page, not inside the card: the card
+                is the feed, and giving it the page's heading as well left no
+                line between "this screen" and "this list". */}
+            <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-2 md:px-0">
+                <div>
+                    <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-accent lg:text-[15px]">
+                        Less noise, more clarity.
+                    </p>
+                    <h1 className="inline-flex items-center gap-2.5 whitespace-nowrap font-display text-[28px] font-extrabold leading-[1.05] tracking-tight text-fg sm:text-[32px]">
+                          <img src="/logo.svg" alt="" aria-hidden="true" width={28} height={28} className="size-7 shrink-0 rounded-lg" />
+                          <span>
+                              <span className="font-medium text-accent">Alerts</span>{" "}
+                              <span className="font-light text-fg">Feed</span>
+                          </span>
+                      </h1>
+                    <p className="mt-2 text-[15px] text-muted">A clear view of what&rsquo;s happening nearby.</p>
+                </div>
+                {/* Read per request, so one built image serves any key pair.
+                    Outside the feed's boundaries: a failed feed never hides it. */}
+                <PushToggle publicKey={webPushPublicKey()} />
+            </header>
+
+            {/* The glow is the page's one piece of depth and stays on the outer
+                edge; everything inside it is flat, so the rows read as one
+                list rather than as a stack of cards. */}
+            <div className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-white/70 bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_32px_rgba(47,85,232,0.15)]">
                 {/* The feed streams in behind its own skeleton; a failed read
                     replaces only the feed with a retry card that refetches it. */}
                 <SectionErrorBoundary title="your alerts">

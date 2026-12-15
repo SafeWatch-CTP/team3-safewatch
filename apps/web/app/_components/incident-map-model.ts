@@ -137,7 +137,11 @@ export const GLYPH_SVG_ATTRS = {
 // The glyph as markup, for Leaflet's divIcon. Every value interpolated here is
 // from the table above, never from an incident, so there is nothing to escape.
 export function categoryGlyphSvg(category: string, size = 16, color = "#fff"): string {
-  const nodes = categoryGlyph(category)
+  return glyphSvg(categoryGlyph(category), size, color);
+}
+
+function glyphSvg(glyph: GlyphNode[], size: number, color: string): string {
+  const nodes = glyph
     .map(([tag, attrs]) =>
       tag === "circle"
         ? `<circle cx="${attrs.cx}" cy="${attrs.cy}" r="${attrs.r}"/>`
@@ -152,14 +156,59 @@ export function categoryGlyphSvg(category: string, size = 16, color = "#fff"): s
   );
 }
 
-export const FACILITY_PIN: Record<
-  SafetyFacilityKind,
-  { label: string; letter: string; color: string }
-> = {
-  POLICE: { label: "Police station", letter: "P", color: "#1e3a8a" },
-  FIRE_STATION: { label: "Fire station", letter: "F", color: "#7f1d1d" },
-  EMERGENCY_DEPARTMENT: { label: "Emergency department", letter: "E", color: "#14532d" },
+export const FACILITY_PIN: Record<SafetyFacilityKind, { label: string; color: string }> = {
+  POLICE: { label: "Police station", color: "#1e3a8a" },
+  FIRE_STATION: { label: "Fire station", color: "#7f1d1d" },
+  EMERGENCY_DEPARTMENT: { label: "Emergency department", color: "#14532d" },
 };
+
+// Facility symbols, from lucide (siren, fire-extinguisher, cross). Each is
+// deliberately not the artwork of the incident category it sits nearest to:
+// a police station is not a shield (crime), a fire station is not a flame
+// (fire), a hospital is not a heart (medical), so a facility pin is never
+// read as an incident. One table for the pins, the popup, the key and the
+// switch: docs/specs/incidents/incident-map.md.
+export const FACILITY_GLYPH: Record<SafetyFacilityKind, GlyphNode[]> = {
+  POLICE: [
+    ["path", { d: "M7 18v-6a5 5 0 1 1 10 0v6" }],
+    ["path", { d: "M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" }],
+    ["path", { d: "M21 12h1" }],
+    ["path", { d: "M18.5 4.5 18 5" }],
+    ["path", { d: "M2 12h1" }],
+    ["path", { d: "M12 2v1" }],
+    ["path", { d: "m4.929 4.929.707.707" }],
+    ["path", { d: "M12 12v6" }],
+  ],
+  FIRE_STATION: [
+    ["path", { d: "M15 6.5V3a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3.5" }],
+    ["path", { d: "M9 18h8" }],
+    ["path", { d: "M18 3h-3" }],
+    ["path", { d: "M11 3a6 6 0 0 0-6 6v11" }],
+    ["path", { d: "M5 13h4" }],
+    ["path", { d: "M17 10a4 4 0 0 0-8 0v10a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2Z" }],
+  ],
+  EMERGENCY_DEPARTMENT: [
+    [
+      "path",
+      {
+        d: "M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z",
+      },
+    ],
+  ],
+};
+
+export function facilityGlyphSvg(kind: SafetyFacilityKind, size = 16, color = "#fff"): string {
+  return glyphSvg(FACILITY_GLYPH[kind], size, color);
+}
+
+// The facility types the user has switched off in the key. With none hidden
+// the same array comes back, so nothing downstream re-renders for nothing.
+export function filterFacilities<T extends { kind: SafetyFacilityKind }>(
+  facilities: T[],
+  hidden: ReadonlySet<SafetyFacilityKind>
+): T[] {
+  return hidden.size === 0 ? facilities : facilities.filter((facility) => !hidden.has(facility.kind));
+}
 
 export const FACILITY_ORDER = Object.keys(FACILITY_PIN) as SafetyFacilityKind[];
 
@@ -334,13 +383,28 @@ export const MAX_FIT_ZOOM = 15;
 // because it is a deliberate action, not an arrival.
 export const SAVED_LOCATION_ZOOM = 13;
 
+// The five boroughs: the same box as the facility search in
+// packages/services/src/openstreetmap.ts. Keep the two in step.
+export const NYC_BOUNDS = { south: 40.47, west: -74.3, north: 40.95, east: -73.68 };
+
+export function inNewYorkCity(point: { latitude: number; longitude: number }): boolean {
+  return (
+    point.latitude >= NYC_BOUNDS.south &&
+    point.latitude <= NYC_BOUNDS.north &&
+    point.longitude >= NYC_BOUNDS.west &&
+    point.longitude <= NYC_BOUNDS.east
+  );
+}
+
 export type InitialView =
   | { kind: "center"; center: [number, number]; zoom: number }
   | { kind: "bounds"; bounds: [[number, number], [number, number]] };
 
-// A saved location wins: fitting every pin can span the whole state, and at
-// that zoom the user's own pin is a speck. Otherwise fit every pin, and with
-// nothing to show fall back to the city.
+// A saved location wins: at a fit's zoom the user's own pin is a speck.
+// Otherwise fit the pins inside the city. Weather alerts cover the whole
+// state, and fitting them too opens the map on all of New York State
+// (incident-map.md, "The opening fit is the city, not every pin"). With no
+// pin in the city, fall back to its center.
 export function initialView(
   incidents: Pick<MapIncident, "latitude" | "longitude">[],
   savedLocation: { latitude: number; longitude: number } | null = null
@@ -352,11 +416,12 @@ export function initialView(
       zoom: SAVED_LOCATION_ZOOM,
     };
   }
-  if (incidents.length === 0) {
+  const inCity = incidents.filter(inNewYorkCity);
+  if (inCity.length === 0) {
     return { kind: "center", center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM };
   }
-  const lats = incidents.map((i) => i.latitude);
-  const lngs = incidents.map((i) => i.longitude);
+  const lats = inCity.map((i) => i.latitude);
+  const lngs = inCity.map((i) => i.longitude);
   return {
     kind: "bounds",
     bounds: [
@@ -364,4 +429,78 @@ export function initialView(
       [Math.max(...lats), Math.max(...lngs)],
     ],
   };
+}
+// docs/specs/incidents/incident-map.md, "Kept clear of the overlays".
+// Screen boxes, as getBoundingClientRect gives them.
+export type Box = { top: number; right: number; bottom: number; left: number };
+export type Insets = Box;
+export type Edge = keyof Insets;
+
+// How far the overlays floating over the map (the location bar, the nav, the
+// facility stack, the report button, the map controls) cover it, measured in
+// from each edge. An overlay may name the edge it covers: a corner stack that
+// is taller than it is wide still belongs to the bottom. Otherwise a band
+// wider than it is tall covers the top or bottom edge nearest its middle; a
+// taller one, the left or right.
+export function overlayInsets(frame: Box, overlays: (Box & { edge?: Edge })[]): Insets {
+  const insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  for (const overlay of overlays) {
+    const top = Math.max(overlay.top, frame.top);
+    const bottom = Math.min(overlay.bottom, frame.bottom);
+    const left = Math.max(overlay.left, frame.left);
+    const right = Math.min(overlay.right, frame.right);
+    if (right <= left || bottom <= top) continue; // not over the map
+    const named = {
+      top: bottom - frame.top,
+      bottom: frame.bottom - top,
+      left: right - frame.left,
+      right: frame.right - left,
+    };
+    if (overlay.edge) {
+      insets[overlay.edge] = Math.max(insets[overlay.edge], named[overlay.edge]);
+      continue;
+    }
+    if (right - left >= bottom - top) {
+      if ((top + bottom) / 2 < (frame.top + frame.bottom) / 2) insets.top = Math.max(insets.top, bottom - frame.top);
+      else insets.bottom = Math.max(insets.bottom, frame.bottom - top);
+    } else if ((left + right) / 2 < (frame.left + frame.right) / 2) {
+      insets.left = Math.max(insets.left, right - frame.left);
+    } else {
+      insets.right = Math.max(insets.right, frame.right - left);
+    }
+  }
+  return insets;
+}
+
+// The map.panBy offset that brings `target` inside the map, clear of the
+// insets by `margin`. When the target is taller or wider than the clear
+// space, its top and left edges win: a popup's title and close button are
+// at its top.
+export function panToClear(target: Box, frame: Box, insets: Insets, margin = 8): { dx: number; dy: number } {
+  const axis = (start: number, end: number, low: number, high: number) =>
+    start < low ? start - low : end > high ? Math.min(end - high, start - low) : 0;
+  return {
+    dx: axis(target.left, target.right, frame.left + insets.left + margin, frame.right - insets.right - margin),
+    dy: axis(target.top, target.bottom, frame.top + insets.top + margin, frame.bottom - insets.bottom - margin),
+  };
+}
+
+// What the facility layer's live region says. One region, always on the
+// page, carries every state: a status card that mounts with its text is
+// often not read, and a key toggle that changes the pins said nothing.
+export type FacilityPhase = "off" | "loading" | "error" | "ready";
+
+export function facilityAnnouncement(phase: FacilityPhase, total: number, shown: number): string {
+  switch (phase) {
+    case "off":
+      return "";
+    case "loading":
+      return "Loading emergency services…";
+    case "error":
+      return "Emergency services couldn’t be loaded. The incident map is still available.";
+    case "ready":
+      if (total === 0) return "No matching facilities were found in New York City.";
+      if (shown === 0) return "Every facility type is switched off in the key.";
+      return `${shown} emergency ${shown === 1 ? "service" : "services"} shown on the map.`;
+  }
 }

@@ -18,6 +18,22 @@ const signupSchema = z.object({
 
 type SignupFormData = z.infer<typeof signupSchema>;
 
+// The fill and text colour are the same in every state, error included; only
+// the border changes. Focus is the house outline, never a ring: a pale ring
+// on a red border was all an invalid field showed (design-system.md). The error state once dropped the dark fill and
+// text, which left typed text near-black on the dark card
+// (docs/specs/auth/github-oauth.md).
+function fieldClass(invalid: boolean) {
+  // Edges, placeholders and the dark-mode outline clear 3:1 / 4.5:1 against
+  // the card: gray-500 edge 4.8:1 on white, gray-400 5.6:1 on gray-800, the
+  // accent outline only 2.6:1 on gray-800 so dark mode takes blue-400.
+  return `mt-1 block w-full rounded-md border bg-white p-2.5 text-sm text-gray-900 shadow-sm transition-colors placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-gray-700 dark:text-white dark:placeholder:text-gray-300 dark:focus-visible:outline-blue-400 ${
+    invalid
+      ? "border-red-500 dark:border-red-400"
+      : "border-gray-500 focus:border-blue-500 dark:border-gray-400"
+  }`;
+}
+
 export function SignUpForm({ initialName }: { initialName: string }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const router = useRouter();
@@ -26,6 +42,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
     register,
     handleSubmit,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -55,6 +72,9 @@ export function SignUpForm({ initialName }: { initialName: string }) {
           type: "manual",
           message: "Phone number already registered.",
         });
+        // A frame later, so the field already names the message in its
+        // aria-describedby when focus lands and the reader speaks both.
+        requestAnimationFrame(() => setFocus("phoneNumber"));
         return;
       }
 
@@ -74,8 +94,12 @@ export function SignUpForm({ initialName }: { initialName: string }) {
   };
 
   return (
-    <main className="fixed inset-0 flex flex-col items-center justify-center bg-gray-50 p-6 dark:bg-gray-900">
-      <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-8 shadow-md dark:bg-gray-800">
+    // Scrolls when the card is taller than the screen (docs/specs/auth/github-oauth.md):
+    // my-auto centres the card only while it fits, where justify-center would
+    // push its top out of reach. The padding clears the nav: the dock on
+    // phones (bottom-3 plus its height), the 160px rail from md.
+    <main className="fixed inset-0 flex flex-col items-center overflow-y-auto overscroll-contain bg-gray-50 p-6 pb-28 md:pb-6 md:pl-46 dark:bg-gray-900">
+      <div className="my-auto w-full max-w-md space-y-6 rounded-xl bg-white p-8 shadow-md dark:bg-gray-800">
         <header className="space-y-2 text-center">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
             Complete Your Profile
@@ -86,33 +110,50 @@ export function SignUpForm({ initialName }: { initialName: string }) {
           </p>
         </header>
 
-        {serverError && (
-          <div
-            role="alert"
-            className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400"
-          >
-            {serverError}
-          </div>
-        )}
+        {/* On the page before its text, so the message is announced; it
+            takes the card's spacing only when it has something to say. */}
+        <div
+          role="alert"
+          className={
+            serverError
+              ? "rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-400"
+              : "sr-only"
+          }
+        >
+          {serverError}
+        </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        {/* A press while saving is ignored here: the button stays focusable
+            (aria-disabled) rather than dropping focus to the page. */}
+        <form
+          onSubmit={(event) => {
+            if (isSubmitting) {
+              event.preventDefault();
+              return;
+            }
+            return handleSubmit(onSubmit)(event);
+          }}
+          className="space-y-4"
+          noValidate
+        >
+          <p className="text-xs text-gray-600 dark:text-gray-400">
+            <span aria-hidden="true" className="text-red-700 dark:text-red-400">*</span> Required
+          </p>
           <div>
             <label
               htmlFor="name"
               className="block text-sm font-medium text-gray-700 dark:text-gray-300"
             >
-              Name <span className="text-red-500">*</span>
+              Name <span aria-hidden="true" className="text-red-700 dark:text-red-400">*</span>
             </label>
             <input
               id="name"
               type="text"
+              autoComplete="name"
+              aria-required="true"
               aria-invalid={!!errors.name}
               aria-describedby={errors.name ? "name-error" : undefined}
-              className={`mt-1 block w-full rounded-md border p-2.5 text-sm shadow-sm transition-colors focus:outline-none focus:ring-2 ${
-                errors.name
-                  ? "border-red-500 focus:border-red-500 focus:ring-red-200"
-                  : "border-gray-300 focus:border-blue-500 focus:ring-blue-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              }`}
+              className={fieldClass(!!errors.name)}
               {...register("name")}
             />
             {errors.name && (
@@ -130,21 +171,19 @@ export function SignUpForm({ initialName }: { initialName: string }) {
               htmlFor="phoneNumber"
               className="block text-sm font-medium text-gray-700 dark:text-gray-300"
             >
-              Phone Number <span className="text-red-500">*</span>
+              Phone Number <span aria-hidden="true" className="text-red-700 dark:text-red-400">*</span>
             </label>
             <input
               id="phoneNumber"
               type="tel"
+              autoComplete="tel"
+              aria-required="true"
               placeholder="e.g. 123-456-7890"
               aria-invalid={!!errors.phoneNumber}
               aria-describedby={
                 errors.phoneNumber ? "phone-error" : undefined
               }
-              className={`mt-1 block w-full rounded-md border p-2.5 text-sm shadow-sm transition-colors focus:outline-none focus:ring-2 ${
-                errors.phoneNumber
-                  ? "border-red-500 focus:border-red-500 focus:ring-red-200"
-                  : "border-gray-300 focus:border-blue-500 focus:ring-blue-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              }`}
+              className={fieldClass(!!errors.phoneNumber)}
               {...register("phoneNumber")}
             />
             {errors.phoneNumber && (
@@ -159,8 +198,8 @@ export function SignUpForm({ initialName }: { initialName: string }) {
 
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-accent-strong focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-disabled={isSubmitting || undefined}
+            className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50 dark:focus-visible:outline-blue-400"
           >
             {isSubmitting ? "Saving..." : "Continue to App"}
           </button>

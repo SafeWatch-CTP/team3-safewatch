@@ -20,11 +20,14 @@
 import {AuthenticationRequiredError, currentUserId} from '@project/auth';
 import {listEmergencyContacts} from '@project/domain';
 import {redirect} from 'next/navigation';
+import {LogoutButton} from '../_components/logout-button';
 import {ContactsToggle} from './contacts-toggle';
 
 
 
 export const dynamic = "force-dynamic";
+
+export const metadata = { title: "Contacts" };
 
 export default async function ContactsPage() {
     let userId: string;
@@ -43,8 +46,15 @@ export default async function ContactsPage() {
     const contacts = await listEmergencyContacts(userId);
 
     return(
-        <main className= "px-2 pt-2 space-y-6 md:mx-auto md:max-w-3xl">
-            <ContactsToggle contacts = {contacts} />
+        // From lg this screen is a workspace, not a column of reading: it
+        // takes the whole space beside the rail and the negative margins give
+        // back the shell's own padding — pr-8, pt-10 and pb-10 on body, pt-2
+        // here — so the panel reaches the window on three sides (ADR-0023).
+        // Change the body's padding and change these.
+        <main className= "px-2 pt-2 space-y-6 md:mx-auto md:max-w-3xl lg:-mt-10 lg:-mr-8 lg:-mb-10 lg:max-w-none lg:px-0 lg:pt-0">
+            {/* Sign-out is a server action, so the server page renders it and
+                the client toggle only places it. */}
+            <ContactsToggle contacts = {contacts} footer = {<LogoutButton className="w-full" />} />
         </main>
     );
 }

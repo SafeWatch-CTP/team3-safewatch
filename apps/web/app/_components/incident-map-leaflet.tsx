@@ -5,13 +5,19 @@
 // file from a server component. Behavior: docs/specs/incidents/incident-map.md.
 import "leaflet/dist/leaflet.css";
 import L, { type FitBoundsOptions, type Marker as LeafletMarker, type PopupEvent } from "leaflet";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, MapPin, Navigation } from "lucide-react";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { SafetyFacility, SafetyFacilitySource } from "@project/services";
 import {
+  type Edge,
   FACILITY_ORDER,
   FACILITY_PIN,
+  facilityGlyphSvg,
+  filterFacilities,
+  overlayInsets,
+  panToClear,
+  type Box,
   MAX_FIT_ZOOM,
   SEVERITY_PIN,
   categoryGlyphSvg,
@@ -25,8 +31,9 @@ import {
   USER_PIN,
   userPinName,
   type MapIncident,
+  facilityAnnouncement,
 } from "./incident-map-model";
-import { CategoryGlyph } from "./category-glyph";
+import { CategoryGlyph, FacilityGlyph } from "./category-glyph";
 import { CommunityReportLabel } from "./community-report-label";
 import { getDeviceLocation, type Coordinates } from "./device-location";
 
@@ -45,13 +52,19 @@ const FACILITY_FIT_OPTIONS: FitBoundsOptions = { padding: [32, 32], maxZoom: 15 
 const RECENTER_ZOOM = 15;
 // The map's controls take the nav dock's navy and its shadow, so the chrome
 // over the tiles belongs to the same surface as the nav. White glyphs, and
-// outline-white because the ground is dark (docs/specs/design-system.md).
-const CONTROL_BUTTON =
-  "grid size-11 place-items-center text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+// an outline-white ring drawn inside the control, on the navy: outside it the
+// ring would sit on light map tiles at about 1.15:1 and not be seen
+// (docs/specs/design-system.md).
+const INSET_FOCUS =
+  "focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
+const CONTROL_BUTTON = `grid size-11 place-items-center text-white ${INSET_FOCUS}`;
+// The zoom pair sits flush in a rounded panel that clips, so its ring is
+// inside each button for that reason too.
+const ZOOM_BUTTON =
+  "grid size-11 place-items-center rounded-2xl text-xl text-white focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
 const CONTROL_SURFACE = "bg-accent-deep shadow-[0_8px_28px_rgba(16,48,127,0.45)]";
 const CONTROL_PANEL = `rounded-2xl ${CONTROL_SURFACE}`;
-const CONTROL_FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+const CONTROL_FOCUS = INSET_FOCUS;
 type FacilityState =
   | { status: "off" }
   | { status: "loading" }
@@ -111,11 +124,11 @@ function pinIcon(incident: MapIncident): L.DivIcon {
 }
 
 function facilityIcon(facility: SafetyFacility): L.DivIcon {
-  const { letter, color } = FACILITY_PIN[facility.kind];
+  const { color } = FACILITY_PIN[facility.kind];
   return L.divIcon({
     className: "incident-pin facility-pin",
     html:
-      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${letter}</span>` +
+      `<span class="incident-pin__dot" style="background-color:${color}" aria-hidden="true">${facilityGlyphSvg(facility.kind)}</span>` +
       `<span class="incident-pin__name">${escapeHtml(facilityPinName(facility))}</span>`,
     iconSize: [PIN_SIZE, PIN_SIZE],
     iconAnchor: [PIN_SIZE / 2, PIN_SIZE / 2],
@@ -220,6 +233,92 @@ function MapKeyboardAndName({ labelledBy, describedBy }: { labelledBy: string; d
   return null;
 }
 
+// A pin that takes focus, and a popup once it has drawn, are panned clear of
+// the location bar and the nav dock (anything marked data-map-overlay).
+// Leaflet's own panning only keeps them inside the map's edge, and both
+// overlays sit over that edge, so its autoPanOnFocus and autoPan are off on
+// every marker and popup. incident-map.md, "Kept clear of the overlays".
+function boxOf(element: Element): Box {
+  const { top, right, bottom, left } = element.getBoundingClientRect();
+  return { top, right, bottom, left };
+}
+
+const EDGES = new Set(["top", "right", "bottom", "left"]);
+
+function KeepClearOfOverlays() {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+
+    // panBy does not cancel a flyTo, whose later frames would carry the pin
+    // straight back under an overlay; so a request made mid-flight waits for
+    // the move to end. The latest request wins.
+    let moving = false;
+    let pending: (() => void) | null = null;
+    const onMoveStart = () => {
+      moving = true;
+    };
+    const onMoveEnd = () => {
+      moving = false;
+      const run = pending;
+      pending = null;
+      run?.();
+    };
+    function whenStill(run: () => void) {
+      if (moving) pending = run;
+      else run();
+    }
+
+    function clear(target: Element) {
+      const frame = boxOf(container);
+      // data-map-overlay="bottom" (or top, left, right) names the edge an
+      // overlay covers; an empty value leaves it to the overlay's shape.
+      const overlays = Array.from(document.querySelectorAll<HTMLElement>("[data-map-overlay]"), (element) => {
+        const edge = element.dataset.mapOverlay;
+        return { ...boxOf(element), edge: EDGES.has(edge ?? "") ? (edge as Edge) : undefined };
+      });
+      const { dx, dy } = panToClear(boxOf(target), frame, overlayInsets(frame, overlays));
+      if (dx === 0 && dy === 0) return;
+      map.panBy([dx, dy], { animate: !reducedMotion() });
+    }
+
+    function onFocusIn(event: FocusEvent) {
+      const target = event.target as HTMLElement;
+      if (!target.classList.contains("incident-pin")) return;
+      whenStill(() => {
+        if (document.activeElement === target) clear(target);
+      });
+    }
+
+    // Two frames: react-leaflet portals the popup's body in after it opens,
+    // so its height is only final once that has rendered.
+    function onPopupOpen(event: PopupEvent) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          whenStill(() => {
+            const element = event.popup.getElement();
+            if (element && event.popup.isOpen()) clear(element);
+          })
+        )
+      );
+    }
+
+    container.addEventListener("focusin", onFocusIn);
+    map.on("popupopen", onPopupOpen);
+    map.on("movestart", onMoveStart);
+    map.on("moveend", onMoveEnd);
+    return () => {
+      container.removeEventListener("focusin", onFocusIn);
+      map.off("popupopen", onPopupOpen);
+      map.off("movestart", onMoveStart);
+      map.off("moveend", onMoveEnd);
+    };
+  }, [map]);
+
+  return null;
+}
+
 // When a refresh removes the incident whose popup is open, its marker (and
 // the popup with it) leaves the map, and there is no pin to return focus to.
 // Focus goes to the map itself, but only if it was in the popup or was
@@ -300,15 +399,15 @@ function PopupBody({ incident, isOpen }: { incident: MapIncident; isOpen: boolea
           <p className="map-blurb__eyebrow">
             {categoryLabel(incident.category)}
             {incident.sourceLabel && (
-              <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-700">
+              <span className="ml-1.5 rounded-full bg-tint px-2 py-0.5 text-[10px] text-accent-deep">
                 {incident.sourceLabel}
               </span>
             )}
             {incident.isCommunityReport && <CommunityReportLabel className="ml-1.5 text-[10px]" />}
           </p>
-          <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">
+          <h2 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">
             {incident.title}
-          </h3>
+          </h2>
           <p className="map-blurb__subtitle">
             {statusLabel(incident.status)}
             {reportedAt && (
@@ -347,7 +446,7 @@ function FacilityPopupBody({
   isOpen: boolean;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const { label, letter } = FACILITY_PIN[facility.kind];
+  const { label } = FACILITY_PIN[facility.kind];
   const title = facility.name ?? label;
 
   useEffect(() => {
@@ -357,9 +456,11 @@ function FacilityPopupBody({
   return (
     <div className="map-blurb">
       <div className="map-blurb__header">
-        <span className="map-blurb__icon map-blurb__facility" aria-hidden="true">{letter}</span>
+        <span className="map-blurb__icon map-blurb__facility" aria-hidden="true">
+          <FacilityGlyph kind={facility.kind} size={20} />
+        </span>
         <div className="map-blurb__heading">
-          <h3 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">{title}</h3>
+          <h2 ref={titleRef} tabIndex={-1} className="incident-popup__title map-blurb__title">{title}</h2>
           <p className="map-blurb__subtitle">{label}</p>
         </div>
       </div>
@@ -399,13 +500,13 @@ function UserPopupBody({
 
   return (
     <div className="space-y-2 text-sm">
-      <h3
+      <h2
         ref={titleRef}
         tabIndex={-1}
         className="incident-popup__title text-base font-semibold text-fg"
       >
         {USER_PIN.label}
-      </h3>
+      </h2>
       <p className="text-muted">
         {point.latitude}, {point.longitude}
       </p>
@@ -414,12 +515,24 @@ function UserPopupBody({
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event("safewatch:open-location-panel"))}
-        className="font-medium text-accent-deep underline"
+        className="inline-flex min-h-11 items-center font-medium text-accent-deep underline"
       >
         Change location
       </button>
     </div>
   );
+}
+
+// Leaflet animates zooms, flights and fits by default; a user who asked the
+// system for less motion gets each move as a jump. Read at the moment of the
+// move, so changing the setting needs no reload.
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function flyOrJump(map: L.Map, point: [number, number], zoom: number) {
+  if (reducedMotion()) map.setView(point, zoom, { animate: false });
+  else map.flyTo(point, zoom);
 }
 
 // Recentres once per save. The page load case passes no target, because a
@@ -429,7 +542,7 @@ function UserViewport({ target }: { target: { point: Coordinates; nonce: number 
 
   useEffect(() => {
     if (!target) return;
-    map.flyTo([target.point.latitude, target.point.longitude], RECENTER_ZOOM);
+    flyOrJump(map, [target.point.latitude, target.point.longitude], RECENTER_ZOOM);
   }, [target, map]);
 
   return null;
@@ -441,7 +554,10 @@ function FacilityViewport({ facilityState }: { facilityState: FacilityState }) {
   useEffect(() => {
     if (facilityState.status !== "ready") return;
     if (facilityState.facilities.length > 0) {
-      map.fitBounds(facilityBounds(facilityState.facilities), FACILITY_FIT_OPTIONS);
+      map.fitBounds(facilityBounds(facilityState.facilities), {
+        ...FACILITY_FIT_OPTIONS,
+        animate: !reducedMotion(),
+      });
     }
   }, [facilityState, map]);
 
@@ -466,36 +582,40 @@ function LocateGlyph() {
   );
 }
 
-function KeyDot({ letter, color }: { letter: string; color: string }) {
+function KeyDot({ kind, muted = false }: { kind: SafetyFacility["kind"]; muted?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      style={{ backgroundColor: color }}
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+      style={{ backgroundColor: FACILITY_PIN[kind].color }}
+      className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full text-white transition-opacity ${muted ? "opacity-35" : ""}`}
     >
-      {letter}
+      <FacilityGlyph kind={kind} size={16} />
     </span>
   );
 }
 
-// The key the control column's letters need (incident-map.md). It takes the
+// The key the control column's symbols need (incident-map.md). It takes the
 // chrome's navy, because it explains the chrome rather than the page, and it
 // is w-fit in the bottom-left so it never covers the middle of the map.
 function FacilityKey({
   source,
+  hidden,
+  onToggleKind,
   onClose,
 }: {
   source: SafetyFacilitySource | null;
+  hidden: ReadonlySet<SafetyFacility["kind"]>;
+  onToggleKind: (kind: SafetyFacility["kind"]) => void;
   onClose: () => void;
 }) {
   return (
     <div className="relative w-fit rounded-3xl border border-border bg-surface py-4 pl-5 pr-14 text-fg shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
-      <h3 className="text-base font-semibold">Facility key</h3>
+      <h2 className="text-base font-semibold">Facility key</h2>
       <button
         type="button"
         onClick={onClose}
         aria-label="Close the facility key"
-        className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-muted transition hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="absolute right-2 top-2 grid size-11 place-items-center rounded-full text-muted transition hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <svg
           aria-hidden="true"
@@ -509,20 +629,34 @@ function FacilityKey({
           <path d="M6 6l12 12M18 6L6 18" />
         </svg>
       </button>
-      <ul className="mt-3 space-y-2.5 text-sm">
-        {FACILITY_ORDER.map((kind) => (
-          <li key={kind} className="flex items-center gap-2.5">
-            <KeyDot letter={FACILITY_PIN[kind].letter} color={FACILITY_PIN[kind].color} />
-            {FACILITY_PIN[kind].label}
-          </li>
-        ))}
+      {/* Each row is the filter for its type: pressed means its pins are on
+          the map. nearby-emergency-services.md, "Filtering by type". */}
+      <ul className="-mx-2 mt-2 text-sm" role="group" aria-label="Facility types shown on the map">
+        {FACILITY_ORDER.map((kind) => {
+          const shown = !hidden.has(kind);
+          return (
+            <li key={kind}>
+              <button
+                type="button"
+                aria-pressed={shown}
+                onClick={() => onToggleKind(kind)}
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-2 text-left transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  shown ? "text-fg" : "text-muted line-through"
+                }`}
+              >
+                <KeyDot kind={kind} muted={!shown} />
+                {FACILITY_PIN[kind].label}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {/* The warning can't wait for the sheet to be opened: the pins are on
           the map already. nearby-emergency-services.md calls for it to be
           prominent in sample mode. */}
       {source === "sample" && (
         <p className="mt-3 max-w-[15rem] text-xs font-semibold text-muted">
-          Demo data only. These are not real facilities.
+          Demo data.
         </p>
       )}
     </div>
@@ -534,13 +668,18 @@ function FacilityKey({
 // carries a shadow, and the design system keeps ring out of this stack.
 function FacilityPill({
   showFacilities,
+  hidden,
   onToggle,
+  ref,
 }: {
   showFacilities: boolean;
+  hidden: ReadonlySet<SafetyFacility["kind"]>;
   onToggle: () => void;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-pressed={showFacilities}
       onClick={onToggle}
@@ -550,7 +689,7 @@ function FacilityPill({
     >
       <span className="sr-only">Show facilities on the map</span>
       {FACILITY_ORDER.map((kind) => (
-        <KeyDot key={kind} letter={FACILITY_PIN[kind].letter} color={FACILITY_PIN[kind].color} />
+        <KeyDot key={kind} kind={kind} muted={hidden.has(kind)} />
       ))}
     </button>
   );
@@ -559,7 +698,8 @@ function FacilityPill({
 // Replaces Leaflet's own zoom control so the buttons use the app's surfaces.
 // Rendered inside <MapContainer>, so useMap() reaches the map instance and
 // .leaflet-container's own `position: relative` anchors the absolute layout.
-function MapControls() {
+// onLocated receives the device point, so the user's pin can follow it.
+function MapControls({ onLocated }: { onLocated: (point: Coordinates) => void }) {
   const map = useMap();
   const ref = useRef<HTMLDivElement>(null);
   const [locateError, setLocateError] = useState<string | null>(null);
@@ -577,7 +717,8 @@ function MapControls() {
     setLocateError(null);
     try {
       const { latitude, longitude } = await getDeviceLocation();
-      map.flyTo([latitude, longitude], RECENTER_ZOOM);
+      onLocated({ latitude, longitude });
+      flyOrJump(map, [latitude, longitude], RECENTER_ZOOM);
     } catch {
       setLocateError("Your device location isn't available right now.");
     }
@@ -587,23 +728,24 @@ function MapControls() {
     <>
       <div
         ref={ref}
+        data-map-overlay="right"
         className="absolute right-3 top-[38%] z-[1000] flex flex-col items-end gap-2"
       >
         <div className={`${CONTROL_PANEL} overflow-hidden`}>
           <button
             type="button"
-            onClick={() => map.zoomIn()}
+            onClick={() => map.zoomIn(1, { animate: !reducedMotion() })}
             aria-label="Zoom in"
-            className={`${CONTROL_BUTTON} text-xl`}
+            className={ZOOM_BUTTON}
           >
             <span aria-hidden="true">+</span>
           </button>
           <div aria-hidden="true" className="mx-2 h-px bg-white/25" />
           <button
             type="button"
-            onClick={() => map.zoomOut()}
+            onClick={() => map.zoomOut(1, { animate: !reducedMotion() })}
             aria-label="Zoom out"
-            className={`${CONTROL_BUTTON} text-xl`}
+            className={ZOOM_BUTTON}
           >
             <span aria-hidden="true">−</span>
           </button>
@@ -634,30 +776,42 @@ function MapControls() {
 // its loading, empty and error states, and the OpenStreetMap attribution and
 // guidance that live mode owes (nearby-emergency-services.md). The sample
 // warning is on the key itself, beside the pins it describes.
+// Its states are spoken by the map's one live region (facilityAnnouncement),
+// so the card's paragraphs carry no role. Try again disappears as it is
+// pressed; focus moves to the card so it is not dropped on the page.
 function FacilityStatus({
   visible,
+  allHidden,
   onRetry,
 }: {
   visible: FacilityState;
+  allHidden: boolean;
   onRetry: () => void;
 }) {
+  const card = useRef<HTMLDivElement>(null);
   if (visible.status === "off") return null;
 
   return (
-    <div className="w-fit max-w-[18rem] rounded-2xl border border-border bg-surface px-4 py-3 text-xs text-muted shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
-      <h3 className="sr-only">Emergency services in New York City</h3>
+    <div
+      ref={card}
+      tabIndex={-1}
+      className="w-fit max-w-[18rem] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent  border border-border bg-surface px-4 py-3 text-xs text-muted shadow-[0_10px_30px_rgba(38,59,152,0.22)]">
+      <h2 className="sr-only">Emergency services in New York City</h2>
 
-      {visible.status === "loading" && <p role="status">Loading emergency services…</p>}
+      {visible.status === "loading" && <p>Loading emergency services…</p>}
 
       {visible.status === "error" && (
         <div className="space-y-2">
-          <p role="alert">
+          <p>
             Emergency services couldn’t be loaded. The incident map is still available.
           </p>
           <button
             type="button"
-            onClick={onRetry}
-            className="rounded-full border border-border px-3 py-1.5 font-medium text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            onClick={() => {
+              card.current?.focus();
+              onRetry();
+            }}
+            className="min-h-11 rounded-full border border-border px-4 font-medium text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Try again
           </button>
@@ -665,8 +819,10 @@ function FacilityStatus({
       )}
 
       {visible.status === "ready" && visible.facilities.length === 0 && (
-        <p role="status">No matching facilities were found in New York City.</p>
+        <p>No matching facilities were found in New York City.</p>
       )}
+
+      {allHidden && <p>Every facility type is switched off in the key.</p>}
 
       {visible.status === "ready" && visible.source === "overpass" && (
         <div className="space-y-1">
@@ -710,8 +866,11 @@ export function IncidentMapLeaflet({
   const [facilityState, setFacilityState] = useState<FacilityState>({ status: "off" });
   const [facilityReload, setFacilityReload] = useState(0);
   const [showFacilities, setShowFacilities] = useState(false);
+  // Types switched off in the key. Kept for the page visit, like the lookup.
+  const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<SafetyFacility["kind"]>>(() => new Set());
   const facilitiesLoaded = useRef(false);
   const [keyOpen, setKeyOpen] = useState(true);
+  const facilityPill = useRef<HTMLButtonElement>(null);
   const [origin, setOrigin] = useState<Coordinates | null>(savedLocation);
   // The pin's point, and separately the one-time recentre target: a point
   // that arrived with the page is pinned but never recentred on.
@@ -724,6 +883,9 @@ export function IncidentMapLeaflet({
   // MapContainer reads its view only when it mounts; computing it once says
   // so. A refresh never refits the map.
   const [view] = useState(() => initialView(incidents, savedLocation));
+  // Leaflet reads its animation options once, at mount: these cover the
+  // gestures (double-tap, pinch) that no call site below can pass animate to.
+  const [calm] = useState(reducedMotion);
   // A new icon object makes react-leaflet replace the pin's element, which
   // would drop focus from it. Icons are cached per incident object, and a
   // refresh (mergeIncidents) keeps the object of every unchanged incident,
@@ -793,6 +955,19 @@ export function IncidentMapLeaflet({
   }, []);
 
   const visible: FacilityState = showFacilities ? facilityState : { status: "off" };
+  const shownFacilities =
+    visible.status === "ready" ? filterFacilities(visible.facilities, hiddenKinds) : [];
+  const allHidden =
+    visible.status === "ready" && visible.facilities.length > 0 && shownFacilities.length === 0;
+
+  function toggleKind(kind: SafetyFacility["kind"]) {
+    setHiddenKinds((current) => {
+      const next = new Set(current);
+      if (next.has(kind)) next.delete(kind);
+      else next.add(kind);
+      return next;
+    });
+  }
 
   function toggleFacilities() {
     setShowFacilities((current) => !current);
@@ -813,10 +988,16 @@ export function IncidentMapLeaflet({
         {...viewProps}
         scrollWheelZoom={false}
         zoomControl={false}
+        zoomAnimation={!calm}
+        markerZoomAnimation={!calm}
+        fadeAnimation={!calm}
         className="incident-map isolate h-full w-full [&_.leaflet-bottom]:mb-24 md:[&_.leaflet-bottom]:mb-0"
       >
-        <MapControls />
+        {/* The pin moves for this visit only; nothing is saved, so a reload
+            puts it back on the saved location (location-on-map.md). */}
+        <MapControls onLocated={setUserPoint} />
         <MapKeyboardAndName labelledBy={labelledBy} describedBy={describedBy} />
+        <KeepClearOfOverlays />
         <OpenIncidentGone
           openId={openId}
           incidents={incidents}
@@ -835,6 +1016,7 @@ export function IncidentMapLeaflet({
             key={incident.id}
             position={[incident.latitude, incident.longitude]}
             icon={iconFor(incident)}
+            autoPanOnFocus={false}
             eventHandlers={{
               popupopen: () => setOpenId(incident.id),
               popupclose: (event) => {
@@ -843,20 +1025,21 @@ export function IncidentMapLeaflet({
               },
             }}
           >
-            <Popup className="map-blurb-popup" minWidth={240} maxWidth={280}>
+            <Popup className="map-blurb-popup" minWidth={240} maxWidth={280} autoPan={false}>
               <PopupBody incident={incident} isOpen={openId === incident.id} />
             </Popup>
           </Marker>
         ))}
         {showFacilities &&
           visible.status === "ready" &&
-          visible.facilities.map((facility) => {
+          shownFacilities.map((facility) => {
             const popupId = `facility:${facility.id}`;
             return (
               <Marker
                 key={facility.id}
                 position={[facility.latitude, facility.longitude]}
                 icon={facilityIcons.get(facility.id)}
+                autoPanOnFocus={false}
                 eventHandlers={{
                   popupopen: () => setOpenId(popupId),
                   popupclose: (event) => {
@@ -865,7 +1048,7 @@ export function IncidentMapLeaflet({
                   },
                 }}
               >
-                <Popup className="map-blurb-popup" minWidth={240} maxWidth={280}>
+                <Popup className="map-blurb-popup" minWidth={240} maxWidth={280} autoPan={false}>
                   <FacilityPopupBody
                     facility={facility}
                     origin={origin}
@@ -880,6 +1063,7 @@ export function IncidentMapLeaflet({
           <Marker
             position={[userPoint.latitude, userPoint.longitude]}
             icon={userPinIcon}
+            autoPanOnFocus={false}
             zIndexOffset={10000}
             eventHandlers={{
               popupopen: () => setOpenId("user-location"),
@@ -889,7 +1073,7 @@ export function IncidentMapLeaflet({
               },
             }}
           >
-            <Popup>
+            <Popup autoPan={false}>
               <UserPopupBody point={userPoint} isOpen={openId === "user-location"} />
             </Popup>
           </Marker>
@@ -902,18 +1086,42 @@ export function IncidentMapLeaflet({
           switch that turns it on, clear of the nav dock. The stack spans the
           map's width but its children are w-fit, so only they take pointer
           events; the map stays draggable and its pins clickable beside them. */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-28 z-10 space-y-2 md:bottom-3 [&>*]:pointer-events-auto">
+      {/* data-map-overlay="bottom": a focused pin or popup is kept above the
+          stack (incident-map.md, "Kept clear of the overlays"). */}
+      <div
+        data-map-overlay="bottom"
+        className="pointer-events-none absolute inset-x-3 bottom-28 z-10 space-y-2 md:bottom-3 [&>*]:pointer-events-auto"
+      >
         <FacilityStatus
           visible={visible}
+          allHidden={allHidden}
           onRetry={() => setFacilityReload((current) => current + 1)}
         />
         {showFacilities && keyOpen && (
           <FacilityKey
             source={visible.status === "ready" ? visible.source : null}
-            onClose={() => setKeyOpen(false)}
+            hidden={hiddenKinds}
+            onToggleKind={toggleKind}
+            onClose={() => {
+              // The close button goes with the key; the pill reopens it.
+              setKeyOpen(false);
+              facilityPill.current?.focus();
+            }}
           />
         )}
-        <FacilityPill showFacilities={showFacilities} onToggle={toggleFacilities} />
+        <FacilityPill
+          ref={facilityPill}
+          showFacilities={showFacilities}
+          hidden={hiddenKinds}
+          onToggle={toggleFacilities}
+        />
+        <p role="status" className="sr-only">
+          {facilityAnnouncement(
+            visible.status,
+            visible.status === "ready" ? visible.facilities.length : 0,
+            shownFacilities.length,
+          )}
+        </p>
 
         {/* Present from the first render so the message is announced when it appears. */}
         <p

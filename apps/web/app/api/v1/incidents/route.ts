@@ -27,13 +27,13 @@
  *
  * 2. GET /api/v1/incidents
  *   - The home map's refresh read: the same list the page loads with
- *     (listRecentIncidents, same order), each item cut to the map's fields by
+ *     (listMapIncidents: located incidents only, same order), each item cut to the map's fields by
  *     toMapIncident. Never cached.
  *   - 401 signed out | 500 a failed read, in the one error shape.
  *   - See docs/specs/incidents/incident-map.md, "Refresh".
  */
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
-import { createSelfReport, CreateSelfReportSchema, hasCoordinates, listRecentIncidents } from "@project/domain";
+import { createSelfReport, CreateSelfReportSchema, listMapIncidents } from "@project/domain";
 import { notifyAboutReport } from "@project/nearby-push";
 import { webPushEnabled } from "@project/services";
 import { after } from "next/server";
@@ -59,7 +59,7 @@ function pushToNearbyUsers(incidentId: string) {
 export async function GET() {
     try {
         await currentUserId();
-        const incidents = (await listRecentIncidents()).filter(hasCoordinates).map(toMapIncident);
+        const incidents = (await listMapIncidents()).map(toMapIncident);
         return Response.json({ incidents }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
         if (error instanceof AuthenticationRequiredError) {

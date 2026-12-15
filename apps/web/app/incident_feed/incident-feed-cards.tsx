@@ -9,20 +9,23 @@ import { useRouter } from "next/navigation";
 import type { IncidentFeedPageInput } from "@project/domain";
 import { CommunityReportLabel } from "../_components/community-report-label";
 import { RefreshButton } from "../_components/refresh-button";
+import { Announce } from "../_components/announce";
 import { categoryArt, feedHref, feedQuery } from "./categories/mapping";
 import { categoryLabel, SEVERITY_LABELS } from "./labels";
 import { RelativeTime } from "./relative-time-label";
 import { collectFeedPages, type FeedPage } from "./feed-pagination";
 
+// Each text colour reaches 4.5:1 on its own fill: the pill is 10px text.
 const SEVERITY_STYLE: Record<string, string> = {
-  LOW: "bg-[#EAF1FE] text-[#2F6FEB]",
-  MEDIUM: "bg-[#FFF6E0] text-[#B26A00]",
-  HIGH: "bg-[#FDECEA] text-[#E03E2D]",
+  LOW: "bg-[#EAF1FE] text-[#1C62E9]",
+  MEDIUM: "bg-[#FFF6E0] text-[#A05F00]",
+  HIGH: "bg-[#FDECEA] text-[#CB2E1E]",
   CRITICAL: "bg-[#FBE3E0] text-[#B3261E]",
 };
 
-// An "Updated" line only earns its place once the update is a minute clear of
-// the report itself; below that the two timestamps read as the same moment.
+// "Updated" is the newest timeline update, so it always points at something
+// the detail page shows. It only earns its place once that update is a minute
+// clear of the report itself; below that the two read as the same moment.
 const UPDATE_GAP_MS = 60_000;
 
 function AiSummaryChip({ summary }: { summary: string | null}) {
@@ -72,7 +75,7 @@ async function fetchPage(category: IncidentFeedPageInput["category"], q: string 
     incidents: result.incidents.map((incident) => ({
       ...incident,
       createdAt: new Date(incident.createdAt),
-      updatedAt: new Date(incident.updatedAt),
+      lastUpdateAt: incident.lastUpdateAt === null ? null : new Date(incident.lastUpdateAt),
     })),
   };
 }
@@ -93,6 +96,32 @@ export function IncidentFeedCards({
   const depth = useRef(1);
   const request = useRef<AbortController | null>(null);
   const lastInitialPage = useRef(initialPage);
+  // After Load more, focus goes to the first card it added: the button may
+  // be gone (no more pages), and the new cards are what the user asked for.
+  const list = useRef<HTMLUListElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const focusFrom = useRef<number | null>(null);
+  // Set by a press that may remove its own button: "Check again" when it
+  // finds incidents, Load more when the last page comes back empty, a retry
+  // that leaves no more pages. If focus has fallen to the page once the new
+  // list renders, the count line takes it, or the empty card's message when
+  // there is no count. Focus the user has moved elsewhere meanwhile stays put.
+  const rescue = useRef(false);
+
+  useEffect(() => {
+    const active = document.activeElement;
+    const fallen = !active || active === document.body;
+    if (focusFrom.current !== null) {
+      const card = list.current?.children[focusFrom.current]?.querySelector("a");
+      focusFrom.current = null;
+      rescue.current = false;
+      if (fallen || active === more.current) card?.focus();
+      return;
+    }
+    if (!rescue.current) return;
+    rescue.current = false;
+    if (fallen) document.getElementById(FEED_COUNT_ID)?.focus();
+  }, [page]);
 
   useEffect(() => {
     if (lastInitialPage.current === initialPage) return;
@@ -127,6 +156,7 @@ export function IncidentFeedCards({
 
   const loadMore = async () => {
     if (!page.next || loading) return;
+    rescue.current = true;
     const controller = new AbortController();
     request.current = controller;
     setLoading(true);
@@ -134,10 +164,10 @@ export function IncidentFeedCards({
     try {
       const result = await fetchPage(category, q, page.next, controller.signal);
       if (!controller.signal.aborted) {
-        setPage((previous) => ({
-          incidents: [...previous.incidents, ...result.incidents],
-          next: result.next,
-        }));
+        setPage((previous) => {
+          if (result.incidents.length > 0) focusFrom.current = previous.incidents.length;
+          return { incidents: [...previous.incidents, ...result.incidents], next: result.next };
+        });
         depth.current++;
       }
     } catch (caught) {
@@ -153,30 +183,40 @@ export function IncidentFeedCards({
   const incidents = page.incidents;
 
   if (incidents.length === 0) {
+    // "Check again" goes with this card when it finds incidents. The message
+    // carries the count line's id, so a rescue has somewhere to land here too.
+    const emptyMessage = q
+      ? "No incidents match your search."
+      : category
+        ? `No ${categoryLabel(category)} incidents right now.`
+        : "No active incidents right now.";
     return (
-      <div className="space-y-3 rounded-2xl border border-white/70 bg-surface/70 p-6 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(47,85,232,0.08)] backdrop-blur-md">
+      <div
+        onClickCapture={() => {
+          rescue.current = true;
+        }}
+        className="space-y-3 rounded-2xl border border-white/70 bg-surface/70 p-6 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(47,85,232,0.08)] backdrop-blur-md">
+        <Announce text={emptyMessage} />
+        <p
+          id={FEED_COUNT_ID}
+          tabIndex={-1}
+          className="rounded text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {emptyMessage}
+        </p>
         {q ? (
-          <>
-            <p className="text-muted">No incidents match your search.</p>
-            <Link href={feedHref(category)} className="inline-block rounded-lg px-3 py-1.5 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-              Clear search
-            </Link>
-          </>
+          <Link href={feedHref(category)} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            Clear search
+          </Link>
         ) : category ? (
-          <>
-            <p className="text-muted">No {categoryLabel(category)} incidents right now.</p>
-            <Link
-              href="/incident_feed"
-              className="inline-block rounded-lg px-3 py-1.5 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              Show all
-            </Link>
-          </>
+          <Link
+            href="/incident_feed"
+            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Show all
+          </Link>
         ) : (
-          <>
-            <p className="text-muted">No active incidents right now.</p>
-            <RefreshButton label="Check again" pendingLabel="Checking…" />
-          </>
+          <RefreshButton label="Check again" pendingLabel="Checking…" />
         )}
       </div>
     );
@@ -187,18 +227,34 @@ export function IncidentFeedCards({
   return (
     <div className="space-y-3">
       <FeedCountBar count={incidents.length} filtered={Boolean(category)} q={q} />
+      <Announce
+        text={`${incidents.length} incident${incidents.length === 1 ? "" : "s"}${
+          category ? ` in ${categoryLabel(category)}` : ""
+        }${q ? ` matching "${q}"` : ""}.`}
+      />
 
       {/* Two columns of cards from lg: docs/specs/design-system.md, "The page shell". */}
-      <ul className={CARD_GRID_CLASS}>
+      <ul ref={list} className={CARD_GRID_CLASS}>
         {incidents.map((incident) => {
           const art = categoryArt(incident.category);
           const severity = String(incident.severity).toUpperCase();
-          const edited = incident.updatedAt.getTime() - incident.createdAt.getTime() >= UPDATE_GAP_MS;
+          const { lastUpdateAt } = incident;
+          const updatedAt =
+            lastUpdateAt && lastUpdateAt.getTime() - incident.createdAt.getTime() >= UPDATE_GAP_MS
+              ? lastUpdateAt
+              : null;
+          // The whole card is the link, so without these its name would be
+          // every word on it, the full description included. It is named by
+          // the title, the category line and the severity, and described by
+          // the address.
+          const cardId = `incident-card-${incident.id}`;
 
           return (
             <li key={incident.id}>
               <Link
                 href={`/incident_feed/${incident.id}${query}`}
+                aria-labelledby={`${cardId}-title ${cardId}-meta ${cardId}-severity`}
+                aria-describedby={`${cardId}-address`}
                 className="block rounded-[20px] border border-[#E8E8ED] bg-white p-4 lg:h-full shadow-[0_2px_8px_rgba(16,24,64,0.06)] transition hover:border-[#C9D2F5] hover:shadow-[0_6px_18px_rgba(59,91,219,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B5BDB]"
               >
                 <div className="flex gap-3">
@@ -214,9 +270,12 @@ export function IncidentFeedCards({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-[#8E8E93]">
+                      <p
+                        id={`${cardId}-meta`}
+                        className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-muted"
+                      >
                         <span className="h-2 w-2 rounded-full bg-[#E03E2D]" />
-                        <span className="text-[#E03E2D]">Live</span>
+                        <span className="text-[#DB3220]">Live</span>
                         <span aria-hidden="true">·</span>
                         <span>{categoryLabel(incident.category)}</span>
                         {incident.sourceLabel && (
@@ -229,15 +288,17 @@ export function IncidentFeedCards({
                         )}
                       </p>
                       <span
+                        id={`${cardId}-severity`}
                         className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.04em] ${
                           SEVERITY_STYLE[severity] ?? SEVERITY_STYLE.LOW
                         }`}
                       >
                         {SEVERITY_LABELS[incident.severity] ?? incident.severity}
+                        <span className="sr-only"> severity</span>
                       </span>
                     </div>
 
-                    <h2 className="mt-1.5 text-[17px] font-bold leading-[1.28] tracking-[-0.01em] text-[#1A1A1C]">
+                    <h2 id={`${cardId}-title`} className="mt-1.5 text-[17px] font-bold leading-[1.28] tracking-[-0.01em] text-[#1A1A1C]">
                       {incident.title}
                     </h2>
                   </div>
@@ -249,12 +310,12 @@ export function IncidentFeedCards({
                   </p>
                 )}
 
-                <p className="mt-3 flex items-center gap-1.5 text-[13px] text-[#8E8E93]">
+                <p id={`${cardId}-address`} className="mt-3 flex items-center gap-1.5 text-[13px] text-muted">
                   <PinIcon />
                   <span className="min-w-0 truncate">{incident.address ?? "Location unavailable"}</span>
                 </p>
 
-                <div className="mt-3 flex items-center gap-2 border-t border-[#F0F0F4] pt-3 text-[12.5px] text-[#8E8E93]">
+                <div className="mt-3 flex items-center gap-2 border-t border-[#F0F0F4] pt-3 text-[12.5px] text-muted">
                   <RelativeTime iso={incident.createdAt.toISOString()} />
 
                   {incident.updateCount > 0 && (
@@ -266,11 +327,11 @@ export function IncidentFeedCards({
                     </>
                   )}
 
-                  {edited && (
+                  {updatedAt && (
                     <>
                       <span aria-hidden="true">·</span>
                       <span className="font-bold text-[#3B5BDB]">
-                        Updated <RelativeTime iso={incident.updatedAt.toISOString()} />
+                        Updated <RelativeTime iso={updatedAt.toISOString()} />
                       </span>
                     </>
                   )}
@@ -304,10 +365,19 @@ export function IncidentFeedCards({
       )}
       {(page.next || error === "refresh") && (
         <button
+          ref={more}
           type="button"
-          onClick={error === "refresh" ? () => router.refresh() : loadMore}
-          disabled={loading}
-          className="w-full rounded-xl border border-border bg-white px-4 py-3 font-semibold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+          onClick={
+            error === "refresh"
+              ? () => {
+                  if (loading) return;
+                  rescue.current = true;
+                  router.refresh();
+                }
+              : loadMore
+          }
+          aria-disabled={loading || undefined}
+          className="w-full rounded-xl border border-border bg-white px-4 py-3 font-semibold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-60"
         >
           {loading ? "Loading…" : error ? "Try again" : "Load more"}
         </button>
@@ -316,16 +386,23 @@ export function IncidentFeedCards({
   );
 }
 
+// Where focus goes when the control that held it leaves (see `rescue`).
+const FEED_COUNT_ID = "feed-count";
+
 function FeedCountBar({ count, filtered, q }: { count: number; filtered: boolean; q?: string }) {
   return (
     <div className="-mx-3 flex items-center justify-between border-y border-[#E4E7F4] bg-[#F6F7FD] px-4 py-2">
-      <span className="text-[15px] font-semibold text-[#374151]">
+      <span
+        id={FEED_COUNT_ID}
+        tabIndex={-1}
+        className="rounded text-[15px] font-semibold text-[#374151] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
         {count} incident{count === 1 ? "" : "s"} · Newest first
       </span>
       <Link
         href={feedHref(undefined, q)}
         aria-disabled={filtered ? undefined : "true"}
-        className="rounded text-[15px] font-extrabold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="-my-2 inline-flex min-h-11 items-center rounded px-2 text-[15px] font-extrabold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         Clear
       </Link>

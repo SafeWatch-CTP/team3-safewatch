@@ -31,6 +31,7 @@
  */
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import {UpdateContactSchema, updateEmergencyContact, deleteEmergencyContact} from "@project/domain";
+import { issueField } from "../validation-field";
 
 export async function PUT(
   request: Request,
@@ -48,11 +49,16 @@ export async function PUT(
     const parsed = UpdateContactSchema.safeParse(payload); 
 
     if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      // The id comes from the URL, not the body, so it is never a `field`.
+      const field = issueField(issue, ["id"]);
       return Response.json(
-        {  
+        {
           error: {
             code: "VALIDATION_ERROR",
-            message: parsed.error.issues[0]?.message ?? "Invalid update payload",
+            message: issue?.message ?? "Invalid update payload",
+            // ADR-0024: names the body field the message is about.
+            ...(field && { field }),
           },
         },
         { status: 400 }

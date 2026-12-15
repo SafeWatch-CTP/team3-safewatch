@@ -11,7 +11,7 @@ one.
 ## Where it lives
 - `apps/web/app/_components/incident-map-leaflet.tsx`: facility markers and
   their popup actions alongside incident pins, the bottom-left key and its
-  P/F/E switch, and the facility panel with its loading and error states
+  facility switch (three symbols), and the facility panel with its loading and error states
 - `packages/services/src/data/nyc-safety-facilities.json`: the demo fixture
   used when no Overpass endpoint is configured
 - `apps/web/app/_components/location-picker.tsx`: announces a saved location
@@ -61,6 +61,14 @@ one.
   directions" link.
 - When results are available, the map fits the facility pins. If the lookup
   fails, the existing incident view remains available.
+- **Filtering by type.** Each row of the facility key is a toggle button
+  (with `aria-pressed`) for its type: pressing it hides or shows that type's
+  pins. All three types start shown. A hidden type's row is struck through
+  with a faded symbol, and its symbol on the facility switch fades too, so
+  the filter is visible while the key is closed. Filtering happens in the
+  browser over results already loaded: it makes no request and never moves
+  the map. The choice lasts for the page visit, including when the layer is
+  switched off and on.
 - In Overpass mode, the directions link opens Google Maps in a new tab with
   the facility coordinates as the destination. When the user saved a
   location during the current page visit it is the origin; otherwise Google Maps chooses the origin. Saved
@@ -79,15 +87,29 @@ one.
 - The layer still reports itself in a small card above the key: "Loading
   emergency services…" while it loads; an alert and a "Try again" button
   when the lookup fails; "No matching facilities were found in New York
-  City." when it returns nothing; and, in live mode, the directions-privacy
-  note and the OpenStreetMap attribution. The card is absent while the
+  City." when it returns nothing; "Every facility type is switched off in
+  the key." when results exist but every type is hidden; and, in live mode,
+  the directions-privacy note and the OpenStreetMap attribution. The card is absent while the
   layer is off.
+- One status line, on the page from the first render, speaks the layer's
+  state to a screen reader: loading, the failure, an empty city, every type
+  switched off, or "N emergency services shown on the map". It updates
+  whenever a toggle in the key changes the count; a toggle for a type with
+  none nearby changes no count, and its own pressed state is what is
+  spoken. The card's own text carries no live role, so nothing is read
+  twice.
+- "Try again" leaves with the failure it answers; pressing it moves focus to
+  the status card, which now says it is loading. Closing the key moves focus
+  to the facility switch. The key stays closed while the layer is on; it
+  comes back the next time the layer is switched on, so with the key closed
+  that takes two presses, off and then on. The key's
+  close button and the popup's close disc each have a 44px press area.
 - The map retains its incident pins and incident feed behavior. Facility
   lookup failure does not hide or fail the incident feed.
-- The UI identifies the selected data source. Sample mode prominently says
-  that locations are fictional demo data and not for navigation. On the
-  full-screen map that warning is on the facility key itself, so it is
-  visible alongside the pins. Overpass
+- The UI identifies the selected data source. In sample mode the facility
+  key says "Demo data.", so the label is visible alongside the pins; every
+  sample name also carries "Demo" and has no directions link, so a sample
+  facility cannot be mistaken for a real destination or navigated to. Overpass
   mode attributes OpenStreetMap and warns that community-maintained data can
   be incomplete or out of date. It does not
   claim to identify the closest or safest destination beyond the returned
@@ -118,11 +140,15 @@ one.
 |---|---|
 | User opens the page | No facility pins and no facility request; the toggle reads "Show on map" |
 | User turns facilities on, then off | Pins and list appear, then disappear; the second time without a new request |
-| Full-screen map, facilities on, sample mode | The key shows "Demo data only. These are not real facilities." |
+| Full-screen map, facilities on, sample mode | The key shows "Demo data." |
 | Lookup fails | The status card shows the alert and "Try again"; the incident pins are unaffected |
 | Live mode returns results | The status card carries the directions-privacy note and the OpenStreetMap attribution |
-| Full-screen map, facilities on | The P/F/E pill is pressed and the key opens above it |
+| Full-screen map, facilities on | The facility pill is pressed and the key opens above it |
 | Close the key, then switch the layer off and on | The key is back: dismissing it lasts until the layer is next switched on |
+| Facilities on, user presses "Police station" in the key | Police pins disappear; fire and emergency department pins stay; the map does not move and no request is made |
+| Police hidden, user switches the layer off and on | Police pins stay hidden and the "Police station" row still reads as not pressed |
+| Police hidden, key closed | The police symbol on the facility switch is faded |
+| User hides all three types | No facility pins; the status card says every facility type is switched off in the key |
 | No Overpass endpoint is configured | NYC demo fixture appears with a prominent warning and no directions |
 | Overpass is configured | All city police, fire and emergency facilities appear as pins and in the text list, with no result limit |
 | No Overpass endpoint, facilities on | Several demo facilities of each type appear across the five boroughs, every name carrying "Demo" |
@@ -149,10 +175,19 @@ one.
   destination (and the saved origin when present). With the provider unavailable, verify
   the incident feed remains available and retry recovers when the provider
   responds.
+- On the full-screen map with facilities on, press each key row in turn,
+  by mouse and by keyboard: only that type's pins go and come back, the map
+  stays still, the network tab shows no new facility request, and a screen
+  reader announces each row as a pressed or not-pressed toggle.
 - Keyboard-only and screen-reader passes cover facility markers, popups,
   text-list links and the location guidance.
 
 ## Constraints & decisions
+- The type filter lives in the key, not in a separate control: the key
+  already names each type beside its symbol, so making its rows the toggles
+  adds no new surface to the corner of the map. Hiding filters pins only;
+  the lookup still fetches every type, so changing the filter is instant
+  and works offline once loaded.
 - The facility search is not personalized: it uses a server-defined area and
   no user data. Device location continues to require a user action; no new
   background tracking or automatic permission prompt is introduced.

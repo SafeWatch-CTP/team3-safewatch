@@ -3,7 +3,8 @@
 /**
  * THE VOICE NOTE BUTTON
  * A tap opens the recording screen; the microphone disc on that screen is
- * what records, held with a pointer or with Space or Enter.
+ * what records: held with a pointer or with Space or Enter, or tapped once
+ * to start and again to stop (voice-gesture.ts).
  * Behavior: docs/specs/incidents/voice-report.md
  */
 
@@ -14,6 +15,7 @@ import {
   type RecorderState,
 } from "./audio-recorder";
 import { VoiceRecordingScreen } from "./voice-recording-screen";
+import { NO_GESTURE, press, release, type Gesture, type GestureOwner } from "./voice-gesture";
 
 function Mic({ className }: { className?: string }) {
   return (
@@ -46,8 +48,11 @@ export function VoiceNoteButton({
   const [seconds, setSeconds] = useState(0);
   const controller = useRef<ReturnType<typeof createRecorder> | null>(null);
 
-  // Which gesture owns the microphone: a pointer id or the key being held.
-  const gesture = useRef<number | string | null>(null);
+  // Which gesture owns the microphone: a pointer or key being held, or a
+  // tap that latched the recording on. `latched` mirrors the latter for the
+  // screen, which says "Tap to stop" instead of "Release to stop".
+  const gesture = useRef<Gesture>(NO_GESTURE);
+  const [latched, setLatched] = useState(false);
   const state = useRef<RecorderState>("idle");
   // Set on a release, so the screen closes once the recorder has finished
   // rather than the instant the finger comes up.
@@ -56,15 +61,24 @@ export function VoiceNoteButton({
   const callbacks = useRef({ onAudioReady, onError });
   callbacks.current = { onAudioReady, onError };
 
-  function endHold(key: number | string, discard = false) {
-    if (gesture.current !== key) return;
-    gesture.current = null;
+  function setGesture(next: Gesture) {
+    gesture.current = next;
+    setLatched(next.kind === "latched");
+  }
+
+  function stopRecording(discard: boolean) {
     closeWhenIdle.current = true;
     controller.current?.stop(discard);
   }
 
+  function endHold(key: GestureOwner, discard = false) {
+    const { next, action } = release(gesture.current, key, Date.now(), discard);
+    setGesture(next);
+    if (action === "stop" || action === "discard") stopRecording(action === "discard");
+  }
+
   function cancel() {
-    gesture.current = null;
+    setGesture(NO_GESTURE);
     closeWhenIdle.current = false;
     controller.current?.stop(true);
     setScreenOpen(false);
@@ -89,7 +103,8 @@ export function VoiceNoteButton({
       onState: (next) => {
         state.current = next;
         if (next === "idle") {
-          gesture.current = null;
+          gesture.current = NO_GESTURE;
+          setLatched(false);
           if (closeWhenIdle.current) {
             closeWhenIdle.current = false;
             setScreenOpen(false);
@@ -108,7 +123,8 @@ export function VoiceNoteButton({
     });
 
     const abandon = () => {
-      gesture.current = null;
+      gesture.current = NO_GESTURE;
+      setLatched(false);
       closeWhenIdle.current = false;
       controller.current?.stop(true);
       setScreenOpen(false);
@@ -118,7 +134,8 @@ export function VoiceNoteButton({
     };
     // On the document, not the disc: a key can come up after focus has moved.
     const keyUp = (event: KeyboardEvent) => {
-      if (gesture.current === event.key) {
+      const held = gesture.current;
+      if (held.kind === "holding" && held.owner === event.key) {
         event.preventDefault();
         endHold(event.key);
       }
@@ -143,10 +160,14 @@ export function VoiceNoteButton({
     return () => clearInterval(timer);
   }, [status]);
 
-  function startHold(key: number | string) {
-    if (disabled || state.current !== "idle" || gesture.current !== null) return;
-    gesture.current = key;
-    controller.current?.start();
+  function startHold(key: GestureOwner) {
+    // The screen stays on view while it slides out; a press then must not
+    // start a recording that the closed screen could no longer stop.
+    if (disabled || !screenOpen) return;
+    const { next, action } = press(gesture.current, key, Date.now(), state.current === "idle");
+    setGesture(next);
+    if (action === "start") controller.current?.start();
+    if (action === "stop") stopRecording(false);
   }
 
   return (
@@ -173,6 +194,7 @@ export function VoiceNoteButton({
         open={screenOpen}
         status={status}
         seconds={seconds}
+        latched={latched}
         onHoldStart={startHold}
         onHoldEnd={endHold}
         onCancel={cancel}

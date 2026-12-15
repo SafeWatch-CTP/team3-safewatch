@@ -9,7 +9,8 @@ The home map shows where incidents are, but not where the user is, so
 their device or by typing an address — a pin marks it on the map and stays
 there, and the map opens around it. The pin is the answer to "where am I on
 this map", and it does not move while the user pans or zooms around it. It
-changes only when the user sets a new location.
+changes only when the user sets a new location or asks the map to find
+them.
 
 ## Where it lives
 - `apps/web/app/page.tsx`: reads the saved location on the server so the pin
@@ -17,7 +18,7 @@ changes only when the user sets a new location.
 - `apps/web/app/_components/map-screen.tsx`: passes the saved location to
   the map
 - `apps/web/app/_components/incident-map-leaflet.tsx`: the pin, its label,
-  and the one-time recentre
+  the one-time recentre, and the locate button that moves the pin
 - `apps/web/app/_components/incident-map-model.ts`: the pin's accessible
   name, its icon description, and `initialView`'s opening view
 - `apps/web/app/_components/location-picker.tsx`: dispatches
@@ -31,8 +32,8 @@ changes only when the user sets a new location.
 ## Behavior
 **The pin**
 - With a saved location, the map shows one pin at it: a blue dot with a
-  white border, larger than the incident and facility pins (lettered
-  circles) and carrying no letter, so it is never read as one of them.
+  white border, larger than the incident and facility pins (circles with a
+  glyph or symbol) and carrying neither, so it is never read as one of them.
 - The pin pulses: a blue ring grows out of it and fades, about every two
   seconds, so the eye finds it on a busy map. The ring is drawn behind the
   dot and never covers it. Under `prefers-reduced-motion: reduce` the pulse
@@ -41,7 +42,8 @@ changes only when the user sets a new location.
 - The pin's accessible name is "Your location". It is a button like the
   other pins; activating it opens a popup reading "Your location" with the
   coordinates and a "Change location" button that opens the location panel.
-- With no saved location, there is no pin and nothing is announced.
+- With no saved location, there is no pin and nothing is announced until
+  the locate button finds the device.
 - The pin is drawn above incident and facility pins, so it is never hidden
   by them.
 
@@ -52,6 +54,13 @@ changes only when the user sets a new location.
 - Within a page visit, a successful save in the location panel dispatches
   `safewatch:location-updated`, and the pin moves to the new point. This is
   the same event the facility directions already listen for.
+- The map's locate button ("Center the map on my location") moves the pin
+  to the device point as well as flying the map there, so a tap always
+  shows where the user is, with or without a saved location. It saves
+  nothing: the saved location, the facility directions' origin and the
+  feed are unchanged, and a reload puts the pin back on the saved point (or
+  removes it, with none). If the device can't be located, the pin stays
+  where it was and the button's error shows.
 - If the Redis read fails, the map renders with no pin and the rest of the
   page is unaffected. A missing pin is never an error message.
 
@@ -85,6 +94,9 @@ changes only when the user sets a new location.
 | Redis unreachable on page load | No pin; incidents, facilities and the location panel all still work |
 | Reduced motion is on | The pin is there, the same size, and does not pulse |
 | Saved location, then facilities turned on | Facility fit still runs; the pin stays where it is |
+| No saved location; tap the locate button and allow location | Pin appears at the device point; map flies to it at zoom 15; nothing is saved |
+| Saved location at home; tap the locate button elsewhere | Pin moves to the device point; reload puts it back at home |
+| Tap the locate button; location denied or times out | Pin unchanged; "Your device location isn't available right now." |
 
 ## Verify
 - `pnpm vitest run tests/unit/incident-map-model.test.ts`: the pin's
@@ -97,6 +109,8 @@ changes only when the user sets a new location.
     Pan away, zoom out, and confirm the map never snaps back.
   - Reload: the pin is there before the map finishes settling, centred, at a
     zoom where streets are named.
+  - Tap the locate button and allow location: the pin moves to the device
+    point. Reload: it is back on the saved location.
   - **Keyboard only:** Tab to the pin, press Enter, confirm focus lands on
     the popup title, and that "Change location" opens the panel.
   - **Screen reader:** confirm the pin reads as "Your location, button".
@@ -106,10 +120,14 @@ changes only when the user sets a new location.
     works.
 
 ## Constraints & decisions
-- The pin reads from the saved location only. It is not a live GPS trace:
-  nothing watches position, and no permission is requested by this
-  behavior. Setting a location stays a deliberate user action, per
-  [user-location](./user-location.md).
+- The pin opens on the saved location. It is not a live GPS trace: nothing
+  watches position, and the only permission request is the one the locate
+  button already makes when tapped. Setting a location stays a deliberate
+  user action, per [user-location](./user-location.md).
+- The locate button moves the pin without saving. A pin that stayed on the
+  saved point while the map flew somewhere else left a user with no saved
+  location looking at a map with no dot on it, and saving from the locate
+  button would be a second way to set the location.
 - A saved location decides the opening view, rather than the incident fit.
   Fitting every pin can span a whole state, and at that zoom the user's own
   pin is a speck among the incident pins — which is exactly what the first
