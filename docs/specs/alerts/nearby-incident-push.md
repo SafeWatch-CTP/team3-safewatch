@@ -70,10 +70,10 @@ is and how far away, and opens the incident when tapped.
   the Push API is told it can't receive push notifications. On an iPhone or
   iPad, where Safari offers push only to an app on the Home Screen, it is
   told how to get there instead: tap Share, then Add to Home Screen, and open
-  SafeWatch from there. When the server
-  has no VAPID keys, the control says push isn't set up on this server, and
-  no subscription is possible. In these cases, and when permission is
-  denied, the switch is hidden and the message shows under the title.
+  SafeWatch from there. When the server has no VAPID keys, the control says
+  push isn't set up on this server, and no subscription is possible. In these
+  cases, and when permission is denied, the switch is hidden and the message
+  shows under the title.
 - **Resync.** When `/alerts` loads in a browser that already has permission
   and a subscription, it sends that subscription again with `PUT`. That
   refreshes the keys and makes the signed-in user its owner. A subscription
