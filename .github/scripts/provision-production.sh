@@ -5,6 +5,8 @@
 #   .github/scripts/provision-production.sh
 #
 # Override any name by setting it first, e.g. LOC=eastus .github/scripts/...
+# PUBLIC_ORIGIN=https://<custom-domain> replaces the app's AUTH_URL; without
+# it, an existing AUTH_URL is kept and a new app gets its Azure address.
 # Needs: az (signed in), gh (signed in, repo admin), node. Run from the repo
 # root in Git Bash, macOS or Linux. Secrets are read without echoing and are
 # never written to disk.
@@ -149,10 +151,27 @@ fi
 step "8. Readiness and liveness probes on /api/health (ADR-0013), and the app's own address (ADR-0025)"
 az containerapp revision set-mode -n "$APP" -g "$RG" --mode single -o none
 APP_ID=$(az containerapp show -n "$APP" -g "$RG" --query id -o tsv)
-# Custom writes compare Origin against this; unset, every one of them is refused.
-FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
-az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL="https://$FQDN" -o none
-echo "AUTH_URL: https://$FQDN"
+# Custom writes compare Origin against AUTH_URL; unset, every one is refused.
+# An existing value may name a custom domain the ingress FQDN knows nothing
+# about, so it is kept unless PUBLIC_ORIGIN says otherwise.
+CURRENT_AUTH_URL=$(az containerapp show -n "$APP" -g "$RG" \
+  --query "properties.template.containers[0].env[?name=='AUTH_URL'].value | [0]" -o tsv)
+if [ -n "${PUBLIC_ORIGIN:-}" ]; then
+  case "$PUBLIC_ORIGIN" in
+    https://?*) AUTH_URL=$PUBLIC_ORIGIN ;;
+    *) echo "PUBLIC_ORIGIN must be an https:// origin, e.g. https://safewatch.example"; exit 1 ;;
+  esac
+elif [ -n "$CURRENT_AUTH_URL" ]; then
+  AUTH_URL=$CURRENT_AUTH_URL
+else
+  FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+  [ -n "$FQDN" ] || { echo "$APP has no external ingress address; re-run with PUBLIC_ORIGIN=https://<address>."; exit 1; }
+  AUTH_URL="https://$FQDN"
+fi
+if [ "$AUTH_URL" != "$CURRENT_AUTH_URL" ]; then
+  az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL="$AUTH_URL" -o none
+fi
+echo "AUTH_URL: $AUTH_URL"
 CONTAINERS=$(az containerapp show -n "$APP" -g "$RG" --query properties.template.containers -o json \
   | node -e '
     let s = ""; process.stdin.on("data", d => s += d).on("end", () => {

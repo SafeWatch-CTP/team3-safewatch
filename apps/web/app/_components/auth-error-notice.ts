@@ -5,6 +5,10 @@ export function getAuthErrorNotice(error: string | string[] | undefined) {
   if (code === "OAuthAccessDenied") {
     return "GitHub authorization was canceled. You can try signing in again whenever you're ready.";
   }
+  // Email linking is off (docs/specs/auth/github-oauth.md), so a retry fails the same way.
+  if (code === "OAuthAccountNotLinked") {
+    return "This GitHub account's email is already used by another SafeWatch account, so it can't sign you in. Trying again won't help: ask the SafeWatch team to review the account.";
+  }
 
   return "GitHub sign-in could not be completed. Please try again.";
 }

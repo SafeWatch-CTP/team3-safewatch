@@ -176,7 +176,9 @@ export async function turnOnPush(
     const manager = await browser!.register();
     const existing = await manager.getSubscription();
     // An explicit opt-in always starts fresh, even after an account switch.
-    if (existing && !(await existing.unsubscribe())) return { state: "off", message: MESSAGES.failed };
+    // unsubscribe() resolves false when the subscription was already gone,
+    // which is as good as done; only a rejection stops the opt-in.
+    if (existing) await existing.unsubscribe();
     subscription = await manager.subscribe({
       userVisibleOnly: true, applicationServerKey: applicationServerKey(publicKey!),
     });

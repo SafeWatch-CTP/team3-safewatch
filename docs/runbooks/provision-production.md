@@ -112,13 +112,18 @@ what it does, for when it fails partway.
    an older app that still runs in multiple-revision mode. `AUTH_URL` is
    the origin every custom write is checked against: a request whose
    `Origin` differs is refused, and an unset `AUTH_URL` refuses them all
-   (ADR-0025). Re-run the two lines below whenever that address changes,
-   including when a custom domain is put in front of the app.
+   (ADR-0025). The two `FQDN`/`AUTH_URL` lines below set it to the Azure
+   address; skip them if `AUTH_URL` already names a custom domain. When a
+   custom domain is put in front of the app, or that address changes, set
+   `AUTH_URL` to its origin instead:
+   `az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL=https://<custom-domain>`.
+   The script keeps an existing `AUTH_URL` when re-run; run it with
+   `PUBLIC_ORIGIN=https://<custom-domain>` to replace it.
    ```bash
    az containerapp revision set-mode -n "$APP" -g "$RG" --mode single
    APP_ID=$(az containerapp show -n "$APP" -g "$RG" --query id -o tsv)
    FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
-   az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL="https://$FQDN"
+   [ -n "$FQDN" ] && az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL="https://$FQDN"
    CONTAINERS=$(az containerapp show -n "$APP" -g "$RG" \
      --query properties.template.containers -o json | jq 'del(.[0].imageType) | .[0].probes = [
        {"type":"Readiness","httpGet":{"path":"/api/health","port":3000},
@@ -279,7 +284,8 @@ what it does, for when it fails partway.
 - Writes answer `403 FORBIDDEN` while reads work: `AUTH_URL` must equal the
   origin in the address bar. Check it with
   `az containerapp show -n "$APP" -g "$RG" --query "properties.template.containers[0].env[?name=='AUTH_URL'].value" -o tsv`
-  and re-run step 8's last two lines after correcting it.
+  and correct it with
+  `az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL=https://<address-in-the-bar>`.
 - Anything else: stop and get help — don't widen the Postgres firewall to
   "everyone" to make it work.
 

@@ -13,6 +13,14 @@ describe("GitHub sign-in notices", () => {
     expect(notice).not.toContain("OAuthCallbackError");
   });
 
+  it("says a GitHub email that belongs to another account won't sign in on retry", () => {
+    const notice = getAuthErrorNotice("OAuthAccountNotLinked");
+
+    expect(notice).toContain("already used by another SafeWatch account");
+    expect(notice).toContain("Trying again won't help");
+    expect(notice).not.toContain("OAuthAccountNotLinked");
+  });
+
   it("does not show a notice when there is no error", () => {
     expect(getAuthErrorNotice(undefined)).toBeNull();
   });

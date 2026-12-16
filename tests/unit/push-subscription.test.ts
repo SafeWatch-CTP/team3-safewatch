@@ -128,6 +128,27 @@ describe("push subscription (browser side)", () => {
       expect(manager.subscribe).toHaveBeenCalled();
     });
 
+    it("subscribes afresh when the old subscription was already gone", async () => {
+      stubFetch();
+      const gone = fakeSubscription();
+      gone.unsubscribe.mockResolvedValue(false);
+      const { browser, manager } = fakeBrowser({ existing: gone });
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({ state: "on" });
+      expect(manager.subscribe).toHaveBeenCalled();
+    });
+
+    it("stays off when the old subscription can't be removed", async () => {
+      const fetchMock = stubFetch();
+      const stuck = fakeSubscription();
+      stuck.unsubscribe.mockRejectedValue(new Error("InvalidStateError"));
+      const { browser, manager } = fakeBrowser({ existing: stuck });
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({ state: "off", message: "Couldn't turn on push notifications in this browser. Try again." });
+      expect(manager.subscribe).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it("says why when the browser can't do push or the server isn't set up", async () => {
       expect((await turnOnPush(null, KEY)).state).toBe("unsupported");
       const { browser } = fakeBrowser();
