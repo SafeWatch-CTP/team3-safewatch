@@ -7,13 +7,19 @@ type: feature
 
 Users can sign in with an existing GitHub account instead of creating a
 separate credential, making onboarding faster while allowing SafeWatch to
-prefill available profile details.
+prefill available profile details. Profile completion also asks each user's
+date of birth once. SafeWatch collects location, phone numbers, emergency
+contacts and voice notes, and it keeps no account for anyone under 13.
 
 ## Where it lives
 
-- `packages/auth/` — GitHub OAuth configuration and session-derived identity.
-- `packages/db/prisma/schema/` — persistent OAuth accounts and sessions.
-- `packages/domain/` — profile completion validation and user-scoped updates.
+- `packages/auth/` — GitHub OAuth configuration, session-derived identity, and
+  the sign-in refusal for a browser an under-13 answer has marked.
+- `packages/db/prisma/schema/` — persistent OAuth accounts and sessions, and
+  `User.ageScreenedAt`.
+- `packages/domain/` — profile completion validation, user-scoped updates, and
+  the under-13 deletion.
+- `packages/redis/` — the live location and map entries that deletion removes.
 - `apps/web/app/` — landing page, `/signup`, dashboard, and auth callbacks.
 
 ## Behavior
@@ -24,7 +30,8 @@ prefill available profile details.
   token in a secure, HTTP-only cookie.
 - A user with a phone number on file proceeds to the main dashboard. A new user
   or returning user without a phone number is sent to `/signup` to complete
-  their profile before accessing the dashboard.
+  their profile before accessing the dashboard. A phone number is only ever
+  saved together with an answer of 13 or older.
 - Signed-in users can sign out from the nav rail (a "Log out" row at its
   foot, from 768px up), from the Contacts tab (a "Log out" button under the
   contact list, which is where a phone signs out, since the dock has no room
@@ -39,14 +46,42 @@ prefill available profile details.
   in dark mode, typed text stays light on the dark field after a failed
   submit, and only the border turns red.
 - `/signup` is available only to signed-in users who still need a phone number.
-  The form is prefilled with the GitHub name when available and updates the
-  session user's name and phone through `PATCH /api/user/profile`.
-- Both fields are marked required (`aria-required`, and a visible "* Required"
-  line explains the mark) and carry `autocomplete` (`name`, `tel`), so a
-  browser or password manager can fill them.
-- Profile completion validates the name and phone number, updates only the
-  session user, and never accepts a user id from the client. A phone number
-  already belonging to another account returns 409 without changing either
+  The form is prefilled with the GitHub name when available and sends the
+  name, phone number and date of birth through `PATCH /api/user/profile`.
+- All three fields are marked required (`aria-required`, and a visible
+  "* Required" line explains the mark) and carry `autocomplete` (`name`,
+  `tel`, `bday`), so a browser or password manager can fill them.
+- The date-of-birth question is neutral: the field starts empty, and nothing
+  on `/signup`, in its errors, or in the API's responses states a minimum age.
+  A date in the future or before 1 January 1900 is a `400 VALIDATION_ERROR`
+  and saves nothing.
+- Age is counted in whole years against the server's current UTC date, and
+  the thirteenth birthday counts: a user born on this date 13 years ago is 13.
+- For a user who is 13 or older, one update saves the name and phone number
+  and records when the question was answered (`User.ageScreenedAt`). The date
+  of birth itself is used for that one comparison and is never stored or
+  logged.
+- A user under 13 gets `403 NOT_ELIGIBLE`, and everything SafeWatch holds for
+  the account is deleted before the response is sent: the user row, its GitHub
+  account link and every session (so it is signed out on every device), its
+  profile, emergency contacts, push subscriptions, alert-feed rows and Still
+  there / Not there answers, the SOS alerts it sent, and the community reports
+  it filed. The database rows go in one transaction. Its live location and its
+  reports' map entries are then removed from Redis; a failure there is logged
+  and does not undo the deletion.
+- The same response marks the browser for 24 hours with an `HttpOnly` cookie.
+  While the browser is marked, the landing page shows "SafeWatch isn't
+  available to you, and the details you gave it have been deleted." in place
+  of the GitHub button. A GitHub sign-in started from that browser is refused
+  before any account is created. Going back to `/signup` lands on the landing
+  page, because the session is gone.
+- Profile completion accepts any signed-in user, so an account that already
+  completed its profile and sends an under-13 date is deleted the same way,
+  with everything listed above.
+- Profile completion validates the name, phone number and date of birth,
+  updates only the session user, and never accepts a user id from the client.
+  A phone number already belonging to another account returns 409 without
+  changing either
   account. The form then marks the phone field with "Phone number already
   registered." and moves focus to it, so a screen reader reads the field and
   the message together. While the request is in flight "Continue to App"
@@ -74,6 +109,15 @@ prefill available profile details.
 | A returning user has no phone number | The user reaches `/signup` to complete their profile. |
 | A signed-out user opens `/signup` | The user is returned to the landing page. |
 | A user with a phone number opens `/signup` | The user is returned to the dashboard. |
+| A new user's thirteenth birthday is today | The profile is saved, `ageScreenedAt` is set, and the user reaches the dashboard; no column holds the date. |
+| A new user's thirteenth birthday is tomorrow | `403 NOT_ELIGIBLE`; the user, account and session rows are gone and the browser is marked. |
+| A date of birth in the future, or before 1900 | `400 VALIDATION_ERROR`; nothing is saved and nothing is deleted. |
+| `/signup` submitted with the date of birth empty | The field shows "Date of birth is required" and nothing is sent. |
+| An account with contacts, a sent SOS, a filed report and a Still there answer sends an under-13 date | All of it is deleted, including the SOS alert row, which no foreign key ties to the user; other users' rows stay. |
+| An under-13 answer while Redis is unreachable | The account is still deleted and the browser marked; the Redis failure is logged. |
+| A marked browser opens the landing page | The notice shows and there is no GitHub button. |
+| A GitHub sign-in reaches the callback from a marked browser | Refused; no user, account or session row is created, and the landing page shows the notice. |
+| A marked browser opens the landing page 24 hours later | The mark has expired and the GitHub button is back. |
 | `/signup` in dark mode, submitted with an invalid phone number | The typed number stays readable, light on the dark field; the border turns red and the error shows below |
 | `/signup` on a phone held sideways, or at 200% zoom | The page scrolls; the heading and "Continue to App" are both reachable and neither sits under the nav. |
 | A signed-in user chooses “로그아웃” | The session ends and the user returns to the landing page. |
@@ -101,6 +145,24 @@ prefill available profile details.
   200% zoom: scroll to the bottom and confirm "Continue to App" sits fully
   above the nav dock, and scroll to the top and confirm the heading is not
   cut off.
+- `pnpm vitest run tests/integration/user-profile-completion.test.ts` covers
+  the age question: a thirteenth birthday today passes and one tomorrow is
+  refused, the 400 cases save nothing, and a passing answer sets
+  `ageScreenedAt`. For the under-13 deletion it seeds an account with
+  contacts, a push subscription, a sent SOS, a filed report and a Still there
+  answer, answers under 13, and asserts every one of those rows is gone, that
+  other users' rows stay, and that the response sets the mark, with Redis up
+  and with Redis down.
+- `pnpm vitest run tests/integration/github-signin.test.ts` asserts the
+  `signIn` callback refuses a marked browser and allows any other. Auth.js
+  runs that callback before its adapter writes, which is what keeps a refused
+  sign-in from creating a row; the OAuth handshake itself needs GitHub and is
+  not run in a test.
+- In a browser, answer with an under-13 date: the landing page shows the
+  notice and no GitHub button, Back returns to the landing page, and the
+  `403` body in the network tab names no age.
+- With `TELEMETRY_TO_CONSOLE=1`, complete a profile and search the console
+  output for the date entered: it does not appear.
 
 ## Constraints & decisions
 
@@ -109,6 +171,29 @@ prefill available profile details.
 - Email collisions without an existing link require separate ownership review.
 - Phone number remains required before dashboard access; OAuth does not mark a
   phone number as verified.
+- The question sits on `/signup`, after GitHub sign-in, not on the landing
+  page before it: every account already passes through `/signup`, and there
+  the server enforces the answer. The cost is that GitHub's name, email and
+  avatar are stored for the moments before an under-13 answer deletes them.
+- Only the time of the answer is kept, never the date: the date has no use
+  after the comparison, and a stored birth date is one more personal detail
+  to leak.
+- Dashboard access checks only the phone number: profile completion saves it
+  together with the answer, so no account gains one without answering.
+  Nothing asks an account that already has a phone number; accounts from
+  before the question are removed, not asked.
+- An under-13 answer deletes the account rather than suspending it, and
+  deletes the reports it filed, where the schema's default would keep them
+  with the reporter cleared: SafeWatch has no parental-consent flow, so it
+  keeps nothing collected from a child.
+- SOS alerts reach their sender only through the contacts' delivery logs, so
+  deleting the user row alone would leave them behind, coordinates included;
+  the deletion removes them explicitly.
+- The question states no minimum age and has no default, following the FTC's
+  guidance for a neutral age screen, so it does not invite a false answer.
+- The browser mark lasts 24 hours: long enough that going back and entering
+  an earlier year does not work, short enough not to shut a parent out of a
+  shared computer for long. The screen is self-declared, not verification.
 - Session-derived identity is the sole source of the current user, following
   the [auth infrastructure contract](../auth.md).
 
@@ -116,5 +201,7 @@ prefill available profile details.
 
 - Phone verification, multi-factor authentication, and alternative sign-in
   providers are not part of this feature.
+- Parental consent, age verification beyond the self-declared date, and
+  account deletion or export on request do not exist yet.
 - Changes to the auth subsystem's broader access-control contract are covered
   by [auth](../auth.md).

@@ -2,7 +2,8 @@ import { auth, signIn } from "@project/auth/auth";
 import { getSavedLocation, listMapIncidents } from "@project/domain";
 import { Suspense } from "react";
 import { SectionErrorBoundary } from "./_components/section-error-boundary";
-import { getAuthErrorNotice } from "./_components/auth-error-notice";
+import { isAgeBlocked } from "@project/auth";
+import { AGE_BLOCK_NOTICE, getAuthErrorNotice } from "./_components/auth-error-notice";
 import { profileCompletionRedirect } from "./_components/profile-access";
 import { MapScreen, MapScreenSkeleton } from "./_components/map-screen";
 import { toMapIncident } from "./_components/incident-map-model";
@@ -25,7 +26,11 @@ export default async function Home({
   const [session, params] = await Promise.all([auth(), searchParams]);
 
   if (!session?.user?.id) {
-    const notice = getAuthErrorNotice(params.error);
+    // A browser an under-13 answer marked gets the notice and no way to sign
+    // in for the mark's 24 hours (docs/specs/auth/github-oauth.md). It
+    // outranks the callback's own error, which the refused sign-in also sets.
+    const blocked = await isAgeBlocked();
+    const notice = blocked ? AGE_BLOCK_NOTICE : getAuthErrorNotice(params.error);
     return (
       <main className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center gap-6">
         <header className="space-y-3">
@@ -45,9 +50,11 @@ export default async function Home({
           <h1 className="text-3xl font-bold tracking-tight">
             Safety starts with staying connected.
           </h1>
-          <p className="text-muted">
-            Sign in with GitHub to continue to your safety dashboard.
-          </p>
+          {!blocked && (
+            <p className="text-muted">
+              Sign in with GitHub to continue to your safety dashboard.
+            </p>
+          )}
         </header>
 
         {notice && (
@@ -59,19 +66,21 @@ export default async function Home({
           </p>
         )}
 
-        <form
-          action={async () => {
-            "use server";
-            await signIn("github", { redirectTo: "/" });
-          }}
-        >
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-accent px-5 py-3 font-semibold text-white transition hover:bg-accent-strong forced-colors:border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        {!blocked && (
+          <form
+            action={async () => {
+              "use server";
+              await signIn("github", { redirectTo: "/" });
+            }}
           >
-            Continue with GitHub
-          </button>
-        </form>
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-accent px-5 py-3 font-semibold text-white transition hover:bg-accent-strong forced-colors:border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Continue with GitHub
+            </button>
+          </form>
+        )}
       </main>
     );
   }

@@ -44,6 +44,10 @@ model User {
     //Verification flags
     isEmailVerified Boolean @default(false)
     isPhoneVerified Boolean @default(false)
+
+    // When the date-of-birth question was answered 13 or older. Null means it
+    // never was. The date itself is never stored: docs/specs/auth/github-oauth.md
+    ageScreenedAt DateTime?
     
     // Back relation: community reports this user filed
     reportedIncidents Incident[]

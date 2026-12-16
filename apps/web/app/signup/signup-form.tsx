@@ -14,7 +14,20 @@ const signupSchema = z.object({
     .min(10, "Please enter a valid phone number")
     .max(30, "Please enter a valid phone number")
     .regex(/^[0-9+\-\s()]+$/, "Invalid phone number format"),
+  // The same range the server enforces, checked against this device's date;
+  // the server's UTC check is the one that counts. No message names an age.
+  birthDate: z
+    .string()
+    .min(1, "Date of birth is required")
+    .date("Enter your date of birth.")
+    .refine((date) => date >= "1900-01-01" && date <= localToday(), "Enter your date of birth."),
 });
+
+function localToday() {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 type SignupFormData = z.infer<typeof signupSchema>;
 
@@ -49,6 +62,8 @@ export function SignUpForm({ initialName }: { initialName: string }) {
     defaultValues: {
       name: initialName,
       phoneNumber: "",
+      // Empty, never a default year: a neutral age screen suggests no answer.
+      birthDate: "",
     },
   });
 
@@ -80,6 +95,12 @@ export function SignUpForm({ initialName }: { initialName: string }) {
 
       if (!response.ok) {
         const payload = await response.json();
+        // The account is gone and the browser marked; the landing page says so.
+        if (response.status === 403 && payload.error?.code === "NOT_ELIGIBLE") {
+          router.replace("/");
+          router.refresh();
+          return;
+        }
         setServerError(
           payload.error?.message ?? "An unexpected error occurred.",
         );
@@ -192,6 +213,37 @@ export function SignUpForm({ initialName }: { initialName: string }) {
                 className="mt-1 text-xs text-red-600 dark:text-red-400"
               >
                 {errors.phoneNumber.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="birthDate"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              Date of Birth <span aria-hidden="true" className="text-red-700 dark:text-red-400">*</span>
+            </label>
+            {/* No max: today differs between server render and device, and a
+                mismatched attribute breaks hydration; the schema checks it.
+                color-scheme keeps the picker icon visible on the dark field. */}
+            <input
+              id="birthDate"
+              type="date"
+              autoComplete="bday"
+              aria-required="true"
+              min="1900-01-01"
+              aria-invalid={!!errors.birthDate}
+              aria-describedby={errors.birthDate ? "birth-date-error" : undefined}
+              className={`${fieldClass(!!errors.birthDate)} dark:[color-scheme:dark]`}
+              {...register("birthDate")}
+            />
+            {errors.birthDate && (
+              <p
+                id="birth-date-error"
+                className="mt-1 text-xs text-red-600 dark:text-red-400"
+              >
+                {errors.birthDate.message}
               </p>
             )}
           </div>

@@ -42,6 +42,22 @@ describe("GitHub sign-in", () => {
     expect(await prisma.account.count({ where: { userId: legacy.id } })).toBe(0);
   });
 
+  // docs/specs/auth/github-oauth.md: a browser an under-13 answer marked.
+  // Auth.js calls signIn before its adapter creates or links a user, so a
+  // false here is what keeps a refused sign-in from writing any row.
+  it("refuses sign-in from a marked browser and allows it otherwise", async () => {
+    const signInCallback = authConfig.callbacks!.signIn! as (params: unknown) => Promise<boolean>;
+    const attempt = { user: { id: "1", email: "kid@example.test" }, account: null };
+
+    expect(await signInCallback(attempt)).toBe(true);
+
+    request.cookie = "authjs.session-token=abc; safewatch-age-block=1";
+    expect(await signInCallback(attempt)).toBe(false);
+
+    request.cookie = "safewatch-age-block=0";
+    expect(await signInCallback(attempt)).toBe(true);
+  });
+
   it("rejects registration uniformly without reading identifiers", async () => {
     const { POST } = await import("../../apps/web/app/api/v1/auth/register/route");
     for (const body of ["{}", "invalid"]) {
