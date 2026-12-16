@@ -54,7 +54,10 @@ contacts and voice notes, and it keeps no account for anyone under 13.
 - The date-of-birth question is neutral: the field starts empty, and nothing
   on `/signup`, in its errors, or in the API's responses states a minimum age.
   A date in the future or before 1 January 1900 is a `400 VALIDATION_ERROR`
-  and saves nothing.
+  and saves nothing. Each error says what to fix: an empty field reads "Date
+  of birth is required", a date the browser holds only part of reads "Enter
+  the whole date: day, month and year.", and one out of range reads "Enter a
+  date between 1 January 1900 and today."
 - Age is counted in whole years against the server's current UTC date, and
   the thirteenth birthday counts: a user born on this date 13 years ago is 13.
 - For a user who is 13 or older, one update saves the name and phone number
@@ -81,10 +84,12 @@ contacts and voice notes, and it keeps no account for anyone under 13.
 - Profile completion validates the name, phone number and date of birth,
   updates only the session user, and never accepts a user id from the client.
   A phone number already belonging to another account returns 409 without
-  changing either
-  account. The form then marks the phone field with "Phone number already
-  registered." and moves focus to it, so a screen reader reads the field and
-  the message together. While the request is in flight "Continue to App"
+  changing either account, and the form marks the phone field with "Phone
+  number already registered."
+- When a submit fails a field, in the form or with that 409, focus moves to
+  the first failed field only after the render that marks it invalid, so a
+  screen reader reads the field and its message together. A second failed
+  submit moves focus again. While the request is in flight "Continue to App"
   keeps focus and ignores presses (`aria-disabled`); a server error is
   announced in an alert region that is on the page before its text.
 - A matching email alone cannot link a GitHub identity. Existing links use the provider account ID.
@@ -111,8 +116,10 @@ contacts and voice notes, and it keeps no account for anyone under 13.
 | A user with a phone number opens `/signup` | The user is returned to the dashboard. |
 | A new user's thirteenth birthday is today | The profile is saved, `ageScreenedAt` is set, and the user reaches the dashboard; no column holds the date. |
 | A new user's thirteenth birthday is tomorrow | `403 NOT_ELIGIBLE`; the user, account and session rows are gone and the browser is marked. |
-| A date of birth in the future, or before 1900 | `400 VALIDATION_ERROR`; nothing is saved and nothing is deleted. |
+| A date of birth in the future, or before 1900 | `400 VALIDATION_ERROR` reading "Enter a date between 1 January 1900 and today."; nothing is saved and nothing is deleted. |
 | `/signup` submitted with the date of birth empty | The field shows "Date of birth is required" and nothing is sent. |
+| `/signup` submitted with only the day and month of the date typed | The field shows "Enter the whole date: day, month and year." and nothing is sent. |
+| `/signup` submitted with the name and date of birth both empty | Focus lands on the name field, already marked invalid and described by its message. |
 | An account with contacts, a sent SOS, a filed report and a Still there answer sends an under-13 date | All of it is deleted, including the SOS alert row, which no foreign key ties to the user; other users' rows stay. |
 | An under-13 answer while Redis is unreachable | The account is still deleted and the browser marked; the Redis failure is logged. |
 | A marked browser opens the landing page | The notice shows and there is no GitHub button. |

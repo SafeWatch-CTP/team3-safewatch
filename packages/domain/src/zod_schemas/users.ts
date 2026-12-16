@@ -5,7 +5,8 @@ import { z } from "zod";
 
 const MINIMUM_AGE = 13;
 const EARLIEST_BIRTH_DATE = "1900-01-01";
-const BIRTH_DATE_MESSAGE = "Enter your date of birth.";
+const BIRTH_DATE_REQUIRED = "Date of birth is required";
+const BIRTH_DATE_RANGE = "Enter a date between 1 January 1900 and today.";
 
 /** Today's UTC calendar date as YYYY-MM-DD, the day age is counted against. */
 function utcToday(now: Date): string {
@@ -15,9 +16,9 @@ function utcToday(now: Date): string {
 // A real calendar date in YYYY-MM-DD, not in the future, not before 1900.
 // YYYY-MM-DD strings compare correctly as strings.
 const BirthDateSchema = z
-    .string({ required_error: BIRTH_DATE_MESSAGE, invalid_type_error: BIRTH_DATE_MESSAGE })
-    .date(BIRTH_DATE_MESSAGE)
-    .refine((date) => date >= EARLIEST_BIRTH_DATE && date <= utcToday(new Date()), BIRTH_DATE_MESSAGE);
+    .string({ required_error: BIRTH_DATE_REQUIRED, invalid_type_error: BIRTH_DATE_RANGE })
+    .date(BIRTH_DATE_RANGE)
+    .refine((date) => date >= EARLIEST_BIRTH_DATE && date <= utcToday(new Date()), BIRTH_DATE_RANGE);
 
 export const CompleteUserProfileSchema = z.object({
     name: z.string().trim().min(1, "Name is required").max(100, "Name is too long"),

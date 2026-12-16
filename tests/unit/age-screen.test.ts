@@ -47,17 +47,26 @@ describe("CompleteUserProfileSchema birthDate", () => {
     expect(profile(date).success).toBe(true);
   });
 
+  const RANGE = "Enter a date between 1 January 1900 and today.";
+
   it.each([
-    ["tomorrow", "2026-12-17"],
-    ["before 1900", "1899-12-31"],
-    ["an impossible date", "2013-02-30"],
-    ["another format", "12/16/2013"],
-    ["empty", ""],
-    ["missing", undefined],
-    ["a number", 20131216],
-  ])("refuses %s", (_label, date) => {
+    ["tomorrow", "2026-12-17", RANGE],
+    ["before 1900", "1899-12-31", RANGE],
+    ["an impossible date", "2013-02-30", RANGE],
+    ["another format", "12/16/2013", RANGE],
+    ["empty", "", RANGE],
+    ["a number", 20131216, RANGE],
+    ["missing", undefined, "Date of birth is required"],
+  ])("refuses %s, saying what to fix", (_label, date, message) => {
     const result = profile(date);
     expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toBe("Enter your date of birth.");
+    expect(result.error?.issues[0]?.message).toBe(message);
+  });
+
+  it("names no age in any message", () => {
+    for (const date of ["2026-12-17", "1899-12-31", undefined]) {
+      const message = profile(date).error?.issues[0]?.message ?? "";
+      expect(message).not.toMatch(/\b13\b|\bage\b|old enough/i);
+    }
   });
 });

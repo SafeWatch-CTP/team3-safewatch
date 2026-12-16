@@ -294,17 +294,19 @@ describe("user profile completion", () => {
       });
     });
 
+    const RANGE = "Enter a date between 1 January 1900 and today.";
+
     it.each([
-      ["a date in the future", "2026-12-17"],
-      ["a date before 1900", "1899-12-31"],
-      ["an impossible date", "2013-02-30"],
-      ["no date", undefined],
-    ])("answers 400 to %s and saves nothing", async (_label, birthDate) => {
+      ["a date in the future", "2026-12-17", RANGE],
+      ["a date before 1900", "1899-12-31", RANGE],
+      ["an impossible date", "2013-02-30", RANGE],
+      ["no date", undefined, "Date of birth is required"],
+    ])("answers 400 to %s and saves nothing", async (_label, birthDate, message) => {
       const response = await answer(birthDate);
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
-        error: { code: "VALIDATION_ERROR", message: "Enter your date of birth." },
+        error: { code: "VALIDATION_ERROR", message },
       });
       expect(await profileUser()).toMatchObject({ phoneNumber: null, ageScreenedAt: null });
     });

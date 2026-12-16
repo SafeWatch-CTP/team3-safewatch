@@ -2,9 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { z } from "zod";
+
+// Each says what to fix and none names an age (docs/specs/auth/github-oauth.md).
+const BIRTH_DATE_REQUIRED = "Date of birth is required";
+const BIRTH_DATE_PARTIAL = "Enter the whole date: day, month and year.";
+const BIRTH_DATE_RANGE = "Enter a date between 1 January 1900 and today.";
 
 const signupSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100, "Name is too long"),
@@ -18,10 +23,13 @@ const signupSchema = z.object({
   // the server's UTC check is the one that counts. No message names an age.
   birthDate: z
     .string()
-    .min(1, "Date of birth is required")
-    .date("Enter your date of birth.")
-    .refine((date) => date >= "1900-01-01" && date <= localToday(), "Enter your date of birth."),
+    .min(1, BIRTH_DATE_REQUIRED)
+    .date(BIRTH_DATE_RANGE)
+    .refine((date) => date >= "1900-01-01" && date <= localToday(), BIRTH_DATE_RANGE),
 });
+
+// Form order, so the first field that failed is the one that takes focus.
+const FIELD_ORDER = ["name", "phoneNumber", "birthDate"] as const;
 
 function localToday() {
   const now = new Date();
@@ -56,9 +64,13 @@ export function SignUpForm({ initialName }: { initialName: string }) {
     handleSubmit,
     setError,
     setFocus,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, submitCount },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
+    // react-hook-form focuses a failed field before it publishes the error,
+    // so the reader would land on a field with no aria-invalid and no
+    // message. Focus waits for the render that marks it instead (below).
+    shouldFocusError: false,
     defaultValues: {
       name: initialName,
       phoneNumber: "",
@@ -66,6 +78,29 @@ export function SignUpForm({ initialName }: { initialName: string }) {
       birthDate: "",
     },
   });
+
+  // The field to focus once the submit that failed it has rendered: its
+  // aria-invalid and aria-describedby are on the page, so the reader speaks
+  // the field and its message together. Every submit ends in one render that
+  // bumps submitCount, whatever the outcome.
+  const focusAfterSubmit = useRef<keyof SignupFormData | null>(null);
+  useEffect(() => {
+    const field = focusAfterSubmit.current;
+    focusAfterSubmit.current = null;
+    if (field) setFocus(field);
+  }, [submitCount, setFocus]);
+
+  const birthDateInput = useRef<HTMLInputElement | null>(null);
+  const birthDateField = register("birthDate");
+
+  const onInvalid = (fieldErrors: FieldErrors<SignupFormData>) => {
+    // A date the browser holds only part of reads as "", which the schema
+    // can only call missing; the input itself knows it is half typed.
+    if (fieldErrors.birthDate && birthDateInput.current?.validity.badInput) {
+      setError("birthDate", { type: "manual", message: BIRTH_DATE_PARTIAL });
+    }
+    focusAfterSubmit.current = FIELD_ORDER.find((field) => fieldErrors[field]) ?? null;
+  };
 
   const onSubmit = async (data: SignupFormData) => {
     setServerError(null);
@@ -87,9 +122,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
           type: "manual",
           message: "Phone number already registered.",
         });
-        // A frame later, so the field already names the message in its
-        // aria-describedby when focus lands and the reader speaks both.
-        requestAnimationFrame(() => setFocus("phoneNumber"));
+        focusAfterSubmit.current = "phoneNumber";
         return;
       }
 
@@ -152,7 +185,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
               event.preventDefault();
               return;
             }
-            return handleSubmit(onSubmit)(event);
+            return handleSubmit(onSubmit, onInvalid)(event);
           }}
           className="space-y-4"
           noValidate
@@ -236,7 +269,11 @@ export function SignUpForm({ initialName }: { initialName: string }) {
               aria-invalid={!!errors.birthDate}
               aria-describedby={errors.birthDate ? "birth-date-error" : undefined}
               className={`${fieldClass(!!errors.birthDate)} dark:[color-scheme:dark]`}
-              {...register("birthDate")}
+              {...birthDateField}
+              ref={(element) => {
+                birthDateField.ref(element);
+                birthDateInput.current = element;
+              }}
             />
             {errors.birthDate && (
               <p
