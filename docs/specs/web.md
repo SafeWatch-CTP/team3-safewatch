@@ -42,7 +42,8 @@ Every route handler and Server Action, in order:
 
 - One error shape everywhere: `{ error: { code, message } }` with
   400 validation / 401 no session / 403 not permitted / 404 absent-or-foreign
-  / 409 conflict. Prisma mapped: P2002→409, P2025→404.
+  / 409 conflict / 410 retired endpoint / 429 rate limited. Prisma mapped:
+  P2002→409, P2025→404.
 - A `400 VALIDATION_ERROR` may add `field`: the top-level request-body key
   its `message` is about (`{ error: { code, message, field } }`). It is
   optional, present only when the first failing issue concerns one body key,
@@ -50,6 +51,15 @@ Every route handler and Server Action, in order:
   contact routes. See [ADR-0024](../adr/0024-validation-errors-may-name-the-field.md).
 - **Foreign resources return 404, not 403** — existence is not confirmed to
   non-owners.
+- A custom write whose `Origin` is missing or differs from the configured
+  public origin is refused with `403 FORBIDDEN`, after the session is
+  resolved, so a signed-out caller still gets 401. Unset configuration refuses
+  every such write. See [ADR-0025](../adr/0025-writes-prove-their-origin.md).
+- `410 GONE` retires an endpoint that no longer exists for anyone: today
+  registration, which GitHub sign-in replaced. It is not an authorization
+  answer, so it carries no `404`-style existence guarantee.
+- `429 RATE_LIMITED` answers a write the caller has sent too often, and
+  carries `Retry-After` in seconds.
 - Raw errors and stack traces never reach a client.
 
 ## Verify

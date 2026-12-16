@@ -74,6 +74,8 @@ Who the current user is, and how every server entry learns it.
 
 - [ADR-0003](../adr/0003-dev-identity-stub.md) — rationale for the original
   development identity stub.
+- [ADR-0025](../adr/0025-writes-prove-their-origin.md) — why a custom write
+  must prove its origin, and why unset configuration refuses writes.
 - [GitHub OAuth and profile completion](auth/github-oauth.md) — sign-in and
   onboarding behavior.
 

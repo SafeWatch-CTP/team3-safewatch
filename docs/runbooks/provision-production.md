@@ -106,13 +106,19 @@ what it does, for when it fails partway.
        GEOCODER_PHOTON_URL=https://photon.komoot.io/api \
        AUTH_TRUST_HOST=true PG_POOL_MAX=1 LOG_LEVEL=info
    ```
-8. Add the readiness and liveness probes. From now on a new revision gets
-   traffic only after `/api/health` answers 200 (ADR-0013). The `set-mode`
-   line also converts an older app that still runs in multiple-revision
-   mode.
+8. Add the readiness and liveness probes, and name the app's own public
+   address. From now on a new revision gets traffic only after
+   `/api/health` answers 200 (ADR-0013). The `set-mode` line also converts
+   an older app that still runs in multiple-revision mode. `AUTH_URL` is
+   the origin every custom write is checked against: a request whose
+   `Origin` differs is refused, and an unset `AUTH_URL` refuses them all
+   (ADR-0025). Re-run the two lines below whenever that address changes,
+   including when a custom domain is put in front of the app.
    ```bash
    az containerapp revision set-mode -n "$APP" -g "$RG" --mode single
    APP_ID=$(az containerapp show -n "$APP" -g "$RG" --query id -o tsv)
+   FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+   az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL="https://$FQDN"
    CONTAINERS=$(az containerapp show -n "$APP" -g "$RG" \
      --query properties.template.containers -o json | jq 'del(.[0].imageType) | .[0].probes = [
        {"type":"Readiness","httpGet":{"path":"/api/health","port":3000},
@@ -250,6 +256,9 @@ what it does, for when it fails partway.
   `safetyFacilities.status: "configured"`.
 - Signing in with GitHub on `https://$FQDN` works, and the session cookie is
   `__Secure-authjs.session-token`.
+- A write from the app succeeds — save a location, or add an emergency
+  contact. A `403 FORBIDDEN` reading "Untrusted request origin." means
+  `AUTH_URL` is unset or doesn't match the address in the browser's bar.
 - A one-line PR, merged, reaches the live URL in under 10 minutes.
 - Within five minutes of a green deploy,
   `az containerapp job execution list -n "$APP-worker" -g "$RG" -o table`
@@ -267,6 +276,10 @@ what it does, for when it fails partway.
 - `/api/health` doesn't say `db: "ok"` at step 14: read the logs with
   `az containerapp logs show -n "$APP" -g "$RG" --follow`.
   `Could not reach` means the Postgres firewall or `DATABASE_URL`.
+- Writes answer `403 FORBIDDEN` while reads work: `AUTH_URL` must equal the
+  origin in the address bar. Check it with
+  `az containerapp show -n "$APP" -g "$RG" --query "properties.template.containers[0].env[?name=='AUTH_URL'].value" -o tsv`
+  and re-run step 8's last two lines after correcting it.
 - Anything else: stop and get help — don't widen the Postgres firewall to
   "everyone" to make it work.
 

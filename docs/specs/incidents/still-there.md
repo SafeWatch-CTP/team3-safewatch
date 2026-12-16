@@ -46,7 +46,9 @@ detail page offers closure only to the reporter and asks for no position.
 ## Constraints & decisions
 
 A row lock serializes closure. The mark, status and timeline entry commit
-together. No vote extends expiry or changes the last confirmation.
+together. No vote extends expiry or changes the last confirmation. Proximity
+voting is paused because a browser cannot prove where it is; see
+[ADR-0026](../adr/0026-proximity-voting-paused.md).
 
 ## Out of scope
 

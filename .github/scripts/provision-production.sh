@@ -146,9 +146,13 @@ else
   echo "Container App $APP exists; keeping its secrets and settings."
 fi
 
-step "8. Readiness and liveness probes on /api/health (ADR-0013)"
+step "8. Readiness and liveness probes on /api/health (ADR-0013), and the app's own address (ADR-0025)"
 az containerapp revision set-mode -n "$APP" -g "$RG" --mode single -o none
 APP_ID=$(az containerapp show -n "$APP" -g "$RG" --query id -o tsv)
+# Custom writes compare Origin against this; unset, every one of them is refused.
+FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+az containerapp update -n "$APP" -g "$RG" --set-env-vars AUTH_URL="https://$FQDN" -o none
+echo "AUTH_URL: https://$FQDN"
 CONTAINERS=$(az containerapp show -n "$APP" -g "$RG" --query properties.template.containers -o json \
   | node -e '
     let s = ""; process.stdin.on("data", d => s += d).on("end", () => {

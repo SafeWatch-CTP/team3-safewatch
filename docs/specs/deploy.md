@@ -72,7 +72,11 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   local fixture in sample mode and validates the configured Overpass URL
   without contacting the provider. `SAFETY_FACILITIES_OVERPASS_URL`
   selects the deployed facility provider and is a non-secret environment
-  variable. Push is off until the `WEB_PUSH_*` variables are set on both
+  variable. `AUTH_URL` is the other one: it names the app's public origin,
+  and every custom write compares the request's `Origin` against it. Unset,
+  no custom write is trusted — not refused with a 500, refused with a 403 —
+  and a custom domain in front of the app has to be reflected in it
+  ([ADR-0025](../adr/0025-writes-prove-their-origin.md)). Push is off until the `WEB_PUSH_*` variables are set on both
   the app and the worker job, with the same production key pair
   ([ADR-0017](../adr/0017-web-push-notifications.md)): provisioning leaves
   them unset, and the runbook's push step sets them. Until then neither
