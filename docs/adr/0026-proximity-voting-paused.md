@@ -36,8 +36,8 @@ carries no position.
   marks stay visible.
 - `DELETE` withdraws only the caller's own mark and never changes the report's
   state.
-- The request body no longer has a position field, so nothing new is collected
-  and nothing new can be logged.
+- The request body is `{ answer }` alone: `MarkIncidentSchema` no longer has a
+  position, so nothing new is collected and nothing new can be logged.
 - An open report still ends on its own: the worker expires it two hours after
   it was filed, writing the timeline entry in the same transaction.
 

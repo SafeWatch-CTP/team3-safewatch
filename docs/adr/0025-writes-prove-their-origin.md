@@ -59,9 +59,11 @@ they match exactly.
 - A custom domain in front of the app must be added to `AUTH_URL`, and any
   proxy in between must preserve `Origin`. Both are operational facts now, not
   implementation details.
-- Nothing yet proves that a *new* write route calls the check. The route
-  drill in `tests/unit/route-protection.test.ts` covers `currentUserId()` only;
-  a companion drill over `trustedWrite` is the follow-up this decision owes.
+- The same drill that catches a route without `currentUserId()` catches one
+  without `trustedWrite()`: `tests/unit/route-protection.test.ts` scans every
+  route under `apps/web/app/api` and fails a file that exports a write method
+  and never calls the gate. It is what found `alerts/[id]/state/route.ts`, the
+  one write route this decision's first pass missed.
 
 ## Alternatives considered
 

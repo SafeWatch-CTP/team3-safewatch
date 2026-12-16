@@ -62,13 +62,48 @@ Who the current user is, and how every server entry learns it.
   primary email.
 - **Route drill** — `pnpm vitest run tests/unit/route-protection.test.ts`
   fails if any route under `apps/web/app/api` omits `currentUserId()` and is
-  not on its public allowlist. There is no middleware, so every route
-  enforces identity itself. `tests/integration/route-auth.test.ts` asserts a
-  signed-out caller gets 401 and no rows are written.
+  not on its public allowlist, and if any route that exports a write method
+  omits `trustedWrite()`. There is no middleware, so every route enforces
+  identity and origin itself. `tests/integration/route-auth.test.ts` asserts a
+  signed-out caller gets 401 and no rows are written, and
+  `tests/integration/user-profile-completion.test.ts` asserts the origin gate
+  refuses an unset, unparsable and mismatched `AUTH_URL`.
 - **Manual drill** — with GitHub credentials configured, sign in and confirm
   in devtools that the session cookie is `HttpOnly` and a `Session` row
   exists; sign out and confirm the row is gone. The OAuth handshake itself
   is not covered by a test, because it requires GitHub.
+
+## Dashboard and write access
+
+Dashboard pages and APIs require a nonblank phone number on the session
+(`currentUserId()`). A session without one gets `401` from dashboard APIs and
+is sent home to `/signup` from pages. Profile completion is the only route
+that asks for the onboarding exception, `currentUserId("onboarding")`.
+
+A custom write — every `POST`, `PUT`, `PATCH` and `DELETE` under
+`apps/web/app/api` except Auth.js's own handler — proves where it came from:
+its `Origin` must equal the origin of the configured `AUTH_URL`. Development
+defaults that to `http://localhost:3000`. The check runs after the session is
+resolved, so a signed-out caller still gets `401` and learns nothing about
+configuration. A missing header, a different origin, or a missing,
+unparsable, non-http or credential-bearing `AUTH_URL` refuses the write with
+`403 FORBIDDEN`: the failure mode is closed
+([ADR-0025](../adr/0025-writes-prove-their-origin.md)). A proxy in front of
+the app preserves `Origin`, and a custom domain is reflected in `AUTH_URL`
+(`docs/specs/deploy.md`).
+
+## Legacy retirement
+
+`POST /api/v1/auth/register` answers `410 GONE` to every caller, and
+`allowDangerousEmailAccountLinking` is off, so a GitHub identity is never
+merged into an existing account by a matching email. No route verifies or
+writes a password, and the user queries omit the column, so a stored hash is
+not evidence that the account's email was ever verified: nothing infers
+`isPhoneVerified` from one.
+
+`User.password` and the rows that still hold a hash stay in place. Clearing or
+dropping the column is a separate change with its own append-only migration;
+until then the application writes `null` there and reads nothing from it.
 
 ## Key decisions
 
@@ -78,24 +113,3 @@ Who the current user is, and how every server entry learns it.
   must prove its origin, and why unset configuration refuses writes.
 - [GitHub OAuth and profile completion](auth/github-oauth.md) — sign-in and
   onboarding behavior.
-
-## Dashboard and write access
-
-Dashboard pages and APIs require a nonblank session phone number. Incomplete
-sessions get 401 on dashboard APIs and return via home to signup on pages.
-Only profile completion uses the onboarding exception. Signup offers sign-out.
-Custom writes require Origin equal to the configured public AUTH_URL origin
-(local development defaults to http://localhost:3000). Preserve Origin through
-the proxy. Missing or invalid evidence or production configuration denies writes.
-Auth.js handles its own endpoints.
-
-## Legacy retirement
-
-Registration always returns 410. No email-only linking or password processing.
-Existing hashes remain in place. Before a separate append-only migration,
-inventory legacy and previously linked rows by provenance without exporting
-hashes. Review recovery and field ownership for ambiguous accounts. Confirm
-all writers and rollback versions tolerate null, then clear only password
-values in a reviewed migration. Verify user, link and dependent counts and
-backup retention. Retire Prisma references before a subsequent column drop.
-Never infer phone verification from existing links or a matching email.
