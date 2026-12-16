@@ -183,7 +183,9 @@ otherwise.
   rather than to **Inbox**.
 - **Ownership drill.** With `pnpm dev` running and a session cookie, take an
   `AlertLog` id belonging to another user and
-  `curl -X PUT localhost:3000/api/v1/alerts/<id>/state -H 'Content-Type: application/json' -d '{"state":"read"}'`.
+  `curl -X PUT localhost:3000/api/v1/alerts/<id>/state -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -d '{"state":"read"}'`.
+  Without the `Origin` header it answers `403 FORBIDDEN` instead
+  ([ADR-0025](../../adr/0025-writes-prove-their-origin.md)).
   It answers `404` with `{ error: { code, message } }`, and the row is
   unchanged in the database.
 - **Window drill.**

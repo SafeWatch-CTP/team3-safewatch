@@ -34,3 +34,4 @@ ADR that supersedes it.
 | 0024 | [A validation error may name the field it is about](0024-validation-errors-may-name-the-field.md) | Proposed |
 | 0025 | [A custom write proves its origin, and fails closed without configuration](0025-writes-prove-their-origin.md) | Proposed |
 | 0026 | [Proximity voting is paused; the reporter closes their own report](0026-proximity-voting-paused.md) | Proposed |
+| 0027 | [The error contract adds 410 for a retired endpoint and 429 for a rate limit](0027-retired-and-rate-limited-statuses.md) | Proposed |

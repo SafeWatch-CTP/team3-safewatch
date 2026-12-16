@@ -108,7 +108,7 @@ reporter decides.
   prefix is a misnomer once a second feature reads those two, and it stays
   because renaming reaches a landed spec and every developer's `.env`.
 - A rejected upload answers 400, not 415 or 413. [web.md](../web.md) fixes the
-  status set at 400/401/403/404/409, and widening it is an ADR rather than a
+  status set, which holds neither, and widening it is an ADR rather than a
   route's decision. The message names which rule broke, which is what the form
   shows, so nothing is lost by the narrower status.
 - The route counts streamed bytes before Busboy parses them. The maximum

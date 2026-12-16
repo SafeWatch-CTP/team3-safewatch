@@ -406,8 +406,9 @@ is and how far away, and opens the incident when tapped.
 - Rate-limiting or batching pushes when many incidents arrive in one round:
   no spec.
 - Unsubscribing on sign-out, and the service worker's
-  `pushsubscriptionchange` event (the resync on `/alerts` covers a rotated
-  subscription): no spec.
+  `pushsubscriptionchange` event: no spec. A rotated subscription has an
+  endpoint the server doesn't know, so the next `/alerts` resync gets 404,
+  unsubscribes it and reads off, and the user turns push on again.
 - Saving a location: [user-location](../location/user-location.md).
 - The `/alerts` screen itself: [alert-feed](alert-feed.md).
 - Ingesting incidents: [public-feed-ingestion](../incidents/public-feed-ingestion.md).

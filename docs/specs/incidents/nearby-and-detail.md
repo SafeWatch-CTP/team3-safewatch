@@ -99,7 +99,8 @@ have the shape `{ error: { code, message } }`.
 - No pagination: a client that needs more widens `limit` up to 100.
 
 The JSON detail query selects display fields, timeline messages and only
-alerts delivered to the caller. Reporter IDs, external IDs and delivery logs
+alerts with a delivery log for the caller, whatever that log's status
+(`PENDING` and `FAILED` included). Reporter IDs, external IDs and delivery logs
 remain internal. The server-rendered page separately resolves ownership.
 
 ## Out of scope

@@ -10,8 +10,12 @@ establish that a person is near a report, so voting is paused.
 
 ## Where it lives
 
-The incident detail page renders StillThereButtons. The mark route delegates
-to packages/domain/src/queries/incident-marks.ts. The worker runs expiry.ts.
+- `apps/web/app/incident_feed/[id]/page.tsx` — the detail page, which renders
+  `still-there-section.tsx` and `still-there-buttons.tsx`.
+- `apps/web/app/api/v1/incidents/[id]/mark/route.ts` — `PUT` and `DELETE`.
+- `packages/domain/src/queries/incident-marks.ts` — closure, withdrawal and
+  the mark summary.
+- `apps/worker/src/expiry.ts` — the expiry pass.
 
 ## Behavior
 
@@ -35,20 +39,36 @@ DELETE withdraws only the caller’s own mark and never changes report state.
 
 ## Examples
 
-Owner closure returns 200. An already closed report returns 409. Official
-incidents, non-owner votes and all confirmations return 403.
+| State / input | Behavior |
+|---|---|
+| Reporter sends Not there on their open report, with no position | 200; status `RESOLVED`, one update "Closed by the person who reported it." |
+| Reporter sends Not there on a report that is already closed | 409 `CONFLICT`, nothing written |
+| Another user sends Not there on the report | 403 `NOT_MARKABLE`, nothing written |
+| Anyone, the reporter included, sends Still there | 403 `NOT_MARKABLE`, nothing written |
+| Any answer on an official incident | 403 `NOT_MARKABLE`, nothing written |
+| A position in the body | Ignored; the outcome is the same as without one |
+| An answer outside the enum | 400 `VALIDATION_ERROR`, nothing written |
+| Unknown incident id, on `PUT` or `DELETE` | 404 `NOT_FOUND` |
+| No session | 401 `UNAUTHORIZED`, nothing written |
+| Two closures by the reporter at once | One 200, one 409; one timeline update |
+| Report filed 2 hours ago, still open | The next expiry round sets `EXPIRED` and adds one update |
 
 ## Verify
 
-Run the still-there and report-expiry integration suites. Check that the
-detail page offers closure only to the reporter and asks for no position.
+- `pnpm vitest run tests/integration/still-there.test.ts tests/integration/report-expiry.test.ts`
+- Open a report you filed on its detail page: the close button shows and the
+  browser asks for no location. Open someone else's: no close button.
 
 ## Constraints & decisions
 
-A row lock serializes closure. The mark, status and timeline entry commit
-together. No vote extends expiry or changes the last confirmation. Proximity
-voting is paused because a browser cannot prove where it is; see
-[ADR-0026](../adr/0026-proximity-voting-paused.md).
+- A row lock serializes closure. The mark, status and timeline entry commit
+  together. No vote extends expiry or changes the last confirmation.
+- Proximity voting is paused because a browser cannot prove where it is; see
+  [ADR-0026](../../adr/0026-proximity-voting-paused.md).
+- **403 for a refused answer, not 404.** A community report is shown to
+  every signed-in user on the map and in the feed, so refusing an answer
+  confirms nothing a non-reporter can't already see. 404 stays reserved for
+  an id that names no incident.
 
 ## Out of scope
 

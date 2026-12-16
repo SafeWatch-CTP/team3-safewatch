@@ -59,7 +59,8 @@ Every route handler and Server Action, in order:
   registration, which GitHub sign-in replaced. It is not an authorization
   answer, so it carries no `404`-style existence guarantee.
 - `429 RATE_LIMITED` answers a write the caller has sent too often, and
-  carries `Retry-After` in seconds.
+  carries `Retry-After` in seconds. Both statuses: see
+  [ADR-0027](../adr/0027-retired-and-rate-limited-statuses.md).
 - Raw errors and stack traces never reach a client.
 
 ## Verify

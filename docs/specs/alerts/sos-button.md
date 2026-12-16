@@ -78,7 +78,7 @@ A user in danger needs one reachable control that tells every person on their em
 
 ## Constraints & decisions
 - Arming is two taps on one tile rather than a separate confirm dialog, because the dial is already a modal and a second modal on top of it costs a user in distress more than it protects them.
-- A refused SOS answers `409` rather than `429`. [web.md](../web.md) is an infrastructure spec and sanctions no `429`; reaching for one would be an ADR, not a route change. `409` also reads correctly: the request conflicts with an SOS that already exists.
+- A refused SOS answers `409` rather than `429`: the request conflicts with an SOS that already exists, which is one resource, not a rate. [web.md](../web.md) keeps `429` for a stated rate with `Retry-After` ([ADR-0027](../../adr/0027-retired-and-rate-limited-statuses.md)).
 - The `409` body carries only `code` and `message`, per the one error shape, so what to do about it is stated in the message rather than in a field of its own.
 - No SOS is sent without coordinates, because `triggerSosAlertSchema` requires `latitude` and `longitude`. A user who refuses the location
  permission therefore cannot alert their contacts from the dial at all. That is a real gap, kept because an SOS whose body reads "location
