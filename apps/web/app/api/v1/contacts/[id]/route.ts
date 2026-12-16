@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../../origin";
 /*
  * EMERGENCY CONTACT ROUTE - Individual Contact Operations
  * Endpoint: /api/v1/contacts/[id]
@@ -40,6 +41,7 @@ export async function PUT(
   try {
     const { id } = await params;
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
     const body = await request.json().catch(() =>
     null)
 
@@ -99,6 +101,7 @@ export async function DELETE(request: Request,
   try {
     const {id} = await params;
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
     const deleted = await deleteEmergencyContact(userId, id);
 
     if(!deleted) {

@@ -52,8 +52,10 @@ prefill available profile details.
   the message together. While the request is in flight "Continue to App"
   keeps focus and ignores presses (`aria-disabled`); a server error is
   announced in an alert region that is on the page before its text.
-- GitHub's verified primary email may link to an existing account with the
-  same email. An unverified email never links accounts.
+- A matching email alone cannot link a GitHub identity. Existing links use the provider account ID.
+  When GitHub's verified email already belongs to an account with no GitHub
+  link, sign-in stops without a session and the landing page says the email
+  is used by another SafeWatch account and that trying again won't help.
 - The callback validates GitHub's OAuth issuer (`https://github.com/login/oauth`)
   before removing its `iss` parameter for the configured Auth.js OAuth handler;
   any different issuer is rejected.
@@ -77,6 +79,7 @@ prefill available profile details.
 | A signed-in user chooses “로그아웃” | The session ends and the user returns to the landing page. |
 | Profile completion uses an existing phone number | The API returns 409 and leaves both accounts unchanged. |
 | GitHub reports an unverified email matching an existing account | The app does not link the account and sign-in fails safely. |
+| GitHub's verified email belongs to an account with no GitHub link | No link and no session; the landing page says the email is used by another account and that trying again won't help. |
 | The user denies GitHub authorization | The landing page displays an authentication-canceled notice. |
 | A submitted phone number belongs to another account | Profile completion returns a conflict and leaves both accounts unchanged. |
 | A signed-out client requests a protected API | The API returns 401 with the standard error shape. |
@@ -103,8 +106,7 @@ prefill available profile details.
 
 - GitHub is the only OAuth provider; alternative providers and
   email/password login are out of scope.
-- Existing accounts link only through an exact match to GitHub's verified
-  primary email.
+- Email collisions without an existing link require separate ownership review.
 - Phone number remains required before dashboard access; OAuth does not mark a
   phone number as verified.
 - Session-derived identity is the sole source of the current user, following

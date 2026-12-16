@@ -1,3 +1,4 @@
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import {
   CompleteUserProfileSchema,
@@ -6,7 +7,8 @@ import {
 
 export async function PATCH(request: Request) {
   try {
-    const userId = await currentUserId();
+    const userId = await currentUserId("onboarding");
+    if (!trustedWrite(request)) return forbiddenOrigin();
     let body: unknown;
 
     try {

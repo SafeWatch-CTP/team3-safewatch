@@ -32,6 +32,7 @@
  *   - 401 signed out | 500 a failed read, in the one error shape.
  *   - See docs/specs/incidents/incident-map.md, "Refresh".
  */
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { createSelfReport, CreateSelfReportSchema, listMapIncidents } from "@project/domain";
 import { notifyAboutReport } from "@project/nearby-push";
@@ -78,8 +79,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
-        const userId = await currentUserId(); // FIRST — before the body is read
-        const body = await request.json();
+        const userId = await currentUserId();
+        if (!trustedWrite(request)) return forbiddenOrigin(); // FIRST — before the body is read
+        const body = await request.json().catch(() => null);
         const parsed = CreateSelfReportSchema.safeParse(body);
 
         if (!parsed.success) {
@@ -95,18 +97,22 @@ export async function POST(request: Request) {
         }
 
         const incident = await createSelfReport(userId, parsed.data);
+        if (!incident) {
+            return Response.json(
+                { error: { code: "RATE_LIMITED", message: "Too many reports. Retry in one minute." } },
+                { status: 429, headers: { "Retry-After": "60" } },
+            );
+        }
         pushToNearbyUsers(incident.id);
         return Response.json(incident, { status: 201 });
     } catch (error) {
-        console.error("incident-self-report-error", error);
-
         if (error instanceof AuthenticationRequiredError) {
             return Response.json(
                 { error: { code: "UNAUTHORIZED", message: "Authentication is required." } },
                 { status: 401 }
             );
         }
-
+        console.error("incident-self-report-error", error);
         return Response.json(
             { error: { code: "INTERNAL_ERROR", message: "Something went wrong." } },
             { status: 500 }

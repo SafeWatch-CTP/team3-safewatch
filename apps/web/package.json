@@ -24,8 +24,10 @@
     "@project/nearby-push": "workspace:*",
     "@project/redis": "workspace:*",
     "@project/services": "workspace:*",
+    "busboy": "^1.6.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.88.0",
+    "mediabunny": "^1.66.7",
     "next": "15.5.21",
     "pg": "^8.13.0",
     "pglite-prisma-adapter": "0.6.1",
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
+    "@types/busboy": "^1.5.5",
     "@types/leaflet": "^1.9.22",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

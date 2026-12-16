@@ -118,6 +118,31 @@ describe("push subscription (browser side)", () => {
       expect(subscription!.unsubscribe).toHaveBeenCalled();
     });
 
+    it("reads off when another tab drops the subscription while it is being saved", async () => {
+      const { browser, manager } = fakeBrowser();
+      vi.stubGlobal("fetch", vi.fn(async () => {
+        // The other tab unsubscribes this browser, then its own subscribe fails.
+        manager.getSubscription.mockResolvedValue(null);
+        return Response.json({ endpoint: "https://push.test/browser-1" });
+      }));
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({
+        state: "off",
+        message: "Couldn't turn on push notifications in this browser. Try again.",
+      });
+    });
+
+    it("stays on when the browser can't be asked again after the save", async () => {
+      stubFetch();
+      const { browser, manager } = fakeBrowser();
+      manager.subscribe.mockImplementation(async () => {
+        manager.getSubscription.mockRejectedValue(new Error("InvalidStateError"));
+        return fakeSubscription();
+      });
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({ state: "on" });
+    });
+
     it("replaces a subscription made with another VAPID key", async () => {
       stubFetch();
       const stale = fakeSubscription(OTHER_KEY);
@@ -126,6 +151,27 @@ describe("push subscription (browser side)", () => {
       expect((await turnOnPush(browser, KEY)).state).toBe("on");
       expect(stale.unsubscribe).toHaveBeenCalled();
       expect(manager.subscribe).toHaveBeenCalled();
+    });
+
+    it("subscribes afresh when the old subscription was already gone", async () => {
+      stubFetch();
+      const gone = fakeSubscription();
+      gone.unsubscribe.mockResolvedValue(false);
+      const { browser, manager } = fakeBrowser({ existing: gone });
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({ state: "on" });
+      expect(manager.subscribe).toHaveBeenCalled();
+    });
+
+    it("stays off when the old subscription can't be removed", async () => {
+      const fetchMock = stubFetch();
+      const stuck = fakeSubscription();
+      stuck.unsubscribe.mockRejectedValue(new Error("InvalidStateError"));
+      const { browser, manager } = fakeBrowser({ existing: stuck });
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({ state: "off", message: "Couldn't turn on push notifications in this browser. Try again." });
+      expect(manager.subscribe).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("says why when the browser can't do push or the server isn't set up", async () => {
@@ -184,12 +230,21 @@ describe("push subscription (browser side)", () => {
   });
 
   describe("readPushStatus", () => {
-    it("resends an existing subscription, making the signed-in user its owner", async () => {
+    it("refreshes only an owned subscription", async () => {
       const fetchMock = stubFetch();
       const { browser } = fakeBrowser({ permission: "granted", existing: fakeSubscription() });
 
       await expect(readPushStatus(browser, KEY)).resolves.toEqual({ state: "on" });
       expect(sent(fetchMock).map(([method]) => method)).toEqual(["PUT"]);
+    });
+
+    it("retires an unowned browser subscription before a fresh opt-in", async () => {
+      const fetchMock = stubFetch(404, {});
+      const existing = fakeSubscription();
+      const { browser } = fakeBrowser({ permission: "granted", existing });
+      expect((await readPushStatus(browser, KEY)).state).toBe("off");
+      expect(sent(fetchMock)[0]?.[2]).toMatchObject({ refreshOnly: true });
+      expect(existing.unsubscribe).toHaveBeenCalled();
     });
 
     it("drops a subscription made with another key and reads off", async () => {

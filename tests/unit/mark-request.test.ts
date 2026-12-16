@@ -28,24 +28,17 @@ describe("putMark / deleteMark", () => {
     vi.unstubAllGlobals();
   });
 
-  it("sends the answer with the position as JSON", async () => {
-    const fetchMock = stubFetch(async () => Response.json({ ...SUMMARY, stillThere: 1 }));
+  it("sends the answer alone as JSON", async () => {
+    const fetchMock = stubFetch(async () => Response.json({ ...SUMMARY, status: "RESOLVED" }));
 
-    const result = await putMark("inc_1", "STILL_THERE", { latitude: 40.7, longitude: -74 });
+    const result = await putMark("inc_1", "NOT_THERE");
 
-    expect(result).toEqual({ ok: true, summary: { ...SUMMARY, stillThere: 1 } });
+    expect(result).toEqual({ ok: true, summary: { ...SUMMARY, status: "RESOLVED" } });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/v1/incidents/inc_1/mark");
     expect(init.method).toBe("PUT");
-    expect(JSON.parse(init.body as string)).toEqual({ answer: "STILL_THERE", latitude: 40.7, longitude: -74 });
-  });
-
-  it("sends no position for the reporter's own Not there", async () => {
-    const fetchMock = stubFetch(async () => Response.json({ ...SUMMARY, status: "RESOLVED" }));
-
-    await putMark("inc_1", "NOT_THERE", null);
-
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ answer: "NOT_THERE" });
+    // No position: proximity voting is paused (ADR-0026).
+    expect(JSON.parse(init.body as string)).toEqual({ answer: "NOT_THERE" });
   });
 
   it("takes an answer back with DELETE and no body", async () => {
@@ -61,14 +54,14 @@ describe("putMark / deleteMark", () => {
   it("shows the route's own message for a refusal", async () => {
     stubFetch(async () =>
       Response.json(
-        { error: { code: "TOO_FAR", message: "You need to be within 0.5 mi of this report to answer." } },
+        { error: { code: "NOT_MARKABLE", message: "This incident can't be marked." } },
         { status: 403 },
       ),
     );
 
-    await expect(putMark("inc_1", "NOT_THERE", { latitude: 41, longitude: -74 })).resolves.toEqual({
+    await expect(putMark("inc_1", "NOT_THERE")).resolves.toEqual({
       ok: false,
-      message: "You need to be within 0.5 mi of this report to answer.",
+      message: "This incident can't be marked.",
     });
   });
 
@@ -77,7 +70,7 @@ describe("putMark / deleteMark", () => {
       throw new TypeError("Failed to fetch");
     });
 
-    const result = await putMark("inc_1", "STILL_THERE", { latitude: 40.7, longitude: -74 });
+    const result = await putMark("inc_1", "NOT_THERE");
     expect(result).toEqual({ ok: false, message: expect.stringMatching(/Couldn't reach the server/) });
   });
 });

@@ -36,7 +36,7 @@ describe("GET /api/v1/incidents — the map's refresh read", () => {
     await prisma.user.deleteMany();
     await prisma.user.create({ data: { id: "viewer", email: "viewer@example.com" } });
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "viewer" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "viewer" } });
   });
 
   it("returns the page's list, in the same order, cut to the map's fields", async () => {

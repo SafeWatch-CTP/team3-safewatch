@@ -37,8 +37,7 @@ reader.
   and any row with no source. An MTA incident may separately carry the safe
   public source label `MTA`, which does not make it a community report.
 - The label depends only on where the incident came from. It stays the same
-  whatever the incident's status, severity or category, and whether or not
-  anyone has answered Still there (see [still-there](still-there.md)).
+  whatever the incident’s status, severity, category or historical marks.
 
 **What the reader sees**
 - The label is the words "Community report", on a neutral grey pill, with a
@@ -104,8 +103,7 @@ reader.
 - **`DEMO_CAD` is not a community report.** The seed's dispatch fixture
   stands in for a city feed, so it is labelled as one.
 - **"Community report", not "Unverified".** The label says where the report
-  came from rather than judging it. Whether people nearby still see it is
-  what Still there / Not there is for.
+  came from rather than judging it. See [closure and expiry](still-there.md).
 - **One component for all three places**, so the wording and look can only
   change together.
 

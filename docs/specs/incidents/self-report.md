@@ -69,16 +69,24 @@ Visibility: other users see it on the feed's next 60-second refresh, not instant
 - Reports carry `source` `USER_REPORT`. The seed's demo reports use a different source value, because the seed deletes by source and must never remove a report made by hand in the browser.
 - `externalId` stays null on a report. It is the public feeds' deduplication key, and a unique constraint shared with user input would let one report block another.
 - `verifiedAt` stays null. It means a public service agency confirmed the event, and nothing about a community report has been confirmed.
-- `ttlExpiresAt` is set to two hours after filing. The worker expires the report then unless someone nearby says it's still there; see [still-there](still-there.md).
+- `ttlExpiresAt` is set to two hours after filing. The worker expires the report if still open. See [still-there](still-there.md).
 - The form offers `LOW`, `MEDIUM` and `HIGH`. `CRITICAL` belongs to verified agency feeds, so one unverified report cannot outrank a confirmed structural fire with occupants inside.
 - A report is written to Postgres and then indexed in Redis. A failed index is logged and the request still succeeds, because Postgres is the source of truth and the feed reads it directly; only radius search is degraded until the next write. This matches the ingest worker's posture and the dependency accepted in [ADR-0012](../../adr 0012-upstash-redis-cloud-dependency.md).
 - Reports are not deduplicated. Ten people reporting one pothole produce ten incidents; clustering is a map concern with no spec yet.
 - A report cannot be edited or deleted by its author. `Incident` has no `deletedAt`, so the soft-delete rule does not reach it, and withdrawing a pin other people are acting on is a moderation question this spec does not
 answer.
-- There is no rate limit. A signed-in user can submit reports in a loop, and nothing throttles or flags that; adding a limit is a later decision, not an oversight.
 - Validation and the create query live in `packages/domain`, and the route only shapes the response, per [ADR-0009](../../adr/0009-domain-web-only.md).
 - The submit schema is its own schema, not the existing `CreateIncidentSchema`.That one carries `radiusInMiles` for the push geosearch and a `message`field, and has no description or address; it answers the alert path, not this one.
-- Incidents are public data with no owning user, so reads are not scoped to the reporter: every signed-in user sees every report. Only the write is attributed.
+- Completed accounts can read shared incidents. Only the reporter can close a community report.
+
+## Admission
+
+Malformed JSON returns 400. Under a Postgres user row lock, at most five
+community reports per rolling minute per account can commit across replicas.
+Excess requests return 429 with Retry-After 60 and skip indexing and push.
+Database failures deny admission with a generic 500. The UI supplies no stable
+submission key, so identical content can represent independent reports and
+each submission counts.
 
 ## Out of scope
 - Recording and playing back a voice note while filing, which the form carries; see [voice-report](voice-report.md).
@@ -88,7 +96,7 @@ answer.
 - The push to nearby subscribed users when a report is filed; see [nearby-incident-push](../alerts/nearby-incident-push.md).
 - A generated title or summary from the reporter's text; no spec yet, despite the forward reference in `apps/migrate/src/dispatch-csv.ts`.
 - Clustering or deduplicating reports of the same hazard; no spec yet.
-- Closing a report, by its reporter, by people nearby, or by expiry; see [still-there](still-there.md). Editing a report's other fields as it develops; no spec yet.
+- Closing a report, by its reporter or by expiry; see [still-there](still-there.md). Editing a report's other fields as it develops; no spec yet.
 - The feed and detail views a report appears in — see [incident-feed](incident-feed.md).
 - The map and its pins — see [incident-map](incident-map.md).
 - The JSON nearby and detail APIs — see [nearby-and-detail](nearby-and-detail.md).

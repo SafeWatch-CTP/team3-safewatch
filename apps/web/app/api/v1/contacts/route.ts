@@ -23,6 +23,7 @@
  * Updating or deleting ONE contact lives in /api/v1/contacts/:id
  */
 
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { createEmergencyContact, CreateEmergencyContactSchema, listEmergencyContacts } from "@project/domain";
 import { log } from "@project/log";
@@ -56,6 +57,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
     const body = await request.json();
     const parsed = CreateEmergencyContactSchema.safeParse(body);
 

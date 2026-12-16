@@ -40,7 +40,7 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     POST(
       new Request("http://localhost/api/v1/incidents", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(body),
       })
     );
@@ -92,7 +92,52 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     scheduled.length = 0;
     push.on = false;
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "reporter" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "reporter" } });
+  });
+
+  it("denies incomplete sessions before reading reports", async () => {
+    authMock.mockResolvedValue({ user: { id: "reporter", phoneNumber: " " } });
+    const { GET } = await import("../../apps/web/app/api/v1/incidents/route");
+    expect((await GET()).status).toBe(401);
+    expect((await report(validReport)).status).toBe(401);
+    expect(await prisma.incident.count()).toBe(0);
+  });
+
+  it.each(["", "null", "https://localhost:3000", "http://other.localhost:3000"])(
+    "denies untrusted origin %s before parsing", async (origin) => {
+      const request = new Request("http://localhost/api/v1/incidents", {
+        method: "POST", headers: origin ? { origin } : {}, body: JSON.stringify(validReport),
+      });
+      expect((await POST(request)).status).toBe(403);
+      expect(request.bodyUsed).toBe(false);
+      expect(await prisma.incident.count()).toBe(0);
+    },
+  );
+
+  it("rejects malformed JSON before creating or scheduling", async () => {
+    push.on = true;
+    const res = await POST(new Request("http://localhost/", {
+      method: "POST", headers: { origin: "http://localhost:3000" }, body: "{",
+    }));
+    expect(res.status).toBe(400);
+    expect(await prisma.incident.count()).toBe(0);
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it("serializes concurrent admissions and keeps quotas account scoped", async () => {
+    push.on = true;
+    // Stub at the static seam for parallel calls: Vitest can bypass a
+    // dynamic import mock while another resolution is in flight.
+    const identity = vi.spyOn(await import("../../packages/auth/src/current-user"), "currentUserId").mockResolvedValue("reporter");
+    const responses = await Promise.all(Array.from({ length: 6 }, (_, i) =>
+      report({ ...validReport, title: "Report " + i }))).finally(() => identity.mockRestore());
+    expect(responses.filter(r => r.status === 201)).toHaveLength(5);
+    expect(responses.find(r => r.status === 429)?.headers.get("Retry-After")).toBe("60");
+    expect(await prisma.incident.count()).toBe(5);
+    expect(scheduled).toHaveLength(5);
+    expect(indexIncident).toHaveBeenCalledTimes(5);
+    authMock.mockResolvedValue({ user: { id: "someone-else", phoneNumber: "+15550000002" } });
+    expect((await report(validReport)).status).toBe(201);
   });
 
   it("writes the report, attributes it to the session user, and leaves it unverified", async () => {
@@ -170,7 +215,7 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
     try {
       const body = new Request("http://localhost/api/v1/incidents", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(validReport),
       });
       const response = await POST(body);
@@ -225,7 +270,11 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
         expect(response.status).toBe(201);
 
         await expect(scheduled[0]()).resolves.toBeUndefined();
-        expect(logged).toHaveBeenCalledWith("incident-report-push-error", expect.anything());
+        // The cause rides along; without it the log says only that something failed.
+        expect(logged).toHaveBeenCalledWith("incident-report-push-error", {
+          incidentId: expect.any(String),
+          error: "Error: push service unreachable",
+        });
         expect(await prisma.incident.count()).toBe(1);
       } finally {
         logged.mockRestore();
@@ -251,7 +300,7 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
 
   it("returns the standard error shape without leaking a database failure", async () => {
     const broken = vi
-      .spyOn(prisma.incident, "create")
+      .spyOn(prisma, "$transaction")
       .mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:5432"));
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -262,6 +311,8 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
       expect(await response.json()).toEqual({
         error: { code: "INTERNAL_ERROR", message: "Something went wrong." },
       });
+      // Kept for us, never for the caller: the log is the only trace.
+      expect(logged).toHaveBeenCalledWith("incident-self-report-error", expect.any(Error));
     } finally {
       broken.mockRestore();
       logged.mockRestore();

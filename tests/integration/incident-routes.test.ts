@@ -43,7 +43,7 @@ describe("incident routes", () => {
     await prisma.incident.deleteMany();
     getIncidentIdsInRadius.mockReset();
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "incident-user" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "incident-user" } });
   });
 
   describe("GET /api/v1/incidents/nearby", () => {
@@ -163,6 +163,8 @@ describe("incident routes", () => {
       expect(response.status).toBe(200);
       const payload = await response.json();
       expect(payload.title).toBe("Warehouse fire");
+      expect(payload).not.toHaveProperty("reporterId");
+      expect(payload).not.toHaveProperty("externalId");
       expect(payload.updates.map((u: any) => u.message)).toEqual(["Crews on scene"]);
       expect(payload.alerts).toEqual([]);
     });

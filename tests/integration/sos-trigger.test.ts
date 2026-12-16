@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../packages/auth/src/auth", () => ({
-  auth: async () => ({ user: { id: "sos-user" } }),
+  auth: async () => ({ user: { phoneNumber: "+15550000001", id: "sos-user" } }),
 }));
 
 // The dispatch job is handed to the worker through the queue. Tests have no
@@ -25,7 +25,7 @@ describe("SOS alert trigger", () => {
     POST(
       new Request("http://localhost/api/v1/alerts", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: typeof body === "string" ? body : JSON.stringify(body),
       })
     );

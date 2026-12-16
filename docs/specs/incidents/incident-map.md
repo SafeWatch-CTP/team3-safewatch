@@ -329,7 +329,7 @@ with the setting on.
 | "Try again" after the database is back | The map loads |
 | Tab from the top of the page | "Skip map to the incident list" appears; Enter goes to `/incident_feed` |
 | Map open; someone files a report | Its pin appears within 15 seconds, without a reload |
-| Map open; a pinned report is closed with **Not there** or expires | Its pin disappears within 15 seconds |
+| Map open; a pinned report is closed by its reporter or expires | Its pin disappears within 15 seconds |
 | A pinned incident goes from `ACTIVE` to `INVESTIGATING` | Same pin; its popup's small print reads "Investigating" |
 | User panned and zoomed away from the opening view; a refresh adds a pin | The view stays where the user left it |
 | A popup is open on an incident that a refresh doesn't change | The popup stays open |
@@ -378,7 +378,7 @@ with the setting on.
      appears in A within 15 seconds, without a reload.
   2. In A, pan and zoom away and open a popup on some other incident. Wait
      through a refresh: the view hasn't moved, and the popup is still open.
-  3. In B, close the report with **Not there** (or close it as its reporter).
+  3. In B, close the report with **Close my report**.
      The pin disappears from A within 15 seconds. If its popup was open in A,
      it closes and focus is on the map.
   4. With the Network tab open in A, switch to another tab for a minute:

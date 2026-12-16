@@ -32,3 +32,6 @@ ADR that supersedes it.
 | 0022 | [Resident-report pushes are sent from the web app, after the response](0022-report-push-from-the-web-app.md) | Proposed |
 | 0023 | [The desktop shell — a full-height rail, and screens that state their own width](0023-the-desktop-shell.md) | Accepted |
 | 0024 | [A validation error may name the field it is about](0024-validation-errors-may-name-the-field.md) | Proposed |
+| 0025 | [A custom write proves its origin, and fails closed without configuration](0025-writes-prove-their-origin.md) | Proposed |
+| 0026 | [Proximity voting is paused; the reporter closes their own report](0026-proximity-voting-paused.md) | Proposed |
+| 0027 | [The error contract adds 410 for a retired endpoint and 429 for a rate limit](0027-retired-and-rate-limited-statuses.md) | Proposed |

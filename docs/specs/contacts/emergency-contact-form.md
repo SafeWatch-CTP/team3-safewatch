@@ -165,9 +165,12 @@ diagram above. The API answers the same case with `401`.
   - **server unreachable** — stop `pnpm dev` with the form filled in, then
     Save. The button must become usable again and the message must appear;
     a button that stays dimmed is the defect this drill exists to catch.
-- `curl -s -X POST localhost:3000/api/v1/contacts -H 'Content-Type:
+- With a session cookie,
+  `curl -s -X POST localhost:3000/api/v1/contacts -H 'Origin: http://localhost:3000' -H 'Content-Type:
   application/json' -d '{"firstName":"A","lastName":"B","phoneNumber":"123"}'`
-  returns `400` with `{ error: { code, message } }`.
+  returns `400` with `{ error: { code, message } }`. Without the `Origin`
+  header it answers `403 FORBIDDEN` instead
+  ([ADR-0025](../../adr/0025-writes-prove-their-origin.md)).
 - **Signed-out drill.** Sign out, then open `/contacts` directly. The landing
   page must appear. A 500, or the screen rendering with an empty list, is the
   defect this drill exists to catch.

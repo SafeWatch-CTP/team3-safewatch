@@ -12,6 +12,7 @@
  * Spec: docs/specs/location/user-location.md
  */
 
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { saveUserLocation, updateLocationSchema } from "@project/domain";
 
@@ -20,6 +21,7 @@ export const dynamic = "force-dynamic";
 export async function PUT(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
 
     let body: unknown;
     try {

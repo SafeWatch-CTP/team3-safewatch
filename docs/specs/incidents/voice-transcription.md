@@ -75,6 +75,7 @@ reporter decides.
 | No session | 401 UNAUTHORIZED, the gateway is never called |
 | An `image/png` part named `audio` | 400 VALIDATION_ERROR naming the accepted containers, no gateway call |
 | A blob over 10 MB | 400 VALIDATION_ERROR naming the cap; the form reports it before sending |
+| An MP4 with a valid header whose sample table declares two million samples | Passed to the gateway after only its header is read; no sample table is built |
 | `SUMMARY_API_KEY` unset | 200 with the stand-in's fixed text, no network call |
 | The gateway returns whitespace | The form says the recording could not be made out; the field is unchanged |
 | The gateway times out after 30s | The form says so; what the person typed stays |
@@ -108,12 +109,21 @@ reporter decides.
   prefix is a misnomer once a second feature reads those two, and it stays
   because renaming reaches a landed spec and every developer's `.env`.
 - A rejected upload answers 400, not 415 or 413. [web.md](../web.md) fixes the
-  status set at 400/401/403/404/409, and widening it is an ADR rather than a
+  status set, which holds neither, and widening it is an ADR rather than a
   route's decision. The message names which rule broke, which is what the form
   shows, so nothing is lost by the narrower status.
-- The size cap is checked after `formData()` has buffered the body, so it
-  limits what reaches the gateway rather than what reaches the process. A
-  streaming check would need a different body reader and buys nothing at 10 MB.
+- The route counts streamed bytes before Busboy parses them. The maximum
+  is 10 MiB audio plus 64 KiB of multipart overhead (10,551,296 bytes total).
+  Configure the reverse proxy to enforce the same total without disk spooling.
+  Exactly one audio part is allowed. Mediabunny must recognize the declared
+  container and one audio track with a known codec. Malformed media returns
+  400. Only the header is read: no packet, and no decode. Reading a packet
+  makes mediabunny build the track's sample table, and an MP4's sample table
+  costs memory in proportion to the counts it declares, not to its size: a
+  10 MB file can declare 21 million samples and take half a gigabyte of heap.
+  A file with a valid header and broken packets goes to the gateway and fails
+  there, as any recording the gateway cannot read does.
+
 - No ADR: the dependency has a usable stand-in, the same reasoning
   [ai-incident-summary](ai-incident-summary.md) records.
 

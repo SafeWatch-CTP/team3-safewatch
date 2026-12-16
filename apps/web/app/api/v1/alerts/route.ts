@@ -6,6 +6,7 @@ import {
   triggerSosAlertSchema,
 } from "@project/domain";
 import { enqueueSosTriggered } from "@project/services";
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ const ENQUEUE_TIMEOUT_MS = 2_000;
 export async function POST(request: Request) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
 
     let body: unknown;
     try {

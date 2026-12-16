@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../packages/auth/src/auth", () => ({
-  auth: async () => ({ user: { id: "contact-owner" } }),
+  auth: async () => ({ user: { phoneNumber: "+15550000001", id: "contact-owner" } }),
 }));
 
 // Ownership rules from docs/specs/contact-management.md: a contact belonging
@@ -24,7 +24,7 @@ describe("editing one emergency contact", () => {
     route.PUT(
       new Request(`http://localhost/api/v1/contacts/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
       { params: Promise.resolve({ id }) },
@@ -32,7 +32,7 @@ describe("editing one emergency contact", () => {
 
   const del = (id: string) =>
     route.DELETE(
-      new Request(`http://localhost/api/v1/contacts/${id}`, { method: "DELETE" }),
+      new Request(`http://localhost/api/v1/contacts/${id}`, { headers: { Origin: "http://localhost:3000" }, method: "DELETE" }),
       { params: Promise.resolve({ id }) },
     );
 

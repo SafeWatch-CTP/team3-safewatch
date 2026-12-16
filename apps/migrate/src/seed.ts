@@ -80,7 +80,6 @@ async function main() {
       id: DEMO_USER_ID,
       email: "demo@safewatch.local",
       phoneNumber: "5555550100",
-      password: "dev-placeholder-not-a-real-hash",
     },
   });
 

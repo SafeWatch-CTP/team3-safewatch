@@ -46,7 +46,9 @@ is and how far away, and opens the incident when tapped.
   The browser asks for notification permission. When it is granted, the page
   registers `/sw.js`, subscribes with the server's VAPID public key and sends
   the subscription to `PUT /api/v1/push/subscription`. The switch then
-  reads on.
+  reads on, unless the browser holds no subscription once the save returns:
+  an opt-in in another tab unsubscribed it and failed to subscribe again.
+  Then the switch reads off and says to try again.
 - **Denying permission.** If permission is denied, the control says
   notifications are blocked for this site and how to allow them. If the
   prompt is dismissed, the control stays off. Nothing else in the app
@@ -68,7 +70,7 @@ is and how far away, and opens the incident when tapped.
   denied, the switch is hidden and the message shows under the title.
 - **Resync.** When `/alerts` loads in a browser that already has permission
   and a subscription, it sends that subscription again with `PUT`. That
-  refreshes the keys and makes the signed-in user its owner. A subscription
+  uses refreshOnly. A missing or foreign endpoint returns 404 and the browser unsubscribes. A subscription
   made with a different VAPID public key is unsubscribed, and the control
   reads off.
 - **`PUT /api/v1/push/subscription`** takes
@@ -82,8 +84,7 @@ is and how far away, and opens the incident when tapped.
   - A body that fails validation answers `400 VALIDATION_ERROR`, and
     nothing is stored.
   - Subscriptions are keyed by endpoint. Sending one that already exists
-    updates its keys and moves it to the current user, so a browser
-    delivers to at most one user.
+    updates keys atomically only for its owner. A foreign conflict is a silent no-op.
 - **`DELETE /api/v1/push/subscription`** takes `{ endpoint }`. It deletes
   that endpoint only if the current user owns it and answers `204`. An
   unknown endpoint, or one owned by another user, answers `404 NOT_FOUND`
@@ -190,8 +191,7 @@ is and how far away, and opens the incident when tapped.
     **Record first, then send** below.
   - **Push off.** When the web app has no push configuration, it sends
     nothing. When the worker has none, the sweep reads nothing.
-  - A report is only pushed in the 15 minutes after it is filed. A later
-    **Still there** does not send it again. A user who saves a location
+  - A report is only pushed in the 15 minutes after it is filed. A user who saves a location
     near it, or turns push on, within those 15 minutes can still get it on
     a later sweep; after that, nobody does.
 
@@ -210,7 +210,7 @@ is and how far away, and opens the incident when tapped.
 | Incident 0.05 mi away, severity `HIGH` | Body `High severity · under 0.1 mi from your saved location` |
 | `PUT` with an `http://` endpoint | `400 VALIDATION_ERROR` |
 | `PUT` with `https://internal.service.local/hook` | `400 VALIDATION_ERROR`; nothing stored |
-| `PUT` an endpoint another user holds | `200`; the endpoint now belongs to the caller |
+| `PUT` an endpoint another user holds | `200`; ownership and keys remain unchanged |
 | `DELETE` an endpoint another user holds | `404 NOT_FOUND`; their subscription is untouched |
 | Permission denied in the browser prompt | Control says notifications are blocked; no request sent |
 | Server without VAPID keys | Control says push isn't set up; health reports `push: { source: "off" }` |
@@ -225,7 +225,7 @@ is and how far away, and opens the incident when tapped.
 | The immediate send throws before recording anyone | `201` already sent; the failure is logged; the sweep sends the push 2–7 min later |
 | The immediate send stops after recording a user's `PENDING` alert | That user's row stays `PENDING` in `/alerts`; the sweep skips them |
 | The same report is passed to `notifyAboutReport` twice | The second run sends nothing and writes nothing |
-| Someone marks the report **Still there** | No second push |
+| A viewer attempts a paused confirmation | No second push |
 | Sweep: a report filed 4 min ago, already sent immediately | Nothing sent or written |
 | Sweep: a report filed 4 min ago whose immediate send never ran, user 0.3 mi away | One push and one `Alert`, worded as above |
 | Sweep: a report filed 1 min ago, not yet sent | Nothing yet: inside the 2-minute grace |
@@ -308,7 +308,7 @@ is and how far away, and opens the incident when tapped.
   timeout per match. Delivery still finishes before the next round is
   scheduled.
 - **The ownership re-check narrows a race; it doesn't close it.** An endpoint
-  moved by `PUT` between that read and the send itself still gets that push.
+  removed between that read and the send itself still gets that push.
   The window is the length of one request. Closing it would mean
   serializing subscription changes with delivery, which this scale doesn't
   need.
@@ -323,10 +323,8 @@ is and how far away, and opens the incident when tapped.
 - **Severity maps by rank** for the alert's color in `/alerts`:
   `CRITICAL → EMERGENCY`, `HIGH → CRITICAL`, `MEDIUM → WARNING`,
   `LOW → INFO`. The notification's text uses the incident's own word.
-- **A browser belongs to the last user who subscribed it.** The endpoint is
-  unique, and `PUT` moves it. Pushes for one account can never reach a
-  browser that another account claimed after it. Signing out does not
-  unsubscribe the browser.
+- Explicit opt-in requests a fresh subscription. Signing out alone does
+  not unsubscribe a device. On a shared device, turn off push before sign-out.
 - **The payload holds no user id or coordinates.** It holds the title, body,
   incident link and tag. It is encrypted for the browser, and the push
   service sees only its size and timing ([ADR-0017](../../adr/0017-web-push-notifications.md)).
@@ -402,8 +400,7 @@ is and how far away, and opens the incident when tapped.
   knows. The payload still holds no user id or coordinates.
 
 ## Out of scope
-- Notifying anyone about a report after it is filed: on **Still there**, on
-  closing or on expiry. No spec.
+- Notifications on closure or expiry.
 - A different radius, quiet hours or rate-limiting for resident reports: the
   ingest rules above apply. No spec.
 - SMS or email delivery, quiet hours, per-category filters, a user-set
@@ -411,8 +408,9 @@ is and how far away, and opens the incident when tapped.
 - Rate-limiting or batching pushes when many incidents arrive in one round:
   no spec.
 - Unsubscribing on sign-out, and the service worker's
-  `pushsubscriptionchange` event (the resync on `/alerts` covers a rotated
-  subscription): no spec.
+  `pushsubscriptionchange` event: no spec. A rotated subscription has an
+  endpoint the server doesn't know, so the next `/alerts` resync gets 404,
+  unsubscribes it and reads off, and the user turns push on again.
 - Saving a location: [user-location](../location/user-location.md).
 - The `/alerts` screen itself: [alert-feed](alert-feed.md).
 - Ingesting incidents: [public-feed-ingestion](../incidents/public-feed-ingestion.md).

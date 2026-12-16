@@ -34,7 +34,7 @@ describe("user location", () => {
     PUT(
       new Request("http://localhost/api/v1/location", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { Origin: "http://localhost:3000", "Content-Type": "application/json" },
         body: typeof body === "string" ? body : JSON.stringify(body),
       })
     );
@@ -50,7 +50,7 @@ describe("user location", () => {
     store.locations.clear();
     store.fail = false;
     authMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: "location-user" } });
+    authMock.mockResolvedValue({ user: { phoneNumber: "+15550000001", id: "location-user" } });
   });
 
   it("requires a session and stores no location when signed out", async () => {

@@ -42,19 +42,18 @@ async function call(url: string, init: RequestInit, timeoutMs: number): Promise<
   return { ok: false, message: body?.error?.message ?? "Something went wrong. Try again." };
 }
 
-/** Answer, or switch answers. `position` is null only for the reporter's own Not there. */
-export function putMark(
-  incidentId: string,
-  answer: MarkAnswer,
-  position: { latitude: number; longitude: number } | null,
-  timeoutMs = MARK_TIMEOUT_MS,
-): Promise<MarkResult> {
+/**
+ * Close the caller's own report with Not there. No position goes with it:
+ * proximity voting is paused, and the server reads the answer alone
+ * (ADR-0026).
+ */
+export function putMark(incidentId: string, answer: MarkAnswer, timeoutMs = MARK_TIMEOUT_MS): Promise<MarkResult> {
   return call(
     `/api/v1/incidents/${encodeURIComponent(incidentId)}/mark`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(position ? { answer, ...position } : { answer }),
+      body: JSON.stringify({ answer }),
     },
     timeoutMs,
   );
