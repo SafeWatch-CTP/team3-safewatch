@@ -24,11 +24,13 @@ async function makeClient(): Promise<PrismaClient> {
   // Dev + prod door: a real server over the wire.
   const { PrismaPg } = await import("@prisma/adapter-pg");
   const { Pool } = await import("pg");
-  const pool = new Pool({
-    connectionString: process.env.DATABASE_URL ?? LOCAL_DEV_URL,
-    max: Number(process.env.PG_POOL_MAX ?? Number(process.env.DATABASE_URL ? 1 : 5)),
-  });
-  return new PrismaClient({ adapter: new PrismaPg(pool) });
+  const { poolOptions } = await import("./pool-options");
+  const { log } = await import("@project/log");
+  const pool = new Pool(poolOptions(process.env, LOCAL_DEV_URL));
+  // The server or the network can close the idle connection; pg drops it and
+  // the next query opens a new one. Logged so a run of these is visible.
+  const onPoolError = (error: Error) => log.warn({ err: error }, "db-idle-connection-error");
+  return new PrismaClient({ adapter: new PrismaPg(pool, { onPoolError, disposeExternalPool: true }) });
 }
 
 // Next.js hot-reloads modules in dev; the global stops us opening a new

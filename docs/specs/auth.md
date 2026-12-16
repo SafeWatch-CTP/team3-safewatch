@@ -15,6 +15,8 @@ Who the current user is, and how every server entry learns it.
 - `currentUserId()` returns the session user's id or throws
   `AuthenticationRequiredError`; protected API handlers return 401.
 - Session data includes the user's id and phone number for access routing.
+  Both come from the user row the adapter loads with the session, so
+  resolving a session costs no query beyond the adapter's own lookup.
 - Auth.js callback endpoints and `/api/health` are public. Profile completion
   and dashboard access are governed by
   [GitHub sign-in and profile completion](auth/github-oauth.md).
