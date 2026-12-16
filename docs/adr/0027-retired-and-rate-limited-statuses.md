@@ -45,8 +45,10 @@ second SOS while one is active conflicts with that SOS; it is not a rate.
 
 ## Consequences
 
-- A client that branches on status has two more cases. Neither changes any
-  route that existed before.
+- A client that branches on status has two more cases, and both arrive on
+  routes it already calls. Registration answered `201` on success and now
+  answers `410` to everyone; filing a community report can now answer `429`.
+  A client of either route must handle the new status.
 - Every new 429 must say its rate in its feature spec and send
   `Retry-After`; a 429 without one is a defect.
 - 413 and 415 are still not in the contract, so an oversized or mistyped

@@ -6,7 +6,7 @@
  */
 import { finished } from "node:stream/promises";
 import busboy from "busboy";
-import { BufferSource, EncodedPacketSink, Input, MP4, WEBM } from "mediabunny";
+import { BufferSource, Input, MP4, WEBM } from "mediabunny";
 import { MAX_AUDIO_BYTES, audioFileName, checkAudioUpload } from "@project/domain";
 
 const OVERHEAD = 64 * 1024;
@@ -14,6 +14,9 @@ const MAX_REQUEST = MAX_AUDIO_BYTES + OVERHEAD;
 const malformed = "Expected one multipart audio file.";
 const oversized = "audio must be at most 10 MB with at most 64 KiB of multipart overhead.";
 
+// Header only: no packet is read. Reading one makes mediabunny build the
+// track's sample table, whose memory follows the counts the file declares
+// rather than its size.
 async function validAudio(bytes: Buffer, mime: string) {
   const expected = mime === "audio/mp4" ? MP4 : WEBM;
   const input = new Input({ source: new BufferSource(bytes), formats: [expected] });
@@ -21,9 +24,8 @@ async function validAudio(bytes: Buffer, mime: string) {
     if (await input.getFormat() !== expected) return false;
     const tracks = await input.getTracks();
     const track = tracks[0];
-    if (tracks.length !== 1 || !track?.isAudioTrack() || !(await track.getCodec())) return false;
-    const packet = await new EncodedPacketSink(track).getFirstPacket();
-    return Boolean(packet?.byteLength);
+    if (tracks.length !== 1 || !track?.isAudioTrack()) return false;
+    return Boolean(await track.getCodec());
   } finally {
     input.dispose();
   }

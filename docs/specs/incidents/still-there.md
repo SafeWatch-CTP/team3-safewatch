@@ -43,8 +43,9 @@ DELETE withdraws only the caller’s own mark and never changes report state.
 |---|---|
 | Reporter sends Not there on their open report, with no position | 200; status `RESOLVED`, one update "Closed by the person who reported it." |
 | Reporter sends Not there on a report that is already closed | 409 `CONFLICT`, nothing written |
-| Another user sends Not there on the report | 403 `NOT_MARKABLE`, nothing written |
-| Anyone, the reporter included, sends Still there | 403 `NOT_MARKABLE`, nothing written |
+| Another user sends Not there on an open community report | 403 `NOT_MARKABLE`, nothing written |
+| Anyone, the reporter included, sends Still there on an open community report | 403 `NOT_MARKABLE`, nothing written |
+| Reporter closes a report whose kept confirmation a fast clock stamped ahead | 200; the closing mark is stamped after that confirmation, so the summary counts it in `notThere` |
 | Any answer on an official incident | 403 `NOT_MARKABLE`, nothing written |
 | A position in the body | Ignored; the outcome is the same as without one |
 | An answer outside the enum | 400 `VALIDATION_ERROR`, nothing written |
@@ -63,6 +64,9 @@ DELETE withdraws only the caller’s own mark and never changes report state.
 
 - A row lock serializes closure. The mark, status and timeline entry commit
   together. No vote extends expiry or changes the last confirmation.
+- The closing mark is stamped strictly after `lastConfirmedAt`, which reports
+  confirmed before the pause still carry. The summary counts a Not there only
+  when it follows the last confirmation, and servers' clocks can disagree.
 - Proximity voting is paused because a browser cannot prove where it is; see
   [ADR-0026](../../adr/0026-proximity-voting-paused.md).
 - **403 for a refused answer, not 404.** A community report is shown to

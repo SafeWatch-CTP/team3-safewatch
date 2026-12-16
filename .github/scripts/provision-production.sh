@@ -157,10 +157,15 @@ APP_ID=$(az containerapp show -n "$APP" -g "$RG" --query id -o tsv)
 CURRENT_AUTH_URL=$(az containerapp show -n "$APP" -g "$RG" \
   --query "properties.template.containers[0].env[?name=='AUTH_URL'].value | [0]" -o tsv)
 if [ -n "${PUBLIC_ORIGIN:-}" ]; then
-  case "$PUBLIC_ORIGIN" in
-    https://?*) AUTH_URL=$PUBLIC_ORIGIN ;;
-    *) echo "PUBLIC_ORIGIN must be an https:// origin, e.g. https://safewatch.example"; exit 1 ;;
-  esac
+  # Parsed as the app parses it (apps/web/app/api/origin.ts): a value it can't
+  # read would refuse every write. A path would also move Auth.js's routes.
+  AUTH_URL=$(node -e '
+    try {
+      const u = new URL(process.argv[1]);
+      if (u.protocol === "https:" && u.hostname && !u.username && !u.password &&
+          u.pathname === "/" && !u.search && !u.hash) process.stdout.write(u.origin);
+    } catch {}' "$PUBLIC_ORIGIN")
+  [ -n "$AUTH_URL" ] || { echo "PUBLIC_ORIGIN must be an https:// origin with no path or credentials, e.g. https://safewatch.example"; exit 1; }
 elif [ -n "$CURRENT_AUTH_URL" ]; then
   AUTH_URL=$CURRENT_AUTH_URL
 else

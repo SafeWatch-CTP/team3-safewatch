@@ -26,7 +26,14 @@ const protectedRoutes = routeFiles.filter((file) => !PUBLIC_ROUTES.includes(file
 // session cookie, whatever site sent it (ADR-0025). Same shape as the identity
 // scan above: the routes that can change something are found by what they
 // export, so a new one cannot arrive unexamined.
-const MUTATING = /export (?:async )?function (?:POST|PUT|PATCH|DELETE)\b/;
+// Every form Next.js accepts: a function, a variable, or a re-export by name.
+const WRITE_METHOD = String.raw`(?:POST|PUT|PATCH|DELETE)\b`;
+const MUTATING = new RegExp(
+  String.raw`export\s+(?:async\s+)?function\s+${WRITE_METHOD}` +
+    String.raw`|export\s+(?:const|let|var)\s+${WRITE_METHOD}` +
+    // An exported name is `NAME` or `local as NAME`, followed by `,` or `}`.
+    String.raw`|export\s*\{(?:[^}]*,)?\s*(?:\w+\s+as\s+)?${WRITE_METHOD}\s*(?:,[^}]*)?\}`,
+);
 
 const writeRoutes = protectedRoutes.filter((file) =>
   MUTATING.test(readFileSync(path.join(API_DIR, file), "utf8")),
@@ -35,6 +42,29 @@ const writeRoutes = protectedRoutes.filter((file) =>
 describe("API write route origins", () => {
   it("scans the write routes it expects to find", () => {
     expect(writeRoutes.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each([
+    "export async function POST(request: Request) {",
+    "export function DELETE() {",
+    "export const PUT = async (request: Request) => Response.json({});",
+    "export let PATCH = handler;",
+    "export { handler as POST };",
+    "export { handler as GET, handler as DELETE };",
+    'export { POST } from "./handlers";',
+  ])("finds a write handler declared as `%s`", (source) => {
+    expect(MUTATING.test(source)).toBe(true);
+  });
+
+  it.each([
+    "export async function GET() {",
+    "export const GET = async () => Response.json({});",
+    "export { handler as GET };",
+    "export { POST as handler };",
+    'export const dynamic = "force-dynamic";',
+    "export const POSTCODE_PATTERN = /\\d{5}/;",
+  ])("passes over `%s`", (source) => {
+    expect(MUTATING.test(source)).toBe(false);
   });
 
   it.each(writeRoutes)("%s proves the request's origin", (file) => {

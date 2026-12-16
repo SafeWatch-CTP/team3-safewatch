@@ -171,9 +171,10 @@ export async function turnOnPush(
   if (permission === "denied") return { state: "denied", message: MESSAGES.denied };
   if (permission !== "granted") return { state: "off", message: MESSAGES.dismissed };
 
+  let manager: BrowserPushManager;
   let subscription: BrowserSubscription;
   try {
-    const manager = await browser!.register();
+    manager = await browser!.register();
     const existing = await manager.getSubscription();
     // An explicit opt-in always starts fresh, even after an account switch.
     // unsubscribe() resolves false when the subscription was already gone,
@@ -187,7 +188,13 @@ export async function turnOnPush(
   }
 
   const saved = await request("PUT", subscriptionBody(subscription), timeoutMs);
-  if (saved.ok) return { state: "on" };
+  if (saved.ok) {
+    // An opt-in in another tab unsubscribes this one first; if its own
+    // subscribe then failed, the browser holds nothing and this one is not on.
+    // A lookup that fails can't tell, so it doesn't overrule the save.
+    const current = await manager.getSubscription().catch(() => subscription);
+    return current ? { state: "on" } : { state: "off", message: MESSAGES.failed };
+  }
   // The server doesn't know this browser, so nothing would arrive: undo.
   await subscription.unsubscribe().catch(() => false);
   return { state: "off", message: saved.message };

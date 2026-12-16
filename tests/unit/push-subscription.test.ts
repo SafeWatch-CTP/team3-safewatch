@@ -118,6 +118,31 @@ describe("push subscription (browser side)", () => {
       expect(subscription!.unsubscribe).toHaveBeenCalled();
     });
 
+    it("reads off when another tab drops the subscription while it is being saved", async () => {
+      const { browser, manager } = fakeBrowser();
+      vi.stubGlobal("fetch", vi.fn(async () => {
+        // The other tab unsubscribes this browser, then its own subscribe fails.
+        manager.getSubscription.mockResolvedValue(null);
+        return Response.json({ endpoint: "https://push.test/browser-1" });
+      }));
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({
+        state: "off",
+        message: "Couldn't turn on push notifications in this browser. Try again.",
+      });
+    });
+
+    it("stays on when the browser can't be asked again after the save", async () => {
+      stubFetch();
+      const { browser, manager } = fakeBrowser();
+      manager.subscribe.mockImplementation(async () => {
+        manager.getSubscription.mockRejectedValue(new Error("InvalidStateError"));
+        return fakeSubscription();
+      });
+
+      await expect(turnOnPush(browser, KEY)).resolves.toEqual({ state: "on" });
+    });
+
     it("replaces a subscription made with another VAPID key", async () => {
       stubFetch();
       const stale = fakeSubscription(OTHER_KEY);

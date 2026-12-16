@@ -51,8 +51,8 @@ function pushToNearbyUsers(incidentId: string) {
     after(async () => {
         try {
             await notifyAboutReport(incidentId);
-        } catch {
-            console.error("incident-report-push-error", { incidentId });
+        } catch (error) {
+            console.error("incident-report-push-error", { incidentId, error: String(error) });
         }
     });
 }

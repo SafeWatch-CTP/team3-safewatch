@@ -32,7 +32,8 @@ carries no position.
 
 - The detail page explains the pause and offers the reporter a close button;
   it asks for no location.
-- Everyone else's answers are refused with `403 NOT_MARKABLE`. Historical
+- Everyone else's answers on an open community report are refused with
+  `403 NOT_MARKABLE`; a closed one answers `409 CONFLICT` first. Historical
   marks stay visible.
 - `DELETE` withdraws only the caller's own mark and never changes the report's
   state.

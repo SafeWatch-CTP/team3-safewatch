@@ -95,9 +95,9 @@ export async function markIncident(
         source: true,
         status: true,
         reporterId: true,
+        lastConfirmedAt: true,
       },
     });
-
 
     // Official incidents are opened and closed by their sources.
     if (incident.source !== USER_REPORT_SOURCE) return { ok: false, reason: "NOT_MARKABLE" } as const;
@@ -108,7 +108,13 @@ export async function markIncident(
       return { ok: false, reason: "NOT_MARKABLE" } as const;
     }
 
-    const now = clock();
+    // Strictly after a confirmation kept from before the pause, even one a
+    // fast clock stamped ahead of this one: the summary counts a Not there
+    // only when it comes after the last confirmation.
+    const confirmed = incident.lastConfirmedAt;
+    let now = clock();
+    if (confirmed && now <= confirmed) now = new Date(confirmed.getTime() + 1);
+
     await tx.incidentMark.upsert({
       where: { incidentId_userId: { incidentId, userId } },
       create: { incidentId, userId, answer: input.answer, answeredAt: now },

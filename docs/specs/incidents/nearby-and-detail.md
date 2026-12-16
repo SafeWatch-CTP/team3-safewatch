@@ -39,7 +39,9 @@ have the shape `{ error: { code, message } }`.
 **Detail — `GET /api/v1/incidents/[id]`**
 - The id is validated with `GetIncidentByIdSchema` and must be a cuid.
 - Success returns `200` with the incident, its timeline `updates` and the
-  `alerts` about it that reached the current user. Alerts are per-user
+  `alerts` about it that have a delivery log for the current user, whatever
+  that log's status. A `PENDING` or `FAILED` log counts, so an alert in the
+  list has not necessarily reached the user. Alerts are per-user
   records (a nearby push carries that user's distance from the incident), so
   another user's alerts are never included.
 - A well-formed id that matches no incident returns `404` with code

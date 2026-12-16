@@ -123,6 +123,19 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
     expect(updates.map((u: any) => u.message)).toEqual(["Closed by the person who reported it."]);
   });
 
+  it("counts the closing answer after a confirmation stamped by a clock running ahead", async () => {
+    // A Still there kept from before the pause, stamped a minute in the future.
+    const confirmed = new Date(Date.now() + 60_000);
+    const incident = await residentReport({ lastConfirmedAt: confirmed });
+
+    const response = await answerAs("reporter", incident.id, "NOT_THERE", null);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "RESOLVED", notThere: 1, yourAnswer: "NOT_THERE" });
+    const [mark] = await marksOf(incident.id);
+    expect(mark.answeredAt.getTime()).toBeGreaterThan(confirmed.getTime());
+  });
+
   it("refuses an answer on an official incident", async () => {
     const incident = await residentReport({ source: "NWS", reporterId: null, ttlExpiresAt: null });
 

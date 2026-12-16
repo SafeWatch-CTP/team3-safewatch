@@ -16,6 +16,36 @@ const { gateway } = vi.hoisted(() => ({
 }));
 vi.mock("../../packages/services/src/transcribe", () => ({ transcribeAudio: gateway }));
 
+// The MP4 fixture with its stsz box swapped for an stz2 box that declares
+// `count` 4-bit sample sizes, all zero; the boxes above it are resized to fit.
+// The header stays valid. Building its sample table costs memory in
+// proportion to `count`, not to the file's size.
+function sampleTableBomb(count: number): Uint8Array<ArrayBuffer> {
+  const fixture = readFileSync(new URL("../fixtures/silence.mp4", import.meta.url));
+  const parents = new Set(["moov", "trak", "mdia", "minf", "stbl"]);
+  const rewrite = (start: number, end: number): Buffer[] => {
+    const boxes: Buffer[] = [];
+    for (let at = start; at < end; ) {
+      const size = fixture.readUInt32BE(at);
+      const type = fixture.toString("latin1", at + 4, at + 8);
+      let box = Buffer.from(fixture.subarray(at, at + size));
+      if (type === "stsz") {
+        box = Buffer.alloc(20 + Math.ceil(count / 2));
+        box.write("stz2", 4, "latin1");
+        box.writeUInt8(4, 15); // field size in bits, after version, flags and 3 reserved bytes
+        box.writeUInt32BE(count, 16);
+      } else if (parents.has(type)) {
+        box = Buffer.concat([box.subarray(0, 8), ...rewrite(at + 8, at + size)]);
+      }
+      box.writeUInt32BE(box.length, 0);
+      boxes.push(box);
+      at += size;
+    }
+    return boxes;
+  };
+  return new Uint8Array(Buffer.concat(rewrite(0, fixture.length)));
+}
+
 // POST /api/v1/transcribe: docs/specs/incidents/voice-transcription.md
 describe("voice note transcription route", () => {
   let POST: any;
@@ -103,6 +133,16 @@ describe("voice note transcription route", () => {
 
     expect(response.status).toBe(200);
     expect(request.bodyUsed).toBe(true);
+  });
+
+  it("reads an MP4's header and never its sample table", async () => {
+    // Two million declared samples in 1 MiB; at 10 MiB, building this table
+    // took half a gigabyte of heap. Every sample is empty, so reading even the
+    // first packet would refuse the file; reading only the header passes it on.
+    const bomb = new File([sampleTableBomb(2 * 1024 * 1024)], "bomb.mp4", { type: "audio/mp4" });
+
+    expect((await call(bomb)).status).toBe(200);
+    expect(gateway).toHaveBeenCalledTimes(1);
   });
 
   it("forwards WebM with a fixed safe name", async () => {

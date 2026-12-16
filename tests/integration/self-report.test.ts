@@ -270,7 +270,11 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
         expect(response.status).toBe(201);
 
         await expect(scheduled[0]()).resolves.toBeUndefined();
-        expect(logged).toHaveBeenCalledWith("incident-report-push-error", expect.anything());
+        // The cause rides along; without it the log says only that something failed.
+        expect(logged).toHaveBeenCalledWith("incident-report-push-error", {
+          incidentId: expect.any(String),
+          error: "Error: push service unreachable",
+        });
         expect(await prisma.incident.count()).toBe(1);
       } finally {
         logged.mockRestore();
