@@ -82,6 +82,15 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   `.env.example` documents every variable; readiness and liveness probes
   point at /api/health.
 - `PG_POOL_MAX=1` in production — a B1ms or shared Postgres has few connections to spare.
+- The pool keeps an idle connection open for 2 minutes. That is longer than
+  the map's 15-second poll, so a refresh reuses the open connection instead
+  of paying a new TLS handshake (pg's 10-second default reconnected on every
+  poll). It is shorter than the roughly 4 minutes after which Azure's outbound
+  NAT drops an idle flow without telling either end. An idle connection the
+  server or network closes is logged as `db-idle-connection-error`, and the
+  next query opens a new one. An explicit `$disconnect()` closes the pool, so
+  the one-shot worker execution and seed command exit instead of waiting for
+  the idle timeout.
 
 ## Error states
 

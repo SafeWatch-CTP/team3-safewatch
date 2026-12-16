@@ -47,6 +47,27 @@ describe("Session validation", () => {
     await expect(currentUserId()).resolves.toBe(user.id);
   });
 
+  it("carries the owner's phone number on the session", async () => {
+    await giveTicket("phone-ticket", new Date("2030-01-01"));
+    const { auth } = await import("../../packages/auth/src/auth");
+
+    const session = await auth();
+
+    expect(session?.user.phoneNumber).toBe("+15550000123");
+  });
+
+  it("reads the phone number from the row the adapter loaded, not with another query", async () => {
+    // No such user in the database: a callback that looked the number up
+    // again would find nothing and return null.
+    const { authConfig } = await import("../../packages/auth/src/auth");
+    const user = { id: "not-in-db", email: "x@example.com", emailVerified: null, phoneNumber: "+15550000777" };
+    const session = { user: { id: "", phoneNumber: null }, expires: "2030-01-01T00:00:00.000Z" };
+
+    const result = await authConfig.callbacks!.session!({ session, user } as never);
+
+    expect(result.user).toMatchObject({ id: "not-in-db", phoneNumber: "+15550000777" });
+  });
+
   it("refuses a forged ticket", async () => {
     request.cookie = "authjs.session-token=never-issued";
     await expect(currentUserId()).rejects.toBeInstanceOf(AuthenticationRequiredError);

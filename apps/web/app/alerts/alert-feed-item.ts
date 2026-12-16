@@ -38,4 +38,10 @@ export type AlertFeedItem = {
     type: AlertType;
     /** ISO 8601. When this alert reached the user — AlertLog.sentAt. */
     receivedAt: string;
+    /** ISO 8601 once the user marked it read, else null. */
+    readAt: string | null;
+    /** ISO 8601 once the user cleared it out of the feed, else null. */
+    dismissedAt: string | null;
+    /** How far the user was from the incident, in metres. Null for an SOS. */
+    distanceMeters: number | null;
 };

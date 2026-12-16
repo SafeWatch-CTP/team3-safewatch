@@ -22,10 +22,20 @@ export function AlertsFeedSkeleton() {
             <p role="status" className="sr-only">
                 Loading your alerts…
             </p>
-            <div aria-hidden="true" className="space-y-3">
-                <div className="h-10 w-full animate-pulse rounded-full bg-surface" />
-                <div className="h-24 animate-pulse rounded-2xl bg-surface" />
-                <div className="h-24 animate-pulse rounded-2xl bg-surface" />
+            {/* The card's own chrome, so the head doesn't jump into place when
+                the feed arrives: a head bar, then two rows at row height. */}
+            <div aria-hidden="true">
+                <div className="flex items-center justify-between gap-6 border-b border-border px-4 py-5 sm:px-6">
+                    <div className="w-full max-w-56 space-y-2">
+                        <div className="h-7 animate-pulse rounded-lg bg-tint" />
+                        <div className="h-4 w-2/3 animate-pulse rounded bg-tint" />
+                    </div>
+                    <div className="h-13 w-48 shrink-0 animate-pulse rounded-full bg-tint" />
+                </div>
+                <div className="divide-y divide-border">
+                    <div className="h-[132px] animate-pulse bg-tint/40" />
+                    <div className="h-[132px] animate-pulse bg-tint/40" />
+                </div>
             </div>
         </div>
     );

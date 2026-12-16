@@ -131,6 +131,25 @@ export interface AlertFeedEntry {
   type: AlertFeedType;
   /** ISO 8601, AlertLog.sentAt. */
   receivedAt: string;
+  /** ISO 8601 once the user has marked it read, else null. */
+  readAt: string | null;
+  /** ISO 8601 once the user has cleared it out of the feed, else null. */
+  dismissedAt: string | null;
+  /** How far the user was from the incident, in metres. Null for an SOS. */
+  distanceMeters: number | null;
+}
+
+/**
+ * Where an alert sits in the user's feed. Derived, never stored: a row is
+ * dismissed, or read, or still in the inbox, in that order of precedence,
+ * so dismissing something already read does not need both to be undone.
+ */
+export type AlertState = "inbox" | "read" | "dismissed";
+
+export function alertState(entry: Pick<AlertFeedEntry, "readAt" | "dismissedAt">): AlertState {
+  if (entry.dismissedAt) return "dismissed";
+  if (entry.readAt) return "read";
+  return "inbox";
 }
 
 /**
@@ -147,13 +166,16 @@ export async function listAlertFeed(userId: string, now: Date): Promise<AlertFee
     select: {
       id: true,
       sentAt: true,
+      readAt: true,
+      dismissedAt: true,
+      distanceMeters: true,
       alert: {
         select: { title: true, body: true, severity: true, incident: { select: { category: true } } },
       },
     },
   });
 
-  return logs.map(({ id, sentAt, alert }) => {
+  return logs.map(({ id, sentAt, readAt, dismissedAt, distanceMeters, alert }) => {
     const category = alert.incident?.category;
     return {
       id,
@@ -163,6 +185,37 @@ export async function listAlertFeed(userId: string, now: Date): Promise<AlertFee
       // No incident behind it means the user raised it.
       type: category === undefined ? "SOS" : category === "UNCATEGORIZED" ? "OTHER" : category,
       receivedAt: sentAt.toISOString(),
+      readAt: readAt?.toISOString() ?? null,
+      dismissedAt: dismissedAt?.toISOString() ?? null,
+      distanceMeters,
     };
   });
+}
+
+/**
+ * Move one of the user's own alerts between inbox, read and dismissed.
+ * Returns the row's new state, or null when no AlertLog with that id belongs
+ * to this user — the caller answers 404 either way, so a probe cannot tell a
+ * missing alert from someone else's. docs/specs/alerts/alert-feed.md
+ *
+ * Writing a state the row already holds succeeds and changes nothing but the
+ * timestamp, so a double tap or a retried request is not an error.
+ */
+export async function setAlertState(
+  userId: string,
+  logId: string,
+  state: AlertState
+): Promise<AlertState | null> {
+  const now = new Date();
+  const data =
+    state === "dismissed"
+      ? { dismissedAt: now }
+      : state === "read"
+        ? { readAt: now, dismissedAt: null }
+        : { readAt: null, dismissedAt: null };
+
+  // updateMany, not update: it takes the userId in the same WHERE, so a log
+  // belonging to someone else matches nothing and is never written.
+  const { count } = await prisma.alertLog.updateMany({ where: { id: logId, userId }, data });
+  return count === 0 ? null : state;
 }

@@ -67,6 +67,18 @@
   --color-alert-warning: #ffd98e;
   --color-alert-info: #8ecbff;
 
+  /* The same four hues at text depth, for the severity dot and the word
+     beside it on a white row. Not a fifth and sixth hue: a pale fill and its
+     ink are one color at two depths, the way `rel-tint` and `rel-deep` are.
+     Each clears 4.5:1 on `surface`, which the pale set above cannot (the
+     rose is 2.0:1), and each matches the severity pin on the incident map
+     (SEVERITY_PIN in _components/incident-map-model.ts) so one event is the
+     same color wherever it is drawn. */
+  --color-alert-emergency-ink: #be123c;
+  --color-alert-critical-ink: #c2410c;
+  --color-alert-warning-ink: #a16207;
+  --color-alert-info-ink: #1d4ed8;
+
   --container-phone: 393px;
   --animate-sheet-up: sheet-up 0.25s ease-out;
   /* The voice recorder's exit, slightly quicker than its entrance: leaving

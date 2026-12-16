@@ -279,7 +279,15 @@ async function deliver(
       audience: TargetAudience.GEOFENCED_ZONE,
       incidentId: incident.id,
       logs: {
-        create: { userId: match.userId, channel: DeliveryChannel.PUSH, status: DeliveryStatus.PENDING },
+        // The distance is this recipient's, recorded here because it cannot be
+        // recovered later: the user's saved location moves, the incident's
+        // does not. The feed prints it as "1.4 mi away".
+        create: {
+          userId: match.userId,
+          channel: DeliveryChannel.PUSH,
+          status: DeliveryStatus.PENDING,
+          distanceMeters: Math.round(match.distanceMeters),
+        },
       },
     },
     select: { logs: { select: { id: true } } },

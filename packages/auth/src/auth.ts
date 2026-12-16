@@ -34,14 +34,12 @@ export const authConfig: NextAuthConfig = {
     }),
   ],
   callbacks: {
-    session: async ({ session, user }) => {
+    // `user` is the full User row the adapter loads with the session on every
+    // request, so the phone number is read from it, not with another query.
+    session: ({ session, user }) => {
       if (session.user) {
         session.user.id = user.id;
-        const currentUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { phoneNumber: true },
-        });
-        session.user.phoneNumber = currentUser?.phoneNumber ?? null;
+        session.user.phoneNumber = user.phoneNumber ?? null;
       }
       return session;
     },
