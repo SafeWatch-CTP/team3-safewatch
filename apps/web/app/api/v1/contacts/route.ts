@@ -1,4 +1,3 @@
-import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * EMERGENCY CONTACT ROUTE - ALL CONTACTS
  * Endpoint: /api/v1/contacts
@@ -24,6 +23,7 @@ import { trustedWrite, forbiddenOrigin } from "../../origin";
  * Updating or deleting ONE contact lives in /api/v1/contacts/:id
  */
 
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { createEmergencyContact, CreateEmergencyContactSchema, listEmergencyContacts } from "@project/domain";
 import { log } from "@project/log";

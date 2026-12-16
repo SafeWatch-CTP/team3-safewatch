@@ -1,4 +1,3 @@
-import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import {
   NoEmergencyContactsError,
@@ -7,6 +6,7 @@ import {
   triggerSosAlertSchema,
 } from "@project/domain";
 import { enqueueSosTriggered } from "@project/services";
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 
 export const dynamic = "force-dynamic";
 

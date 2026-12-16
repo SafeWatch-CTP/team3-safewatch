@@ -1,4 +1,3 @@
-import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * VOICE NOTE TRANSCRIPTION
  * Endpoint: /api/v1/transcribe
@@ -12,6 +11,7 @@ import { trustedWrite, forbiddenOrigin } from "../../origin";
  * from the request, passed to the gateway, and dropped.
  * Spec: docs/specs/incidents/voice-transcription.md
  */
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { readAudio } from "./upload";
 import { transcribeAudio } from "@project/services";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     if (error instanceof AuthenticationRequiredError) {
       return errorResponse(401, "UNAUTHORIZED", "Authentication is required.");
     }
-    console.error("transcribe-error");
+    console.error("transcribe-error", error);
     return errorResponse(500, "INTERNAL_ERROR", "Something went wrong.");
   }
 }

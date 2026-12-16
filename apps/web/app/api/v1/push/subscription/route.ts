@@ -1,19 +1,18 @@
-import { trustedWrite, forbiddenOrigin } from "../../../origin";
 /**
  * PUSH SUBSCRIPTION ROUTE
  * Endpoint: /api/v1/push/subscription
  *
  * PUT    — stores this browser's Web Push subscription for the current user.
- *          Only owners can refresh existing keys. The
- *          endpoint must be on a known browser push service (400 otherwise).
- *          200 { endpoint }.
+ *          An owner may refresh its keys; another account gets 404 and has to
+ *          subscribe afresh. The endpoint must be on a known browser push
+ *          service (400 otherwise). 200 { endpoint }.
  * DELETE — removes the endpoint if the current user owns it. 204; unknown or
  *          another user's endpoint is 404.
  *
  * The user comes from currentUserId(), never from the body.
  * Spec: docs/specs/alerts/nearby-incident-push.md
  */
-
+import { trustedWrite, forbiddenOrigin } from "../../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import {
   pushSubscriptionSchema,

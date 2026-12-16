@@ -40,7 +40,7 @@ export function StillThereButtons({
     setMessage("");
     setSummary(optimisticSummary(previous, "NOT_THERE", new Date().toISOString()));
     try {
-      const result = await putMark(incidentId, "NOT_THERE", null);
+      const result = await putMark(incidentId, "NOT_THERE");
       if (!result.ok) {
         setSummary(previous);
         setMessage(result.message);

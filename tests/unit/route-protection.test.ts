@@ -22,6 +22,31 @@ const routeFiles = readdirSync(API_DIR, { recursive: true })
 
 const protectedRoutes = routeFiles.filter((file) => !PUBLIC_ROUTES.includes(file));
 
+// A write route that skips the origin check accepts anything that carries the
+// session cookie, whatever site sent it (ADR-0025). Same shape as the identity
+// scan above: the routes that can change something are found by what they
+// export, so a new one cannot arrive unexamined.
+const MUTATING = /export (?:async )?function (?:POST|PUT|PATCH|DELETE)\b/;
+
+const writeRoutes = protectedRoutes.filter((file) =>
+  MUTATING.test(readFileSync(path.join(API_DIR, file), "utf8")),
+);
+
+describe("API write route origins", () => {
+  it("scans the write routes it expects to find", () => {
+    expect(writeRoutes.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each(writeRoutes)("%s proves the request's origin", (file) => {
+    const source = readFileSync(path.join(API_DIR, file), "utf8");
+
+    expect(
+      source,
+      `${file} changes something and must call trustedWrite() — see docs/adr/0025-writes-prove-their-origin.md`,
+    ).toContain("trustedWrite(");
+  });
+});
+
 describe("API route protection", () => {
   it("scans the route files it expects to find", () => {
     expect(routeFiles).toEqual(expect.arrayContaining(PUBLIC_ROUTES));

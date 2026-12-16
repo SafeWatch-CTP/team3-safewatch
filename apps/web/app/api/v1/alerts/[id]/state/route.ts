@@ -9,6 +9,7 @@
  * Errors, always { error: { code, message } }:
  *   400 VALIDATION_ERROR malformed id or body
  *   401 UNAUTHORIZED     no session
+ *   403 FORBIDDEN        the request did not come from this app's origin
  *   404 NOT_FOUND        no alert of this user's has that id
  *   500 INTERNAL_ERROR   anything else
  *
@@ -17,6 +18,7 @@
  * nothing and answers 404: a probe cannot tell a missing alert from one it is
  * not allowed to touch.
  */
+import { trustedWrite, forbiddenOrigin } from "../../../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { AlertLogIdSchema, AlertStateSchema, setAlertState } from "@project/domain";
 
@@ -30,6 +32,7 @@ const error = (status: number, code: string, message: string) =>
 export async function PUT(request: Request, { params }: Params) {
   try {
     const userId = await currentUserId();
+    if (!trustedWrite(request)) return forbiddenOrigin();
 
     const id = AlertLogIdSchema.safeParse(await params);
     if (!id.success) return error(400, "VALIDATION_ERROR", "Invalid alert id.");

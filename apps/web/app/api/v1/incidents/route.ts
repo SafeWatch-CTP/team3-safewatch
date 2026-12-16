@@ -1,4 +1,3 @@
-import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * INCIDENT ROUTE - SELF REPORT
  * Endpoint: /api/v1/incidents
@@ -33,6 +32,7 @@ import { trustedWrite, forbiddenOrigin } from "../../origin";
  *   - 401 signed out | 500 a failed read, in the one error shape.
  *   - See docs/specs/incidents/incident-map.md, "Refresh".
  */
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { createSelfReport, CreateSelfReportSchema, listMapIncidents } from "@project/domain";
 import { notifyAboutReport } from "@project/nearby-push";
@@ -106,14 +106,13 @@ export async function POST(request: Request) {
         pushToNearbyUsers(incident.id);
         return Response.json(incident, { status: 201 });
     } catch (error) {
-
         if (error instanceof AuthenticationRequiredError) {
             return Response.json(
                 { error: { code: "UNAUTHORIZED", message: "Authentication is required." } },
                 { status: 401 }
             );
         }
-
+        console.error("incident-self-report-error", error);
         return Response.json(
             { error: { code: "INTERNAL_ERROR", message: "Something went wrong." } },
             { status: 500 }

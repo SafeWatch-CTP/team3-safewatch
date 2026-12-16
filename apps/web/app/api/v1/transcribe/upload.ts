@@ -56,7 +56,6 @@ async function readBody(body: ReadableStream<Uint8Array>) {
 export async function readAudio(request: Request): Promise<File | string> {
   const type = request.headers.get("content-type") ?? "";
   if (!request.body || !/^multipart\/form-data\s*;/i.test(type)) return malformed;
-  if (Number(request.headers.get("content-length")) > MAX_REQUEST) return oversized;
 
   let size = 0;
   let mime = "";

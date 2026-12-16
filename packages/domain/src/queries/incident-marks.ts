@@ -2,7 +2,7 @@ import { prisma, IncidentStatus, MarkAnswer, type PrismaClient } from "@project/
 import type { MarkIncidentInput } from "../zod_schemas/incidents";
 import { USER_REPORT_SOURCE } from "./incidents";
 
-/** A resident report expires this long after it was filed or last confirmed. */
+/** A resident report expires this long after it was filed; nothing extends it. */
 export const REPORT_TTL_MS = 2 * 60 * 60 * 1000;
 
 export const REPORTER_CLOSED_MESSAGE = "Closed by the person who reported it.";
@@ -13,7 +13,7 @@ export type MarkSummary = {
   status: IncidentStatus;
   /** Current Still there answers. */
   stillThere: number;
-  /** Not there answers given after the last Still there: the ones that count toward closing. */
+  /** Not there answers given after the last Still there. Nothing adds one now: voting is paused. */
   notThere: number;
   lastConfirmedAt: Date | null;
   /** The viewer's own current answer. */
@@ -132,7 +132,7 @@ export async function unmarkIncident(userId: string, incidentId: string): Promis
     const exists = await tx.incident.findUnique({ where: { id: incidentId }, select: { id: true } });
     if (!exists) return null;
 
-    // lastConfirmedAt and ttlExpiresAt stay: the confirmation did happen.
+    // Only the answer goes: the report's state and expiry never moved because of it.
     await tx.incidentMark.deleteMany({ where: { incidentId, userId } });
     return getMarkSummary(incidentId, userId, tx);
   });

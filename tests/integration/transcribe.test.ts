@@ -89,6 +89,22 @@ describe("voice note transcription route", () => {
     expect(gateway).not.toHaveBeenCalled();
   });
 
+  it("ignores a declared length above the cap and reads what arrives", async () => {
+    // Answering from the header alone would leave the body unread, which is
+    // what throws inside the server; the answer comes from the bytes.
+    const form = new FormData();
+    form.append("audio", note());
+    const request = new Request("http://localhost/", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000", "content-length": String(11 * 1024 * 1024) },
+      body: form,
+    });
+    const response = await POST(request);
+
+    expect(response.status).toBe(200);
+    expect(request.bodyUsed).toBe(true);
+  });
+
   it("forwards WebM with a fixed safe name", async () => {
     const response = await call(note());
     expect(response.status).toBe(200);

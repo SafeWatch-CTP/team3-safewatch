@@ -1,4 +1,3 @@
-import { trustedWrite, forbiddenOrigin } from "../../origin";
 /**
  * USER LOCATION ROUTE
  * Endpoint: /api/v1/location
@@ -13,6 +12,7 @@ import { trustedWrite, forbiddenOrigin } from "../../origin";
  * Spec: docs/specs/location/user-location.md
  */
 
+import { trustedWrite, forbiddenOrigin } from "../../origin";
 import { AuthenticationRequiredError, currentUserId } from "@project/auth";
 import { saveUserLocation, updateLocationSchema } from "@project/domain";
 

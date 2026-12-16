@@ -144,23 +144,33 @@ describe("PUT/DELETE /api/v1/incidents/[id]/mark", () => {
   });
 
 
-  const malformed: { why: string; body: unknown }[] = [
-    { why: "an answer outside the enum", body: { answer: "MAYBE", ...NEAR } },
-    { why: "a latitude past the pole", body: { answer: "STILL_THERE", latitude: 91, longitude: -74 } },
-    { why: "half a position", body: { answer: "STILL_THERE", latitude: 40.7 } },
-  ];
-  for (const { why, body } of malformed) {
-    it(`rejects ${why} with 400 and writes nothing`, async () => {
-      const incident = await residentReport();
-      as("u1");
+  it("rejects an answer outside the enum with 400 and writes nothing", async () => {
+    const incident = await residentReport();
+    as("u1");
 
-      const response = await put(incident.id, body);
+    const response = await put(incident.id, { answer: "MAYBE" });
 
-      expect(response.status).toBe(400);
-      expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
-      expect(await marksOf(incident.id)).toHaveLength(0);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
+    expect(await marksOf(incident.id)).toHaveLength(0);
+  });
+
+  it("ignores a position in the body", async () => {
+    // Proximity voting is paused (ADR-0026): the body carries the answer and
+    // nothing else. A client that still sends a position is answered the same
+    // way, and the position reaches neither the row nor the mark.
+    const incident = await residentReport();
+    as("reporter");
+
+    const response = await put(incident.id, {
+      answer: "NOT_THERE",
+      latitude: 41.5,
+      longitude: -74.5,
     });
-  }
+
+    expect(response.status).toBe(200);
+    expect(await reload(incident.id)).toMatchObject(SPOT);
+  });
 
   it("returns 401 with no session, and writes nothing", async () => {
     const incident = await residentReport();

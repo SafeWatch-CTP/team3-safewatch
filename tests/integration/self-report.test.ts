@@ -307,6 +307,8 @@ describe("POST /api/v1/incidents — a signed-in user reports an incident", () =
       expect(await response.json()).toEqual({
         error: { code: "INTERNAL_ERROR", message: "Something went wrong." },
       });
+      // Kept for us, never for the caller: the log is the only trace.
+      expect(logged).toHaveBeenCalledWith("incident-self-report-error", expect.any(Error));
     } finally {
       broken.mockRestore();
       logged.mockRestore();
