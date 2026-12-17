@@ -2,6 +2,8 @@ import { z } from "zod";
 
 // Profile completion and its date-of-birth question: docs/specs/auth/github-oauth.md.
 // No message here names an age: the question is a neutral screen.
+// Imports nothing but zod: the /signup form reuses BirthDateSchema in the
+// browser, so client and server judge a date the same way.
 
 const MINIMUM_AGE = 13;
 const EARLIEST_BIRTH_DATE = "1900-01-01";
@@ -14,11 +16,17 @@ function utcToday(now: Date): string {
 }
 
 // A real calendar date in YYYY-MM-DD, not in the future, not before 1900.
-// YYYY-MM-DD strings compare correctly as strings.
-const BirthDateSchema = z
+// YYYY-MM-DD strings compare correctly as strings. Empty is "required", alone:
+// the pipe stops there, so no range message follows it.
+export const BirthDateSchema = z
     .string({ required_error: BIRTH_DATE_REQUIRED, invalid_type_error: BIRTH_DATE_RANGE })
-    .date(BIRTH_DATE_RANGE)
-    .refine((date) => date >= EARLIEST_BIRTH_DATE && date <= utcToday(new Date()), BIRTH_DATE_RANGE);
+    .min(1, BIRTH_DATE_REQUIRED)
+    .pipe(
+        z
+            .string()
+            .date(BIRTH_DATE_RANGE)
+            .refine((date) => date >= EARLIEST_BIRTH_DATE && date <= utcToday(new Date()), BIRTH_DATE_RANGE),
+    );
 
 export const CompleteUserProfileSchema = z.object({
     name: z.string().trim().min(1, "Name is required").max(100, "Name is too long"),

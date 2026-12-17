@@ -54,8 +54,17 @@ model Alert {
     incidentId String? //Connects feed alerts to a specific live safety incident (1 Incident: Many Alerts)
     incident Incident? @relation(fields: [incidentId], references: [id], onDelete: Cascade)
 
+    //Who sent an SOS. Its delivery logs vanish with the contacts they went to,
+    //so they can't be what ties an SOS, coordinates and all, to its sender:
+    //deleting the user deletes the SOS. Null on area alerts, and on an SOS the
+    //previous revision wrote while this one deployed (docs/specs/alerts/trigger-sos.md).
+    senderId String?
+    sender User? @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
+
+    @@index([senderId])
 }
 
 //Tracks the individual delivery status and lifecycle for a specific user

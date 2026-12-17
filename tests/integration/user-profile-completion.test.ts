@@ -1,9 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { authMock, removeUserLocation, removeIncident } = vi.hoisted(() => ({
+const { authMock, removeGeoEntry } = vi.hoisted(() => ({
   authMock: vi.fn(),
-  removeUserLocation: vi.fn(),
-  removeIncident: vi.fn(),
+  removeGeoEntry: vi.fn(),
 }));
 
 // Old enough on any date the suite runs.
@@ -13,7 +12,7 @@ vi.mock("../../packages/auth/src/auth", () => ({
   auth: authMock,
 }));
 
-vi.mock("../../packages/redis/src/index.ts", () => ({ removeUserLocation, removeIncident }));
+vi.mock("../../packages/redis/src/index.ts", () => ({ removeGeoEntry }));
 
 describe("user profile completion", () => {
   let prisma: any;
@@ -210,9 +209,10 @@ describe("user profile completion", () => {
       // It has every kind of row the deletion owns, and other users have rows
       // that sit beside them and must survive.
       beforeEach(async () => {
-        removeUserLocation.mockReset().mockResolvedValue(1);
-        removeIncident.mockReset().mockResolvedValue(1);
-        // Alerts and incidents outlive the users the outer beforeEach deletes.
+        removeGeoEntry.mockReset().mockResolvedValue(1);
+        // Alerts, incidents and cleanup rows outlive the users the outer
+        // beforeEach deletes.
+        await prisma.geoCleanup.deleteMany();
         await prisma.alert.deleteMany();
         await prisma.incident.deleteMany();
 
@@ -276,14 +276,19 @@ describe("user profile completion", () => {
         expect(await prisma.incident.findUnique({ where: { id: "official" } })).not.toBeNull();
         expect(await prisma.emergencyContact.count({ where: { userId: "other-profile-user" } })).toBe(1);
 
-        expect(removeUserLocation).toHaveBeenCalledWith("profile-user");
-        expect(removeIncident).toHaveBeenCalledWith("its-report");
-        expect(removeIncident).toHaveBeenCalledTimes(1);
+        // A deleted report takes other users' answers on it with it.
+        expect(await prisma.incidentMark.count({ where: { incidentId: "its-report" } })).toBe(0);
+        expect(await prisma.incidentMark.count({ where: { userId: "other-profile-user" } })).toBe(0);
+
+        expect(removeGeoEntry).toHaveBeenCalledWith("USER_LOCATION", "profile-user");
+        expect(removeGeoEntry).toHaveBeenCalledWith("INCIDENT", "its-report");
+        expect(removeGeoEntry).toHaveBeenCalledTimes(2);
+        // Every removal Redis confirmed: nothing is left for the worker.
+        expect(await prisma.geoCleanup.count()).toBe(0);
       });
 
       it("still deletes the account and marks the browser when Redis is down", async () => {
-        removeUserLocation.mockRejectedValue(new Error("redis down"));
-        removeIncident.mockRejectedValue(new Error("redis down"));
+        removeGeoEntry.mockRejectedValue(new Error("redis down"));
 
         const response = await answer("2013-12-17");
 
@@ -291,6 +296,31 @@ describe("user profile completion", () => {
         expect(response.headers.get("set-cookie")).toMatch(/^safewatch-age-block=1;/);
         expect(await profileUser()).toBeNull();
         expect(await prisma.incident.findUnique({ where: { id: "its-report" } })).toBeNull();
+
+        // Every removal stays recorded, for the worker to retry.
+        const left = await prisma.geoCleanup.findMany({ orderBy: { kind: "asc" }, select: { kind: true, member: true, attempts: true } });
+        expect(left).toEqual([
+          { kind: "USER_LOCATION", member: "profile-user", attempts: 1 },
+          { kind: "INCIDENT", member: "its-report", attempts: 1 },
+        ]);
+      });
+
+      it("deletes an SOS whose contact was deleted before the answer", async () => {
+        const { triggerSosAlert } = await import("../../packages/domain/src/queries/alerts");
+        const { deleteEmergencyContact } = await import("../../packages/domain/src/queries/contacts");
+        // The fixture's SOS is active, and one SOS at a time is the rule.
+        await prisma.alert.delete({ where: { id: "its-sos" } });
+        const sos = await triggerSosAlert("profile-user", { latitude: 40.7, longitude: -74 });
+        const contact = await prisma.emergencyContact.findFirstOrThrow({ where: { userId: "profile-user" } });
+        await deleteEmergencyContact("profile-user", contact.id);
+        // Its delivery log went with the contact: nothing but the sender ties it to the account.
+        expect(await prisma.alertLog.count({ where: { alertId: sos.id } })).toBe(0);
+
+        const response = await answer("2013-12-17");
+
+        expect(response.status).toBe(403);
+        expect(await prisma.alert.findUnique({ where: { id: sos.id } })).toBeNull();
+        expect(await prisma.alert.findUnique({ where: { id: "other-sos" } })).not.toBeNull();
       });
     });
 

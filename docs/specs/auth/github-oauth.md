@@ -68,10 +68,18 @@ contacts and voice notes, and it keeps no account for anyone under 13.
   the account is deleted before the response is sent: the user row, its GitHub
   account link and every session (so it is signed out on every device), its
   profile, emergency contacts, push subscriptions, alert-feed rows and Still
-  there / Not there answers, the SOS alerts it sent, and the community reports
-  it filed. The database rows go in one transaction. Its live location and its
-  reports' map entries are then removed from Redis; a failure there is logged
-  and does not undo the deletion.
+  there / Not there answers, the SOS alerts it sent (including any whose
+  contacts it has since deleted), and the community reports it filed.
+- A deleted report takes with it what hangs off it, whoever wrote it: other
+  users' Still there / Not there answers on it, its timeline updates, and the
+  area alerts raised from it with their feed rows. Nothing else of another
+  user's is touched.
+- The database rows go in one transaction, which also records the Redis
+  entries to remove: the account's live location and its reports' map
+  entries. They are removed right after the commit. A removal Redis refuses
+  stays recorded, and the worker retries it on each of its rounds until
+  Redis accepts it. A Redis failure never undoes the deletion or changes the
+  response.
 - The same response marks the browser for 24 hours with an `HttpOnly` cookie.
   While the browser is marked, the landing page shows "SafeWatch isn't
   available to you, and the details you gave it have been deleted." in place
@@ -120,8 +128,9 @@ contacts and voice notes, and it keeps no account for anyone under 13.
 | `/signup` submitted with the date of birth empty | The field shows "Date of birth is required" and nothing is sent. |
 | `/signup` submitted with only the day and month of the date typed | The field shows "Enter the whole date: day, month and year." and nothing is sent. |
 | `/signup` submitted with the name and date of birth both empty | Focus lands on the name field, already marked invalid and described by its message. |
-| An account with contacts, a sent SOS, a filed report and a Still there answer sends an under-13 date | All of it is deleted, including the SOS alert row, which no foreign key ties to the user; other users' rows stay. |
-| An under-13 answer while Redis is unreachable | The account is still deleted and the browser marked; the Redis failure is logged. |
+| An account with contacts, a sent SOS, a filed report and a Still there answer sends an under-13 date | All of it is deleted, including the SOS alert. Another user's Still there on the deleted report goes with the report; that user's own contacts and SOS alerts, and alerts about incidents the account did not file, stay. |
+| An account sent an SOS, deleted the contact it went to, then sends an under-13 date | The SOS alert is deleted: it records its sender, not only its recipients. |
+| An under-13 answer while Redis is unreachable | The account is still deleted and the browser marked; the Redis removals stay recorded, and a worker round after Redis returns removes them. |
 | A marked browser opens the landing page | The notice shows and there is no GitHub button. |
 | A GitHub sign-in reaches the callback from a marked browser | Refused; no user, account or session row is created, and the landing page shows the notice. |
 | A marked browser opens the landing page 24 hours later | The mark has expired and the GitHub button is back. |
@@ -158,8 +167,13 @@ contacts and voice notes, and it keeps no account for anyone under 13.
   `ageScreenedAt`. For the under-13 deletion it seeds an account with
   contacts, a push subscription, a sent SOS, a filed report and a Still there
   answer, answers under 13, and asserts every one of those rows is gone, that
-  other users' rows stay, and that the response sets the mark, with Redis up
-  and with Redis down.
+  another user's answer on the deleted report goes with it while that user's
+  own rows stay, that an SOS is deleted even after the contact it went to
+  was, and that the response sets the mark, with Redis up (no removal left recorded) and with
+  Redis down (every removal left recorded).
+- `pnpm vitest run tests/integration/geo-cleanup.test.ts` covers the worker's
+  retry: a removal Redis accepts deletes its record, and one it refuses stays,
+  with its attempts counted.
 - `pnpm vitest run tests/integration/github-signin.test.ts` asserts the
   `signIn` callback refuses a marked browser and allows any other. Auth.js
   runs that callback before its adapter writes, which is what keeps a refused
@@ -193,9 +207,14 @@ contacts and voice notes, and it keeps no account for anyone under 13.
   deletes the reports it filed, where the schema's default would keep them
   with the reporter cleared: SafeWatch has no parental-consent flow, so it
   keeps nothing collected from a child.
-- SOS alerts reach their sender only through the contacts' delivery logs, so
-  deleting the user row alone would leave them behind, coordinates included;
-  the deletion removes them explicitly.
+- An SOS alert records its sender (`Alert.senderId`), because its delivery
+  logs vanish with the contacts they went to and would leave the alert,
+  coordinates included, tied to no one. The deletion matches on the sender,
+  and on the logs for an alert written before the column existed.
+- The Redis removals are recorded inside the database transaction, not only
+  attempted after it: Redis keeps a location and report coordinates with no
+  expiry, so a removal lost to an outage would keep them indefinitely. The
+  worker retries them, because a retry has to outlive the request.
 - The question states no minimum age and has no default, following the FTC's
   guidance for a neutral age screen, so it does not invite a false answer.
 - The browser mark lasts 24 hours: long enough that going back and entering

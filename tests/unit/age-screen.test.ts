@@ -54,13 +54,15 @@ describe("CompleteUserProfileSchema birthDate", () => {
     ["before 1900", "1899-12-31", RANGE],
     ["an impossible date", "2013-02-30", RANGE],
     ["another format", "12/16/2013", RANGE],
-    ["empty", "", RANGE],
     ["a number", 20131216, RANGE],
+    ["empty", "", "Date of birth is required"],
     ["missing", undefined, "Date of birth is required"],
   ])("refuses %s, saying what to fix", (_label, date, message) => {
     const result = profile(date);
     expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toBe(message);
+    // The only message on the field, so the form and the API show the same one.
+    const onBirthDate = result.error?.issues.filter((issue) => issue.path[0] === "birthDate") ?? [];
+    expect([...new Set(onBirthDate.map((issue) => issue.message))]).toEqual([message]);
   });
 
   it("names no age in any message", () => {

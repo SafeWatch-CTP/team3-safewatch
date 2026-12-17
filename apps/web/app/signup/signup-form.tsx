@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm, type FieldErrors } from "react-hook-form";
 import { z } from "zod";
+// The file, not the package: the package root pulls in the database client.
+import { BirthDateSchema } from "@project/domain/src/zod_schemas/users";
 
-// Each says what to fix and none names an age (docs/specs/auth/github-oauth.md).
-const BIRTH_DATE_REQUIRED = "Date of birth is required";
+// The one message the server can't give: it never sees a half-typed date.
+// Like the schema's, it names no age (docs/specs/auth/github-oauth.md).
 const BIRTH_DATE_PARTIAL = "Enter the whole date: day, month and year.";
-const BIRTH_DATE_RANGE = "Enter a date between 1 January 1900 and today.";
 
 const signupSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100, "Name is too long"),
@@ -19,23 +20,13 @@ const signupSchema = z.object({
     .min(10, "Please enter a valid phone number")
     .max(30, "Please enter a valid phone number")
     .regex(/^[0-9+\-\s()]+$/, "Invalid phone number format"),
-  // The same range the server enforces, checked against this device's date;
-  // the server's UTC check is the one that counts. No message names an age.
-  birthDate: z
-    .string()
-    .min(1, BIRTH_DATE_REQUIRED)
-    .date(BIRTH_DATE_RANGE)
-    .refine((date) => date >= "1900-01-01" && date <= localToday(), BIRTH_DATE_RANGE),
+  // The server's own rule, UTC "today" included, so the form never passes a
+  // date the server then refuses.
+  birthDate: BirthDateSchema,
 });
 
 // Form order, so the first field that failed is the one that takes focus.
 const FIELD_ORDER = ["name", "phoneNumber", "birthDate"] as const;
-
-function localToday() {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 type SignupFormData = z.infer<typeof signupSchema>;
 

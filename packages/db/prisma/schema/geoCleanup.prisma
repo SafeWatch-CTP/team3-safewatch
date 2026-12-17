@@ -1,0 +1,22 @@
+// Which Redis geo set a cleanup entry belongs to.
+enum GeoCleanupKind {
+    USER_LOCATION // safewatch:active_locations, member = user id
+    INCIDENT // safewatch:incidents, member = incident id
+}
+
+// A Redis geo entry that has to go, recorded in the same transaction that
+// deleted what it points at, and deleted once Redis confirms the removal.
+// Redis keeps these entries with no expiry, so a removal lost to an outage
+// would otherwise keep a location forever. The worker retries what is left.
+// docs/specs/auth/github-oauth.md
+// - No foreign key: what the member names is already gone
+model GeoCleanup {
+    id String @id @default(cuid())
+    kind GeoCleanupKind
+    member String
+    attempts Int @default(0) //Failed removals so far, by the request and the worker together
+    createdAt DateTime @default(now())
+
+    @@unique([kind, member])
+    @@index([createdAt]) //The worker takes the oldest first
+}

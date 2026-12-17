@@ -85,6 +85,10 @@ describe("SOS alert trigger", () => {
     expect(payload.status).toBe("ACTIVE");
     expect(payload.body).toContain("40.7128, -74.006");
     expect(payload.body).toContain("Help");
+    // The sender, from the session: what ties the SOS to its sender once its
+    // contacts are deleted (docs/specs/alerts/trigger-sos.md).
+    const stored = await prisma.alert.findUniqueOrThrow({ where: { id: payload.id } });
+    expect(stored.senderId).toBe("sos-user");
 
     const logs = await prisma.alertLog.findMany({ where: { alertId: payload.id } });
     expect(logs.map((l: any) => l.emergencyContactId).sort()).toEqual(

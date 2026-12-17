@@ -100,6 +100,8 @@ export async function triggerSosAlert(userId: string, input: TriggerSosAlertInpu
         status: AlertLifecycleStatus.ACTIVE,
         severity: AlertSeverity.EMERGENCY,
         audience: TargetAudience.EMERGENCY_CONTACTS,
+        // What ties the SOS to its sender once its contacts are deleted.
+        senderId: userId,
         logs: {
           create: contacts.map((contact) => ({
             emergencyContactId: contact.id,

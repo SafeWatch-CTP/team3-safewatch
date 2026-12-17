@@ -35,8 +35,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - The worker runs on its own schedule, not with the deploy: a Container Apps
   Job (`<app>-worker`, `*/5 * * * *`, no retries) starts the same web image
   with `apps/worker/src/once.ts` as its command. Each execution runs one
-  round each of ingest, report push, summaries, expiry and SOS email, in
-  that order, and
+  round each of ingest, report push, summaries, expiry, geo cleanup
+  ([github-oauth](auth/github-oauth.md)) and SOS email, in that order, and
   exits ([ADR-0018](../adr/0018-worker-on-a-schedule.md)). A round that
   throws is logged and the rounds after it still run; the execution then
   exits non-zero, so it reads as Failed. A deploy points the job at the new

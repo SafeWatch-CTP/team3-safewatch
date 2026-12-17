@@ -14,5 +14,6 @@ export {
   TargetAudience,
   DeliveryChannel,
   DeliveryStatus,
+  GeoCleanupKind,
 } from "./generated/prisma";
 export type { Incident } from "./generated/prisma";
