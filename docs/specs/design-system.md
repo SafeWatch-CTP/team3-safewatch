@@ -236,8 +236,9 @@ The incident feed adds a wider arrangement at `lg` (1024px).
     in front of the heading text, inline and vertically centered so every title
     still fits on one line at 390px without clipping. The image is decorative
     (`alt=""` and `aria-hidden="true"`) so screen readers announce each title
-    unchanged. The browser tab uses the square mark at `apps/web/app/icon.svg`
-    (mirrored at `apps/web/public/icon.svg`).
+    unchanged. The browser tab uses the square mark at `apps/web/app/icon.svg`,
+    which Next serves at `/icon.svg`; no copy lives in `public/`, where one
+    conflicts with it and the icon returns 500.
     - **Every screen names itself in its title**, as `<Screen> · SafeWatch`:
   `Map`, `Incident feed`, `Incident details`, `Alerts`, `Contacts` and
   `Complete your profile`. The signed-out landing page is plain
