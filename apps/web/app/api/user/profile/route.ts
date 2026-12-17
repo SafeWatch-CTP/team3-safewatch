@@ -1,9 +1,20 @@
 import { trustedWrite, forbiddenOrigin } from "../../origin";
-import { AuthenticationRequiredError, currentUserId } from "@project/auth";
+import { AuthenticationRequiredError, ageBlockCookie, currentUserId } from "@project/auth";
 import {
   CompleteUserProfileSchema,
   completeUserProfile,
+  deleteUnderageAccount,
 } from "@project/domain";
+
+// The public origin decides, not the request: behind the container proxy the
+// app itself is reached over http.
+function servedOverHttps(request: Request): boolean {
+  try {
+    return new URL(process.env.AUTH_URL ?? request.url).protocol === "https:";
+  } catch {
+    return true;
+  }
+}
 
 export async function PATCH(request: Request) {
   try {
@@ -33,8 +44,18 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const updated = await completeUserProfile(userId, parsed.data);
-    if (!updated) {
+    const outcome = await completeUserProfile(userId, parsed.data);
+    // Under 13: the account and everything it holds go before the answer is
+    // sent, and the browser is marked. Neutral on purpose: nothing in the
+    // response names the minimum age (docs/specs/auth/github-oauth.md).
+    if (outcome === "not_eligible") {
+      await deleteUnderageAccount(userId);
+      return Response.json(
+        { error: { code: "NOT_ELIGIBLE", message: "Sign-up couldn't be completed." } },
+        { status: 403, headers: { "Set-Cookie": ageBlockCookie(servedOverHttps(request)) } },
+      );
+    }
+    if (outcome === "not_found") {
       return Response.json(
         { error: { code: "NOT_FOUND", message: "User not found." } },
         { status: 404 },

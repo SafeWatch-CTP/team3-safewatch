@@ -24,8 +24,9 @@ message or choosing recipients under stress.
   trimmed, at most 500 characters, and an empty string is treated as absent.
 - Recipients are every emergency contact owned by the current user. Other users' contacts are not read.
 - One `Alert` is created with `severity: EMERGENCY`, `audience:
-  EMERGENCY_CONTACTS`, `status: ACTIVE`, and no linked incident. Its body
-  states the coordinates, a map link, and the user's message when present.
+  EMERGENCY_CONTACTS`, `status: ACTIVE`, no linked incident, and the current
+  user as its sender (`senderId`). Its body states the coordinates, a map
+  link, and the user's message when present.
 - One `AlertLog` is created per recipient contact with `channel: EMAIL` and
   `status: PENDING`.
 - The `Alert` and all of its `AlertLog` rows are written in one transaction:
@@ -45,7 +46,7 @@ message or choosing recipients under stress.
 
 | State / input | Behavior |
 |---|---|
-| User has 2 contacts; `{ latitude: 40.7128, longitude: -74.006 }` | 201; one EMERGENCY alert, 2 EMAIL logs in PENDING, body contains `40.7128, -74.006` |
+| User has 2 contacts; `{ latitude: 40.7128, longitude: -74.006 }` | 201; one EMERGENCY alert with the user as `senderId`, 2 EMAIL logs in PENDING, body contains `40.7128, -74.006` |
 | Another user also has contacts | Only the current user's contacts receive logs |
 | `{ latitude: 91, longitude: 0 }` | 400 `VALIDATION_ERROR`; no alert written |
 | Body is not JSON | 400 `VALIDATION_ERROR`; no alert written |
@@ -63,11 +64,15 @@ message or choosing recipients under stress.
 - The route records delivery intent only (`PENDING` logs); it does not send
   the email itself, so a slow or failing provider can never block or fail the
   SOS request. The worker sends: see [sos-email](sos-email.md).
-- The `Alert` table has no sender or coordinate columns, so the sender is
-  implied by the recipients' owning user and the coordinates live in the
-  alert body. Adding either column is a schema change and a spec change.
-- An SOS with zero contacts is rejected rather than stored, because no row
-  could attribute it to the user and no one would be notified.
+- The `Alert` table has no coordinate columns, so the coordinates live in
+  the alert body. It records the sender (`senderId`, deleted with the user)
+  because the delivery logs that otherwise imply it are deleted with the
+  contacts they went to, which would leave the alert, coordinates and all,
+  tied to no one ([github-oauth](../auth/github-oauth.md)). An SOS written
+  before the column existed has it backfilled from its logs, unless its
+  contacts were already gone.
+- An SOS with zero contacts is rejected rather than stored, because no one
+  would be notified.
 - Contacts are notified by `EMAIL` because they are not app users and hold no
   push subscription, and an address is what the contact list collects
   ([emergency-contact-form](../contacts/emergency-contact-form.md)). Email is

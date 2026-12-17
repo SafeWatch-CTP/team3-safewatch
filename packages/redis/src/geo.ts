@@ -129,3 +129,13 @@ export async function removeIncident(incidentId: string) {
   return await redis.zrem(INCIDENT_KEY, incidentId);
 }
 
+// The geo sets a deletion can leave entries behind in, named as the database's
+// GeoCleanup table records them, so the web request and the worker's retry
+// remove an entry the same way (docs/specs/auth/github-oauth.md).
+export type GeoEntryKind = "USER_LOCATION" | "INCIDENT";
+
+export async function removeGeoEntry(kind: GeoEntryKind, member: string) {
+  const key = kind === "USER_LOCATION" ? LOCATION_KEY : INCIDENT_KEY;
+  return await redis.zrem(key, member);
+}
+

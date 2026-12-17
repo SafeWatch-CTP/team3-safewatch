@@ -1,3 +1,8 @@
+// Shown to a browser an under-13 answer marked. Names no age, so it does not
+// suggest what answer would have worked (docs/specs/auth/github-oauth.md).
+export const AGE_BLOCK_NOTICE =
+  "SafeWatch isn't available to you, and the details you gave it have been deleted.";
+
 export function getAuthErrorNotice(error: string | string[] | undefined) {
   const code = Array.isArray(error) ? error[0] : error;
 

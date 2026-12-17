@@ -12,6 +12,7 @@ import { log } from "@project/log";
 import { startIngestLoop } from "./ingest/run";
 import { startSummaryLoop } from "./summaries";
 import { startExpiryLoop } from "./expiry";
+import { startGeoCleanupLoop } from "./geo-cleanup";
 import { startReportPushLoop } from "./report-push";
 import { handleSosTriggered, startSosEmailLoop } from "./sos-email";
 
@@ -35,6 +36,7 @@ async function main() {
   startIngestLoop();
   startSummaryLoop();
   startExpiryLoop();
+  startGeoCleanupLoop();
   startReportPushLoop();
   startSosEmailLoop();
 

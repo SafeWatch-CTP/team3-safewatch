@@ -29,7 +29,8 @@ raised it.
 - The route maps that to `409` with code `SOS_ALREADY_ACTIVE`, in the one
   error shape ([web.md](../web.md)).
 - The read is scoped to the acting user through the alert's logs and their
-  owning contact, because `Alert` holds no sender. Another user's active SOS
+  owning contact. (`Alert.senderId` records the sender too; account deletion
+  uses it, this read does not.) Another user's active SOS
   never blocks this user's.
 - A user who has marked themselves safe may trigger again at once. There is
   no waiting period: a second SOS after an explicit all-clear is a deliberate

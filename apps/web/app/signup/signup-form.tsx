@@ -2,9 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { z } from "zod";
+// The file, not the package: the package root pulls in the database client.
+import { BirthDateSchema } from "@project/domain/src/zod_schemas/users";
+
+// The one message the server can't give: it never sees a half-typed date.
+// Like the schema's, it names no age (docs/specs/auth/github-oauth.md).
+const BIRTH_DATE_PARTIAL = "Enter the whole date: day, month and year.";
 
 const signupSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100, "Name is too long"),
@@ -14,7 +20,13 @@ const signupSchema = z.object({
     .min(10, "Please enter a valid phone number")
     .max(30, "Please enter a valid phone number")
     .regex(/^[0-9+\-\s()]+$/, "Invalid phone number format"),
+  // The server's own rule, UTC "today" included, so the form never passes a
+  // date the server then refuses.
+  birthDate: BirthDateSchema,
 });
+
+// Form order, so the first field that failed is the one that takes focus.
+const FIELD_ORDER = ["name", "phoneNumber", "birthDate"] as const;
 
 type SignupFormData = z.infer<typeof signupSchema>;
 
@@ -43,14 +55,43 @@ export function SignUpForm({ initialName }: { initialName: string }) {
     handleSubmit,
     setError,
     setFocus,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, submitCount },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
+    // react-hook-form focuses a failed field before it publishes the error,
+    // so the reader would land on a field with no aria-invalid and no
+    // message. Focus waits for the render that marks it instead (below).
+    shouldFocusError: false,
     defaultValues: {
       name: initialName,
       phoneNumber: "",
+      // Empty, never a default year: a neutral age screen suggests no answer.
+      birthDate: "",
     },
   });
+
+  // The field to focus once the submit that failed it has rendered: its
+  // aria-invalid and aria-describedby are on the page, so the reader speaks
+  // the field and its message together. Every submit ends in one render that
+  // bumps submitCount, whatever the outcome.
+  const focusAfterSubmit = useRef<keyof SignupFormData | null>(null);
+  useEffect(() => {
+    const field = focusAfterSubmit.current;
+    focusAfterSubmit.current = null;
+    if (field) setFocus(field);
+  }, [submitCount, setFocus]);
+
+  const birthDateInput = useRef<HTMLInputElement | null>(null);
+  const birthDateField = register("birthDate");
+
+  const onInvalid = (fieldErrors: FieldErrors<SignupFormData>) => {
+    // A date the browser holds only part of reads as "", which the schema
+    // can only call missing; the input itself knows it is half typed.
+    if (fieldErrors.birthDate && birthDateInput.current?.validity.badInput) {
+      setError("birthDate", { type: "manual", message: BIRTH_DATE_PARTIAL });
+    }
+    focusAfterSubmit.current = FIELD_ORDER.find((field) => fieldErrors[field]) ?? null;
+  };
 
   const onSubmit = async (data: SignupFormData) => {
     setServerError(null);
@@ -72,14 +113,18 @@ export function SignUpForm({ initialName }: { initialName: string }) {
           type: "manual",
           message: "Phone number already registered.",
         });
-        // A frame later, so the field already names the message in its
-        // aria-describedby when focus lands and the reader speaks both.
-        requestAnimationFrame(() => setFocus("phoneNumber"));
+        focusAfterSubmit.current = "phoneNumber";
         return;
       }
 
       if (!response.ok) {
         const payload = await response.json();
+        // The account is gone and the browser marked; the landing page says so.
+        if (response.status === 403 && payload.error?.code === "NOT_ELIGIBLE") {
+          router.replace("/");
+          router.refresh();
+          return;
+        }
         setServerError(
           payload.error?.message ?? "An unexpected error occurred.",
         );
@@ -131,7 +176,7 @@ export function SignUpForm({ initialName }: { initialName: string }) {
               event.preventDefault();
               return;
             }
-            return handleSubmit(onSubmit)(event);
+            return handleSubmit(onSubmit, onInvalid)(event);
           }}
           className="space-y-4"
           noValidate
@@ -192,6 +237,41 @@ export function SignUpForm({ initialName }: { initialName: string }) {
                 className="mt-1 text-xs text-red-600 dark:text-red-400"
               >
                 {errors.phoneNumber.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="birthDate"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              Date of Birth <span aria-hidden="true" className="text-red-700 dark:text-red-400">*</span>
+            </label>
+            {/* No max: today differs between server render and device, and a
+                mismatched attribute breaks hydration; the schema checks it.
+                color-scheme keeps the picker icon visible on the dark field. */}
+            <input
+              id="birthDate"
+              type="date"
+              autoComplete="bday"
+              aria-required="true"
+              min="1900-01-01"
+              aria-invalid={!!errors.birthDate}
+              aria-describedby={errors.birthDate ? "birth-date-error" : undefined}
+              className={`${fieldClass(!!errors.birthDate)} dark:[color-scheme:dark]`}
+              {...birthDateField}
+              ref={(element) => {
+                birthDateField.ref(element);
+                birthDateInput.current = element;
+              }}
+            />
+            {errors.birthDate && (
+              <p
+                id="birth-date-error"
+                className="mt-1 text-xs text-red-600 dark:text-red-400"
+              >
+                {errors.birthDate.message}
               </p>
             )}
           </div>

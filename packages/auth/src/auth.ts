@@ -3,6 +3,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@project/db";
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import GitHub from "next-auth/providers/github";
+import { isAgeBlocked } from "./age-block";
 import { getVerifiedGitHubEmail } from "./github-email";
 
 // Exported as a named config so tests can assert on it without starting
@@ -34,6 +35,10 @@ export const authConfig: NextAuthConfig = {
     }),
   ],
   callbacks: {
+    // Runs before the adapter creates or links anything, so a browser an
+    // under-13 answer has marked signs in to nothing and writes no row
+    // (docs/specs/auth/github-oauth.md).
+    signIn: async () => !(await isAgeBlocked()),
     // `user` is the full User row the adapter loads with the session on every
     // request, so the phone number is read from it, not with another query.
     session: ({ session, user }) => {

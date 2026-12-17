@@ -5,6 +5,7 @@ import { runReportPushRound } from "@project/nearby-push";
 import { runIngestRound } from "./ingest/run";
 import { runSummaryRound } from "./summaries";
 import { runExpiryRound } from "./expiry";
+import { runGeoCleanupRound } from "./geo-cleanup";
 import { runSosEmailRound } from "./sos-email";
 
 export type Round = { name: string; run: () => Promise<unknown> };
@@ -13,7 +14,8 @@ type RoundLogger = { error: (fields: Record<string, unknown>, msg: string) => vo
 
 // Order is the contract. Ingest first, so summaries pick up what this
 // execution wrote. The resident-report push backstop next, ahead of the slow
-// summary calls (ADR-0022). Expiry before SOS email. Email goes last, so a slow mail
+// summary calls (ADR-0022). Expiry, then the Redis geo cleanup a deletion
+// left behind (github-oauth.md), before SOS email. Email goes last, so a slow mail
 // server cannot delay the rest. Each run is wrapped in an arrow so none of
 // them receives the runner's arguments in place of its own defaults.
 export const ONCE_ROUNDS: readonly Round[] = [
@@ -21,6 +23,7 @@ export const ONCE_ROUNDS: readonly Round[] = [
   { name: "report-push", run: () => runReportPushRound() },
   { name: "summary", run: () => runSummaryRound() },
   { name: "expiry", run: () => runExpiryRound() },
+  { name: "geo-cleanup", run: () => runGeoCleanupRound() },
   { name: "sos-email", run: () => runSosEmailRound() },
 ];
 

@@ -73,13 +73,18 @@ async function seedDispatchCalls() {
 }
 
 async function main() {
+  // The demo user stands in for an account that answered the date-of-birth
+  // question; set on update too, so a database seeded before the column existed
+  // doesn't send it to /signup.
+  const ageScreenedAt = new Date();
   const user = await prisma.user.upsert({
     where: { id: DEMO_USER_ID },
-    update: {},
+    update: { ageScreenedAt },
     create: {
       id: DEMO_USER_ID,
       email: "demo@safewatch.local",
       phoneNumber: "5555550100",
+      ageScreenedAt,
     },
   });
 

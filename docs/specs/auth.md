@@ -34,6 +34,9 @@ Who the current user is, and how every server entry learns it.
   accept GitHub's issuer value for this non-OIDC provider configuration.
 - Auth.js owns OAuth callback validation, CSRF/state checks, and session
   cookie issuance. The app never handles provider access tokens as sessions.
+- A `signIn` callback refuses a browser an under-13 answer has marked.
+  It runs before the adapter creates a user, so a refused sign-in writes no
+  row.
 - Cookie handling is the library's default: nothing overrides `cookies` in
   the Auth.js config, so the session cookie is `HttpOnly`, `SameSite=Lax`,
   `Path=/`, and `Secure` whenever the app is served over https.
@@ -45,7 +48,9 @@ Who the current user is, and how every server entry learns it.
 - Provider access tokens land in `Account.access_token` and nothing reads
   them after sign-in. A GitHub OAuth App issues non-expiring tokens, so
   `refresh_token` and `expires_at` stay null and there is no refresh path.
-- Roles/admin, account deletion + export: future work with a privacy doc.
+- Roles/admin, and account deletion and export on request: future work with
+  a privacy doc. The one deletion that exists is the under-13 deletion in
+  [GitHub sign-in and profile completion](auth/github-oauth.md).
 
 ## Verify
 
